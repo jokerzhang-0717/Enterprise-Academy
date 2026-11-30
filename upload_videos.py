@@ -16,7 +16,6 @@ manifest（upload_manifest.json）按「课程名 -> 课时列表」存储每条
   python upload_videos.py --limit 1 --apply        # 先传 1 个课程验证
   python upload_videos.py --apply --delete-after   # 全量上传，传完即删源文件
 """
-import argparse
 import hashlib
 import json
 import os
@@ -213,53 +212,55 @@ def import_sql(sql_text):
     return p.stdout.decode("utf-8", "replace").strip()
 
 
-def main():
-    ap = argparse.ArgumentParser(description="批量上传课程视频到云舒艺境 v2")
-    ap.add_argument("--root", default=DEFAULT_ROOT, help="视频根目录")
-    ap.add_argument("--apply", action="store_true", help="真正上传并写库")
-    ap.add_argument("--limit", type=int, default=0, help="只处理前 N 个课程（0=全部）")
-    ap.add_argument("--skip-db", action="store_true", help="只上传文件，不写数据库")
-    ap.add_argument("--delete-after", action="store_true", help="上传成功后删除源视频")
-    args = ap.parse_args()
+def show_menu():
+    print("\n" + "=" * 55)
+    print("  课程视频批量上传工具 —— 云舒艺境")
+    print("=" * 55)
+    print("  1. 预览课程列表（不上传）")
+    print("  2. 测试上传（仅上传前 1 个课程，不删源文件）")
+    print("  3. 全量上传（上传全部课程 + 写数据库）")
+    print("  4. 全量上传 + 传完自动删除本地源文件")
+    print("  5. 只上传文件（不写数据库）")
+    print("  0. 退出")
+    print("=" * 55)
+    return input("请输入数字选择功能：").strip()
 
-    if not os.path.isdir(args.root):
-        log("目录不存在: " + args.root); return
+
+def run(root, apply_, limit, skip_db, delete_after):
+    if not os.path.isdir(root):
+        log("目录不存在: " + root); return
 
     manifest = load_manifest()
     course_codes = {}
     if os.path.exists(COURSE_CODES_FILE):
         with open(COURSE_CODES_FILE, "r", encoding="utf-8") as f:
             course_codes = json.load(f)
-    courses = sorted([d for d in os.listdir(args.root)
-                      if os.path.isdir(os.path.join(args.root, d))])
-    # 合并 manifest 里已删除源文件但已上传的课程（保持固定顺序）
-    # 用小写做键去重，避免目录名大小写与 manifest 不一致导致重复课程
+    courses = sorted([d for d in os.listdir(root)
+                      if os.path.isdir(os.path.join(root, d))])
     merged = {}
     for c in courses:
         merged.setdefault(c.lower(), c)
     for c in manifest.keys():
         merged.setdefault(c.lower(), c)
     all_courses = sorted(merged.values(), key=lambda x: x.lower())
-    # manifest 的 key（可能小写）统一映射回 all_courses 里的规范课程名
     canon = {c.lower(): c for c in all_courses}
     for old in list(manifest.keys()):
         target = canon.get(old.lower())
         if target and target != old:
             manifest[target] = manifest.pop(old)
-    if args.limit:
-        all_courses = all_courses[:args.limit]
+    if limit:
+        all_courses = all_courses[:limit]
 
     total = sum(len(manifest.get(c, {}).get("lessons", [])) for c in all_courses)
-    log("发现 %d 个课程（manifest 已记录 %d 条课时），模式=%s" %
-        (len(all_courses), total, "执行" if args.apply else "预览"))
+    log("\n发现 %d 个课程（manifest 已记录 %d 条课时），模式=%s" %
+        (len(all_courses), total, "执行" if apply_ else "预览"))
 
-    if not args.apply:
+    if not apply_:
         for c in all_courses:
             rec = manifest.get(c, {})
             n = len(rec.get("lessons", []))
             src = "manifest" if c not in courses else "目录"
-            log("  [%s] %s (%d 课时)" % (src, c[:44], n))
-        log("\n确认后执行: python upload_videos.py --apply --delete-after")
+            log("  [%s] %s (%d 课时)" % (src, c[:60], n))
         return
 
     login()
@@ -271,8 +272,8 @@ def main():
         if rec is None:
             rec = {"cover": "", "lessons": []}
             manifest[cname] = rec
-        cdir = os.path.join(args.root, cname)
-        log("\n=== 课程: %s (%d 课时) ===" % (cname[:40], len(rec["lessons"])))
+        cdir = os.path.join(root, cname)
+        log("\n=== 课程: %s (%d 课时已传) ===" % (cname[:40], len(rec["lessons"])))
 
         # 封面
         if not rec.get("cover") and os.path.isdir(cdir):
@@ -300,7 +301,6 @@ def main():
                 key = v.replace("\\", "/").lower()
                 if key in existing:
                     continue
-                # 源文件存在但 manifest 无记录，需要上传
                 idx, title = parse_lesson(os.path.basename(v))
                 code = course_codes.get(cname, {}).get("code")
                 url, dedup = upload_large(v, code=code, episode=idx)
@@ -314,7 +314,7 @@ def main():
                     "url": url, "deleted": False,
                 })
                 save_manifest(manifest)
-                if args.delete_after:
+                if delete_after:
                     try:
                         os.remove(v)
                         rec["lessons"][-1]["deleted"] = True
@@ -325,8 +325,7 @@ def main():
     save_manifest(manifest)
     log("\n上传阶段完成：新传 %d，去重复用 %d" % (new_uploads, reused))
 
-    if not args.skip_db:
-        # 按固定顺序分配 ID
+    if not skip_db:
         sql = []
         cid = COURSE_ID_START
         chid = CHAPTER_ID_START
@@ -366,7 +365,42 @@ def main():
             (COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1))
         out = import_sql(cleanup + "\n".join(sql))
         log("数据库导入完成: " + (out or "ok"))
-    log("全部完成。")
+    log("\n全部完成。")
+
+
+def main():
+    while True:
+        choice = show_menu()
+        if choice == "0":
+            log("再见！")
+            break
+        elif choice == "1":
+            run(DEFAULT_ROOT, apply_=False, limit=0, skip_db=False, delete_after=False)
+        elif choice == "2":
+            n = input("上传前几个课程？（直接回车默认 1）：").strip()
+            limit = int(n) if n.isdigit() and int(n) > 0 else 1
+            run(DEFAULT_ROOT, apply_=True, limit=limit, skip_db=False, delete_after=False)
+        elif choice == "3":
+            confirm = input("确认全量上传并写数据库？(y/n)：").strip().lower()
+            if confirm == "y":
+                run(DEFAULT_ROOT, apply_=True, limit=0, skip_db=False, delete_after=False)
+            else:
+                log("已取消。")
+        elif choice == "4":
+            confirm = input("确认全量上传并删除本地源文件？删除后不可恢复！(y/n)：").strip().lower()
+            if confirm == "y":
+                run(DEFAULT_ROOT, apply_=True, limit=0, skip_db=False, delete_after=True)
+            else:
+                log("已取消。")
+        elif choice == "5":
+            confirm = input("确认只上传文件（不写数据库）？(y/n)：").strip().lower()
+            if confirm == "y":
+                run(DEFAULT_ROOT, apply_=True, limit=0, skip_db=True, delete_after=False)
+            else:
+                log("已取消。")
+        else:
+            log("无效选项，请输入 0-5 之间的数字。")
+        input("\n按回车键返回菜单...")
 
 
 if __name__ == "__main__":
