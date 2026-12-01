@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -88,6 +89,18 @@ public class GlobalExceptionHandler {
     log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
     return ResponseEntity.badRequest()
         .body(ApiResponse.fail(400, "数据约束校验失败，请检查关联数据或重复项"));
+  }
+
+  /**
+   * 视频流 / 大文件下载时客户端主动断开（拖动进度、暂停、切换分集、关闭页面），
+   * 属于正常行为。此时响应已开始写字节，Content-Type 已锁定为文件类型，
+   * 不能再尝试序列化 JSON 错误响应，直接静默结束即可。
+   */
+  @ExceptionHandler(ClientAbortException.class)
+  public void handleClientAbort(ClientAbortException ex) {
+    if (log.isDebugEnabled()) {
+      log.debug("Client aborted connection while streaming: {}", ex.getMessage());
+    }
   }
 
   @ExceptionHandler(Exception.class)

@@ -132,7 +132,7 @@ flowchart LR
 mysql -uroot -p < sql/database.sql
 ```
 
-> `sql/database.sql` 是仓库中唯一的 SQL 脚本，包含 23 张业务表、6 个视图和全部演示数据。
+> `sql/database.sql` 是仓库中唯一的 SQL 脚本，包含 22 张业务表、6 个视图和全部演示数据。
 >
 > 执行会 `DROP` 全部业务表并重新写入演示数据，仅用于新环境初始化或演示环境重建；已有数据的环境请先备份，不要重复执行。
 >

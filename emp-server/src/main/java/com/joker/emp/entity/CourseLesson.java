@@ -18,7 +18,7 @@ public class CourseLesson {
   @TableId(type = IdType.AUTO)
   private Long id;
 
-  private Long chapterId;
+  private Long courseId;
 
   private String title;
 

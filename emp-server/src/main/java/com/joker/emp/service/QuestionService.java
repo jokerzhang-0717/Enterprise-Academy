@@ -41,22 +41,69 @@ public class QuestionService {
     this.logService = logService;
   }
 
+  /** 不分页版本：组卷、试卷详情等需要全量题目的场景继续使用。 */
   public List<Map<String, Object>> list(Long examId, Integer type, String keyword,
       boolean standalone) {
+    return listPage(examId, type, keyword, standalone, null, null).records();
+  }
+
+  /**
+   * 分页查询题库。page/size 为空时返回全部（兼容旧调用）。
+   * 返回 total/page/size/records，前端据此做服务端分页。
+   */
+  public PageResult listPage(Long examId, Integer type, String keyword, boolean standalone,
+      Integer page, Integer size) {
     String keywordFilter = keyword == null ? null : keyword.trim();
-    List<ExamQuestion> questions = questionMapper.selectList(Wrappers.<ExamQuestion>lambdaQuery()
-        .eq(standalone, ExamQuestion::getExamId, null)
+    var wrapper = Wrappers.<ExamQuestion>lambdaQuery()
+        // 备用题库用 IS NULL 判断（eq(..., null) 会生成 = NULL，永远匹配不到）
+        .isNull(standalone, ExamQuestion::getExamId)
         .eq(!standalone && examId != null, ExamQuestion::getExamId, examId)
         .eq(type != null, ExamQuestion::getType, type)
         .and(keywordFilter != null && !keywordFilter.isBlank(), w -> w
             .like(ExamQuestion::getTitle, keywordFilter))
         .orderByAsc(ExamQuestion::getQuestionNo)
-        .orderByAsc(ExamQuestion::getId));
+        .orderByAsc(ExamQuestion::getId);
+
+    boolean paged = page != null && size != null && page > 0 && size > 0;
+    List<ExamQuestion> questions;
+    long total;
+    if (paged) {
+      var mp = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<ExamQuestion>(
+          page, size);
+      var result = questionMapper.selectPage(mp, wrapper);
+      questions = result.getRecords();
+      total = result.getTotal();
+    } else {
+      questions = questionMapper.selectList(wrapper);
+      total = questions.size();
+    }
     Map<Long, List<QuestionOption>> options = optionsOf(
         questions.stream().map(ExamQuestion::getId).toList());
-    return questions.stream()
+    List<Map<String, Object>> records = questions.stream()
         .map(q -> toItem(q, options.getOrDefault(q.getId(), List.of()), true))
         .toList();
+    return new PageResult(total, paged ? page : 1, paged ? size : (int) total, records);
+  }
+
+  public record PageResult(long total, int page, int size, List<Map<String, Object>> records) {
+  }
+
+  /** 各题型数量统计，standalone=true 时只统计备用题库。 */
+  public Map<String, Object> typeStats(boolean standalone) {
+    var wrapper = Wrappers.<ExamQuestion>lambdaQuery()
+        .isNull(standalone, ExamQuestion::getExamId)
+        .select(ExamQuestion::getType);
+    Map<Integer, Long> counts = new java.util.LinkedHashMap<>();
+    for (ExamQuestion q : questionMapper.selectList(wrapper)) {
+      counts.merge(q.getType(), 1L, Long::sum);
+    }
+    Map<String, Object> result = new java.util.LinkedHashMap<>();
+    result.put("total", counts.values().stream().mapToLong(Long::longValue).sum());
+    result.put("single", counts.getOrDefault(1, 0L));
+    result.put("multiple", counts.getOrDefault(2, 0L));
+    result.put("judgment", counts.getOrDefault(3, 0L));
+    result.put("application", counts.getOrDefault(4, 0L));
+    return result;
   }
 
   public Map<String, Object> detail(Long id) {
@@ -195,6 +242,8 @@ public class QuestionService {
         questionMapper.deleteById(oldQuestion.getId());
       }
     }
+    // 组卷完成后回写考试满分，避免 exam.total_score 与题目分值合计不一致
+    refreshExamSnapshot(examId);
   }
 
   private void assertExamEditable(Long examId) {

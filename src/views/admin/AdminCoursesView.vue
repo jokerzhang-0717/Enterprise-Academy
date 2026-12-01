@@ -263,18 +263,15 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
 import { adminStore, loadCourses } from '../../adminStore.js';
 import {
-  createAdminChapter,
   createAdminCourse,
   createAdminInstructor,
   createAdminLesson,
-  deleteAdminChapter,
   deleteAdminCourse,
   deleteAdminLesson,
   fetchAdminCourse,
   createAdminCourseCategory,
   fetchAdminCourseCategories,
   fetchAdminInstructors,
-  updateAdminChapter,
   updateAdminCourse,
   updateAdminCourseStatus,
   updateAdminLesson,
@@ -308,8 +305,14 @@ const isUsableLabel = (label) => {
 };
 const categoryLabelOptions = computed(() => {
   const labels = new Set();
+  // 只列出已有课程的分类，避免下拉里出现没有任何课程的空分类；
+  // 编辑中的课程若挂着一个空分类，仍保留该项，防止保存时被清空
+  const keepLabel = String(form?.value?.categoryLabel || '').trim();
   for (const cat of categories.value) {
-    if (isUsableLabel(cat.label)) labels.add(cat.label.trim());
+    if (!isUsableLabel(cat.label)) continue;
+    const empty = Number(cat.courseCount ?? 1) === 0;
+    if (empty && cat.label.trim() !== keepLabel) continue;
+    labels.add(cat.label.trim());
   }
   for (const course of courses) {
     if (isUsableLabel(course.categoryLabel)) labels.add(course.categoryLabel.trim());
@@ -369,19 +372,15 @@ const form = ref({
 
 let savedSyllabus = [];
 
-const lessonCount = computed(() =>
-  form.value.syllabus.reduce((sum, ch) => sum + (ch.lessons ? ch.lessons.length : 0), 0)
-);
+const lessonCount = computed(() => form.value.syllabus.length);
 
-// 管理端按 B 站方式平铺展示分集；章节仅作为存储的隐藏容器，不暴露给操作界面
+// 管理端按 B 站方式平铺展示分集；后端已无章节层，syllabus 即分集数组
 const flatLessons = computed(() => {
   const list = [];
   let no = 0;
-  for (const chapter of form.value.syllabus) {
-    for (const lesson of (chapter.lessons || [])) {
-      no += 1;
-      list.push({ lesson, chapter, no });
-    }
+  for (const lesson of form.value.syllabus) {
+    no += 1;
+    list.push({ lesson, no });
   }
   return list;
 });
@@ -399,17 +398,15 @@ const resolveCategoryId = async (label) => {
   return null;
 };
 
-const toEditorChapters = (chapters = []) => chapters.map(ch => ({
-  ...ch,
-  lessons: (ch.lessons || []).map(ls => ({ ...ls }))
-}));
+const toEditorLessons = (lessons = []) => lessons.map(ls => ({ ...ls }));
 
 const openCreate = () => {
   editingId.value = null;
   formError.value = '';
   savedSyllabus = [];
   form.value = {
-    title: '', courseCode: '', categoryLabel: '技术研发', instructorName: '', summary: '', published: true,
+    // 默认取第一个有课程的分类，避免写死已删除的分类名
+    title: '', courseCode: '', categoryLabel: (categoryLabelOptions.value[0] || ''), instructorName: '', summary: '', published: true,
     thumbnail: '', syllabus: []
   };
   modalOpen.value = true;
@@ -434,9 +431,9 @@ const openEdit = async (course) => {
   loadingDetail.value = true;
   try {
     const detail = await fetchAdminCourse(course.numericId ?? course.id);
-    const chapters = toEditorChapters(detail?.syllabus);
-    form.value.syllabus = chapters;
-    savedSyllabus = toEditorChapters(detail?.syllabus);
+    const lessons = toEditorLessons(detail?.syllabus);
+    form.value.syllabus = lessons;
+    savedSyllabus = toEditorLessons(detail?.syllabus);
   } catch (error) {
     formError.value = error?.message || '课程目录加载失败，请稍后重试。';
   } finally {
@@ -449,55 +446,31 @@ const closeModal = () => {
   formError.value = '';
 };
 
-const syncSyllabus = async (courseId, chapters) => {
-  const keptChapterIds = new Set();
-  for (let ci = 0; ci < chapters.length; ci++) {
-    const chapter = chapters[ci];
-    const title = (chapter.title || '').trim() || `第 ${ci + 1} 章`;
-    let chapterId = chapter.numericId;
-    if (chapterId) {
-      await updateAdminChapter(courseId, chapterId, { title, sortNo: ci + 1 });
+const syncSyllabus = async (courseId, lessons) => {
+  const keptLessonIds = new Set();
+  for (let li = 0; li < lessons.length; li++) {
+    const lesson = lessons[li];
+    const payload = {
+      title: (lesson.name || '').trim() || '未命名分集',
+      durationSeconds: Number(lesson.durationSeconds || 0),
+      videoUrl: lesson.url || null,
+      sortNo: li + 1
+    };
+    if (lesson.numericId) {
+      await updateAdminLesson(courseId, lesson.numericId, payload);
+      keptLessonIds.add(lesson.numericId);
     } else {
-      const created = await createAdminChapter(courseId, { title, sortNo: ci + 1 });
-      chapterId = created?.id ?? null;
-      if (!chapterId) continue;
-      chapter.numericId = chapterId;
-    }
-    keptChapterIds.add(chapterId);
-
-    const lessons = chapter.lessons || [];
-    const keptLessonIds = new Set();
-    for (let li = 0; li < lessons.length; li++) {
-      const lesson = lessons[li];
-      const payload = {
-        title: (lesson.name || '').trim() || '未命名分集',
-        durationSeconds: Number(lesson.durationSeconds || 0),
-        videoUrl: lesson.url || null,
-        sortNo: li + 1
-      };
-      if (lesson.numericId) {
-        await updateAdminLesson(courseId, chapterId, lesson.numericId, payload);
-        keptLessonIds.add(lesson.numericId);
-      } else {
-        const created = await createAdminLesson(courseId, chapterId, payload);
-        if (created?.id) {
-          lesson.numericId = created.id;
-          keptLessonIds.add(created.id);
-        }
-      }
-    }
-
-    const originChapter = savedSyllabus.find(ch => ch.numericId === chapterId);
-    for (const old of originChapter?.lessons || []) {
-      if (old.numericId && !keptLessonIds.has(old.numericId)) {
-        await deleteAdminLesson(courseId, chapterId, old.numericId);
+      const created = await createAdminLesson(courseId, payload);
+      if (created?.id) {
+        lesson.numericId = created.id;
+        keptLessonIds.add(created.id);
       }
     }
   }
 
   for (const old of savedSyllabus) {
-    if (old.numericId && !keptChapterIds.has(old.numericId)) {
-      await deleteAdminChapter(courseId, old.numericId);
+    if (old.numericId && !keptLessonIds.has(old.numericId)) {
+      await deleteAdminLesson(courseId, old.numericId);
     }
   }
 };
@@ -557,25 +530,11 @@ const togglePublish = async (course) => {
   }
 };
 
-// 新增分集统一追加到最后一个隐藏章节，保证全局集数（P1/P2…）始终排在末尾
-const chapterForNewEpisode = () => {
-  if (!form.value.syllabus.length) {
-    form.value.syllabus.push({
-      id: `ch-default-${Date.now()}`,
-      title: '课程视频',
-      lessons: []
-    });
-  }
-  return form.value.syllabus[form.value.syllabus.length - 1];
-};
-
 let localLessonSeq = 0;
 const nextLessonId = () => `ls-${Date.now()}-${++localLessonSeq}`;
 
 const addEpisode = () => {
-  const chapter = chapterForNewEpisode();
-  const lessons = chapter.lessons || (chapter.lessons = []);
-  lessons.push({ id: nextLessonId(), name: '', duration: '', url: '' });
+  form.value.syllabus.push({ id: nextLessonId(), name: '', duration: '', url: '' });
 };
 
 const isMeaninglessName = (name) =>
@@ -613,19 +572,11 @@ const probeLessonDuration = (lesson, file) => {
 // 上传单个分集视频；silent 用于批量上传时避免逐条弹提示
 const uploadLessonVideo = async (lesson, file, { silent = false } = {}) => {
   // 按课程内所有分集的顺序计算全局集数（从 1 开始）
-  let episode = 0;
-  let counter = 0;
-  outer: for (const ch of form.value.syllabus) {
-    for (const ls of (ch.lessons || [])) {
-      counter += 1;
-      if (ls === lesson) { episode = counter; break outer; }
-    }
-  }
+  const episode = form.value.syllabus.findIndex((ls) => ls === lesson) + 1;
   uploadingLessons.value.add(lesson);
   let ok = false;
   try {
     const code = form.value.courseCode?.trim();
-    // 有代号+集数走 presign，落到 video/import/<code>/P<n>；否则退回普通上传
     const result = (code && episode)
       ? await presignUploadFile(file, 'video', code, episode)
       : await uploadFile(file, 'video');
@@ -662,9 +613,7 @@ const addAndUploadFiles = async (picked, firstLesson = null) => {
   const needAppend = files.length > (firstLesson ? 1 : 0);
   let targetLessons = null;
   if (needAppend) {
-    const chapter = chapterForNewEpisode();
-    if (!Array.isArray(chapter.lessons)) chapter.lessons = [];
-    targetLessons = chapter.lessons;
+    targetLessons = form.value.syllabus;
   }
 
   const items = files.map((file, i) => {
@@ -726,8 +675,8 @@ const handleDrop = (e) => {
 };
 
 const removeEpisode = (item) => {
-  if (!item?.lesson || !item?.chapter) return;
-  item.chapter.lessons = item.chapter.lessons.filter(ls => ls.id !== item.lesson.id);
+  if (!item?.lesson) return;
+  form.value.syllabus = form.value.syllabus.filter(ls => ls.id !== item.lesson.id);
 };
 
 const handleCoverUpload = async (e) => {
@@ -768,7 +717,7 @@ const removeCourse = (course) => {
     rows: [
       { label: '课程分类', value: course.categoryLabel }
     ],
-    tip: '删除后课程内容、章节与学员学习进度将一并移除，此操作不可恢复。',
+    tip: '删除后课程内容、分集与学员学习进度将一并移除，此操作不可恢复。',
     confirmText: '确认删除',
     action: async () => {
       try {

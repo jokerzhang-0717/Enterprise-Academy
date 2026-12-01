@@ -283,7 +283,8 @@
       :tip="confirmState.tip"
       :tone="confirmState.tone"
       :confirm-text="confirmState.confirmText"
-      @cancel="cancelConfirm"
+      :cancel-text="confirmState.cancelText || '取消'"
+      @cancel="handleCancelConfirm"
       @confirm="acceptConfirm"
     />
 
@@ -303,7 +304,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import {
   Clock,
   HelpCircle,
@@ -406,7 +407,46 @@ const startCountdown = () => {
   }, 1000);
 };
 
+const submitted = ref(false);
+
+// 刷新/关闭标签页时提示，防止误操作丢失答题进度
+const handleBeforeUnload = (event) => {
+  if (submitted.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+  return '';
+};
+
+// 浏览器后退：路由守卫会把地址拉回考场，这里再补一次确认提示
+const handlePopState = () => {
+  if (submitted.value) return;
+  if (confirmingLeave) return;
+  confirmingLeave = true;
+  askConfirm({
+    tone: 'primary',
+    title: '离开考场？',
+    subtitle: '考试尚未交卷，离开后答题进度已保存，可从考试中心继续作答。',
+    rows: [
+      { label: '已作答', value: `${answeredCount.value} / ${totalQuestions.value} 题` },
+      { label: '剩余时间', value: formattedTimer.value }
+    ],
+    tip: '选择「继续答题」留在考场。',
+    confirmText: '离开考场',
+    cancelText: '继续答题',
+    action: () => {
+      confirmingLeave = false;
+      emit('back');
+    }
+  });
+};
+
 const loadSession = async () => {
+  // 路由没带考试 ID 时不再发请求：否则会拼成 /api/exams//paper 触发 404
+  if (props.examId === '' || props.examId == null) {
+    loading.value = false;
+    pageError.value = '缺少考试信息，请从考试中心重新进入考场';
+    return;
+  }
   loading.value = true;
   pageError.value = '';
   try {
@@ -427,9 +467,20 @@ const loadSession = async () => {
 
 onMounted(() => {
   loadSession();
+  // 浏览器后退/前进不会走路由守卫的重定向之外的情况：再拦一道，确认后才离开
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('popstate', handlePopState);
+});
+
+// 刷新后父组件从 sessionStorage 恢复出考试 ID 时，examId 会变化，需要重新加载试卷
+watch(() => props.examId, (next, prev) => {
+  if (!next || next === prev) return;
+  if (pageError.value && !exam.value) loadSession();
 });
 
 onUnmounted(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  window.removeEventListener('popstate', handlePopState);
   if (timer) clearInterval(timer);
   flushAllTextSaves();
 });
@@ -589,6 +640,12 @@ const getGridButtonClass = (qNum) => {
 };
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
+// 离开考场的确认弹窗是否正在展示，避免 popstate 重复触发
+let confirmingLeave = false;
+const handleCancelConfirm = () => {
+  confirmingLeave = false;
+  cancelConfirm();
+};
 
 const rulesOpen = ref(false);
 
@@ -620,6 +677,8 @@ const openSubmitConfirm = () => {
 const finishExam = async () => {
   if (!attemptId.value || submitting.value) return;
   submitting.value = true;
+  // 交卷成功后允许离开考场
+  submitted.value = true;
   if (timer) {
     clearInterval(timer);
     timer = null;
@@ -642,6 +701,7 @@ const finishExam = async () => {
     });
   } catch (error) {
     saveError.value = error?.message || '交卷失败，请重试';
+    submitted.value = false;
     startCountdown();
   } finally {
     submitting.value = false;

@@ -11,11 +11,13 @@ import com.joker.emp.entity.Exam;
 import com.joker.emp.entity.ExamAssignment;
 import com.joker.emp.entity.ExamAttempt;
 import com.joker.emp.entity.ExamQuestion;
+import com.joker.emp.entity.QuestionOption;
 import com.joker.emp.entity.SysUser;
 import com.joker.emp.mapper.AttemptAnswerMapper;
 import com.joker.emp.mapper.ExamAssignmentMapper;
 import com.joker.emp.mapper.ExamAttemptMapper;
 import com.joker.emp.mapper.ExamMapper;
+import com.joker.emp.mapper.QuestionOptionMapper;
 import com.joker.emp.mapper.SysUserMapper;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -42,18 +44,20 @@ public class ExamService {
   private final ExamAttemptMapper attemptMapper;
   private final AttemptAnswerMapper answerMapper;
   private final SysUserMapper userMapper;
+  private final QuestionOptionMapper optionMapper;
   private final QuestionService questionService;
   private final OperationLogService logService;
 
   public ExamService(ExamMapper examMapper, ExamAssignmentMapper assignmentMapper,
       ExamAttemptMapper attemptMapper, AttemptAnswerMapper answerMapper,
-      SysUserMapper userMapper, QuestionService questionService,
-      OperationLogService logService) {
+      SysUserMapper userMapper, QuestionOptionMapper optionMapper,
+      QuestionService questionService, OperationLogService logService) {
     this.examMapper = examMapper;
     this.assignmentMapper = assignmentMapper;
     this.attemptMapper = attemptMapper;
     this.answerMapper = answerMapper;
     this.userMapper = userMapper;
+    this.optionMapper = optionMapper;
     this.questionService = questionService;
     this.logService = logService;
   }
@@ -307,6 +311,41 @@ public class ExamService {
         result.getRecords());
   }
 
+  /** 给答题明细补上选项（含选项解析）；withAnswer=false 时不带解析。 */
+  private void attachAnswerOptions(List<Map<String, Object>> answers, boolean withAnswer) {
+    if (answers == null || answers.isEmpty()) {
+      return;
+    }
+    List<Long> questionIds = answers.stream()
+        .map(a -> a.get("questionId"))
+        .filter(java.util.Objects::nonNull)
+        .map(id -> ((Number) id).longValue())
+        .distinct()
+        .toList();
+    if (questionIds.isEmpty()) {
+      return;
+    }
+    Map<Long, List<Map<String, Object>>> grouped = new LinkedHashMap<>();
+    for (QuestionOption option : optionMapper.selectList(Wrappers.<QuestionOption>lambdaQuery()
+        .in(QuestionOption::getQuestionId, questionIds)
+        .orderByAsc(QuestionOption::getQuestionId)
+        .orderByAsc(QuestionOption::getSortNo)
+        .orderByAsc(QuestionOption::getOptionKey))) {
+      Map<String, Object> opt = new LinkedHashMap<>();
+      opt.put("key", option.getOptionKey());
+      opt.put("text", option.getContent());
+      if (withAnswer) {
+        opt.put("explanation", option.getExplanation());
+      }
+      grouped.computeIfAbsent(option.getQuestionId(), k -> new java.util.ArrayList<>()).add(opt);
+    }
+    for (Map<String, Object> answer : answers) {
+      Object qid = answer.get("questionId");
+      Long id = qid == null ? null : ((Number) qid).longValue();
+      answer.put("options", id == null ? List.of() : grouped.getOrDefault(id, List.of()));
+    }
+  }
+
   public Map<String, Object> attemptDetail(Long attemptId, Long userId, boolean withAnswer) {
     ExamAttempt attempt = attemptMapper.selectById(attemptId);
     if (attempt == null) {
@@ -344,11 +383,17 @@ public class ExamService {
     item.put("subjectiveScore", attempt.getSubjectiveScore());
     item.put("totalScore", attempt.getTotalScore());
     item.put("passScore", attempt.getPassScore());
+    // 试卷满分（可能不是 100，如 76/84/90），前端结果页据此显示「/ X 分」
+    item.put("examTotalScore", exam.getTotalScore());
+    // 答案是否已对学员开放（考试结束后开放），前端据此提示「考试结束后可查看解析」
+    item.put("answerVisible", withAnswer);
     item.put("isPassed", attempt.getIsPassed());
     item.put("wrongCount", attempt.getWrongCount());
     item.put("gradedAt", attempt.getGradedAt());
 
     List<Map<String, Object>> answers = answerMapper.selectDetail(attemptId);
+    // 逐题补上选项列表，答案开放时一并带上选项级解析，供结果详情页展示
+    attachAnswerOptions(answers, withAnswer);
     if (!withAnswer) {
       for (Map<String, Object> answer : answers) {
         answer.remove("correctAnswer");
@@ -754,13 +799,38 @@ public class ExamService {
       assignment.setStatus(2);
       assignmentMapper.updateById(assignment);
     }
-    return attemptDetail(attemptId, userId, true);
+    // 交卷后不立即下发答案，避免同场次多人考试时答案外传；
+    // 待考试结束（end_at 已过或状态为已结束）后学员才能看到解析
+    return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
   }
 
   public Map<String, Object> myAttempt(Long attemptId) {
     Long userId = com.joker.emp.security.AuthContext.userId();
     ExamAttempt attempt = requireOwnAttempt(attemptId, userId);
-    return attemptDetail(attemptId, userId, !Integer.valueOf(1).equals(attempt.getStatus()));
+    if (Integer.valueOf(1).equals(attempt.getStatus())) {
+      // 仍在作答：既不给答案，也不给解析
+      return attemptDetail(attemptId, userId, false);
+    }
+    return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
+  }
+
+  /**
+   * 学员端能否看到答案与解析：考试结束（end_at 已过）或状态为「已结束」时才开放。
+   * 未设置 end_at 的考试视为长期进行中，不开放答案。
+   */
+  private boolean answerVisibleFor(Long examId) {
+    if (examId == null) {
+      return false;
+    }
+    Exam exam = examMapper.selectByIdIncludingDeleted(examId);
+    if (exam == null) {
+      return false;
+    }
+    if (Integer.valueOf(4).equals(exam.getStatus())) {
+      return true;
+    }
+    LocalDateTime endAt = exam.getEndAt();
+    return endAt != null && !LocalDateTime.now().isBefore(endAt);
   }
 
   // ------------------------------------------------------------------ 内部

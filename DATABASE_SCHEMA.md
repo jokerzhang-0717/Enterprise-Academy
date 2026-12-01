@@ -4,7 +4,7 @@
 > 数据源：[`sql/database.sql`](./sql/database.sql) 的 DDL 部分（唯一基准）  
 > 数据库：`enterprise_academy`，MySQL 8.0+ / InnoDB / utf8mb4
 
-本文档描述当前生产结构的最终状态：**23 张业务表 + 6 个在用视图**。历史统计视图 `v_department_stats` 因无任何代码引用已删除；部门/学员统计由管理端接口直接查询业务表获得。
+本文档描述当前生产结构的最终状态：**22 张业务表 + 6 个在用视图**。历史统计视图 `v_department_stats` 因无任何代码引用已删除；部门/学员统计由管理端接口直接查询业务表获得。
 
 ---
 
@@ -61,8 +61,7 @@
 | `instructor` | 组织与账号 | 讲师档案 |
 | `course_category` | 课程目录 | 课程一级分类 |
 | `course` | 课程目录 | 课程 |
-| `course_chapter` | 课程目录 | 课程章节 |
-| `course_lesson` | 课程目录 | 课时（章节下的小节） |
+| `course_lesson` | 课程目录 | 课时（课程下的小节） |
 | `enrollment` | 学习过程 | 选课与学习进度 |
 | `lesson_progress` | 学习过程 | 课时级完成明细 |
 | `study_session` | 学习过程 | 学时流水（个人看板月度趋势的数据源） |
@@ -100,8 +99,7 @@ erDiagram
   department ||--o{ sys_user : "department_id"
   instructor ||--o{ course : "instructor_id"
   course_category ||--o{ course : "category_id"
-  course ||--o{ course_chapter : "course_id"
-  course_chapter ||--o{ course_lesson : "chapter_id"
+  course ||--o{ course_lesson : "course_id"
   sys_user ||--o{ enrollment : "user_id"
   course ||--o{ enrollment : "course_id"
   sys_user ||--o{ lesson_progress : "user_id"
@@ -214,8 +212,8 @@ UNIQUE KEY uk_instructor_name_title (name, title)
 | 字段 | 类型 / 约束 | 可空 | 说明 |
 | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
-| `code` | `VARCHAR(32)     NOT NULL` | 否 | core / tech / product / leadership / compliance |
-| `label` | `VARCHAR(64)     NOT NULL` | 否 | 通识素养 / 技术研发 ... |
+| `code` | `VARCHAR(32)     NOT NULL` | 否 | 业务编码，由分类中文名自动生成拼音（如 大模型 → damoxing），拼音为空时退回 cat-N |
+| `label` | `VARCHAR(64)     NOT NULL` | 否 | 分类中文名，如 Java 开发 / 大模型 / 微服务 |
 | `sort_no` | `INT             NOT NULL DEFAULT 0` | 否 | 排序序号，越小越靠前 |
 
 **主键 / 索引 / 外键**
@@ -232,7 +230,7 @@ UNIQUE KEY uk_course_category_code (code)
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
 | `title` | `VARCHAR(200)    NOT NULL` | 否 | 课程名称 |
 | `category_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 一级分类 ID |
-| `subcategory_label` | `VARCHAR(64)     NULL` | 是 | 卡片二级标签，如 研发架构 |
+| `subcategory_label` | `VARCHAR(64)     NULL` | 是 | 课程卡片上展示的二级标签，如 Java 开发 / Redis / 数据库；学员端分类筛选按此字段聚合 |
 | `instructor_id` | `BIGINT UNSIGNED NULL` | 是 | 讲师 ID |
 | `thumbnail_url` | `VARCHAR(512)    NULL` | 是 | 封面图地址 |
 | `summary` | `VARCHAR(500)    NULL` | 是 | 一句话简介 |
@@ -251,31 +249,12 @@ CONSTRAINT fk_course_category FOREIGN KEY (category_id) REFERENCES course_catego
 CONSTRAINT fk_course_instructor FOREIGN KEY (instructor_id) REFERENCES instructor (id) ON DELETE SET NULL
 ```
 
-#### `course_chapter` — 课程章节
+#### `course_lesson` — 课时（课程下的小节）
 
 | 字段 | 类型 / 约束 | 可空 | 说明 |
 | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
 | `course_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 所属课程 ID |
-| `title` | `VARCHAR(200)    NOT NULL` | 否 | 章节标题 |
-| `sort_no` | `INT             NOT NULL DEFAULT 0` | 否 | 排序序号，越小越靠前 |
-| `created_at` | `DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP` | 否 | 创建时间 |
-| `updated_at` | `DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` | 否 | 更新时间 |
-
-**主键 / 索引 / 外键**
-
-```sql
-PRIMARY KEY (id)
-KEY idx_chapter_course (course_id, sort_no)
-CONSTRAINT fk_chapter_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE
-```
-
-#### `course_lesson` — 课时（章节下的小节）
-
-| 字段 | 类型 / 约束 | 可空 | 说明 |
-| --- | --- | --- | --- |
-| `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
-| `chapter_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 所属章节 ID |
 | `title` | `VARCHAR(200)    NOT NULL` | 否 | 小节标题 |
 | `duration_seconds` | `INT UNSIGNED    NOT NULL DEFAULT 0` | 否 | 课时时长（秒），与 video_url 指向的 MP4 真实时长一致（取整秒） |
 | `video_url` | `VARCHAR(512)    NULL` | 是 | 为空时前端提示本节尚未上传视频，可手动完成并记录学时 |
@@ -287,8 +266,8 @@ CONSTRAINT fk_chapter_course FOREIGN KEY (course_id) REFERENCES course (id) ON D
 
 ```sql
 PRIMARY KEY (id)
-KEY idx_lesson_chapter (chapter_id, sort_no)
-CONSTRAINT fk_lesson_chapter FOREIGN KEY (chapter_id) REFERENCES course_chapter (id) ON DELETE CASCADE
+KEY idx_lesson_course (course_id, sort_no)
+CONSTRAINT fk_lesson_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE
 ```
 
 ### 4.3 学习过程
@@ -373,8 +352,8 @@ CONSTRAINT fk_session_course FOREIGN KEY (course_id) REFERENCES course (id) ON D
 | `title` | `VARCHAR(200)    NOT NULL` | 否 | 考试名称 |
 | `organizer` | `VARCHAR(128)    NULL` | 是 | 主办方，如 技术合规部 · 2025Q2 |
 | `status` | `TINYINT         NOT NULL DEFAULT 1` | 否 | 1 草稿 2 未开始 3 进行中 4 已结束 |
-| `start_at` | `DATETIME        NULL` | 是 | mock timeWindow 前半段 |
-| `end_at` | `DATETIME        NULL` | 是 | mock timeWindow 后半段 |
+| `start_at` | `DATETIME        NULL` | 是 | 考试开始时间（窗口起点） |
+| `end_at` | `DATETIME        NULL` | 是 | 考试结束时间（窗口终点）；到期后学员才能查看答案与解析 |
 | `duration_minutes` | `SMALLINT UNSIGNED NOT NULL DEFAULT 60` | 否 | 考试时长（分钟） |
 | `total_score` | `DECIMAL(5,1)    NOT NULL DEFAULT 100` | 否 | 卷面总分 |
 | `pass_score` | `DECIMAL(5,1)    NOT NULL DEFAULT 60` | 否 | 及格分 |
@@ -399,7 +378,7 @@ KEY idx_exam_status (status, deleted_at, end_at)
 | `exam_id` | `BIGINT UNSIGNED NULL` | 是 | 为空 = 未组卷的备用题 |
 | `question_no` | `SMALLINT UNSIGNED NOT NULL DEFAULT 0` | 否 | 题号 |
 | `type` | `TINYINT         NOT NULL DEFAULT 1` | 否 | 1 单选 2 多选 3 判断 4 应用/简答 |
-| `score` | `DECIMAL(5,1)    NOT NULL DEFAULT 2` | 否 | 题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8（应用层兜底，此为单选默认值） |
+| `score` | `DECIMAL(5,1)    NOT NULL DEFAULT 2` | 否 | 题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8 |
 | `title` | `VARCHAR(1000)   NOT NULL` | 否 | 题干 |
 | `correct_answer` | `VARCHAR(16)     NULL` | 是 | 客观题答案：单选/判断 "A"，多选 "ABD"；主观题为空 |
 | `reference_answer` | `TEXT           NULL` | 是 | 应用题参考答案/评分要点 |

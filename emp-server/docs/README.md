@@ -1,6 +1,6 @@
 # 企业学堂 API 文档（Apifox 导入说明）
 
-本目录下的 OpenAPI 文档覆盖了当前 `emp-server` 的 **118 个接口**（学员端 + 管理端 + 文件），已与 Controller 注解逐条比对，可直接导入 Apifox。
+本目录下的 OpenAPI 文档覆盖了当前 `emp-server` 的 **117 个接口**（学员端 + 管理端 + 文件），已与 Controller 注解逐条比对，可直接导入 Apifox。
 
 | 文件 | 用途 |
 | --- | --- |

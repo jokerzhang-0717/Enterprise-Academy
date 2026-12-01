@@ -24,16 +24,21 @@
 
       <!-- 左栏：播放器 + 视频信息（B 站结构） -->
       <div class="col-main">
-        <div class="screen">
+        <div
+          class="screen"
+          :class="{ 'screen--cursor-active': cursorActive }"
+          @mousemove="onScreenMouseMove"
+          @mouseleave="onScreenMouseLeave"
+        >
           <div class="watermark">{{ watermarkText }}</div>
 
           <video
             v-if="currentLesson && currentLesson.url"
             ref="videoEl"
-            :key="currentLesson.url"
             class="video"
             :src="currentLesson.url"
             controls
+            @click.stop.prevent="togglePlayback"
             @play="handleVideoPlay"
             @pause="handleVideoPause"
             @timeupdate="handleVideoTimeUpdate"
@@ -41,6 +46,24 @@
             @ended="handleVideoEnded"
             @error="handleVideoError"
           />
+
+          <!-- 中央播放/暂停按钮 -->
+          <button
+            v-if="hasVideo"
+            type="button"
+            class="center-play"
+            :class="{ 'center-play--playing': isPlaying }"
+            :aria-label="isPlaying ? '暂停' : '播放'"
+            @click.stop="togglePlayback"
+          >
+            <svg v-if="isPlaying" viewBox="0 0 24 24" fill="currentColor" class="center-play__icon">
+              <rect x="6" y="4" width="4" height="16" rx="1.5" />
+              <rect x="14" y="4" width="4" height="16" rx="1.5" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" fill="currentColor" class="center-play__icon">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </button>
 
           <template v-else>
             <img class="cover" :src="courseCover" alt="" />
@@ -98,7 +121,7 @@
               :class="{ 'bili-episode-active': isCurrent(item.ci, item.li) }"
               @click="handleLessonClick(item.ci, item.li)"
             >
-              <span class="bili-episode-name">{{ lessonLabel(item.lesson.name) }}</span>
+              <span class="bili-episode-name" :title="item.lesson.name">{{ lessonLabel(item.lesson.name) }}</span>
               <span class="bili-episode-dur">{{ episodeDuration(item.lesson) }}</span>
             </div>
           </div>
@@ -168,6 +191,9 @@ const videoEl = ref(null);
 const elapsedSeconds = ref(0);
 const savingProgress = ref(false);
 const { show: showToast } = useToast();
+// 鼠标在播放器上移动时显示控制按钮，停止移动后自动隐藏
+const cursorActive = ref(false);
+let cursorIdleTimer = null;
 let lastProgressSavedAt = 0;
 let heartbeatTimer = null;
 let heartbeatInFlight = false;
@@ -203,45 +229,32 @@ const course = computed(() => {
 });
 
 const chapters = computed(() => course.value?.syllabus || []);
-const lessonsOf = (ci) => chapters.value[ci]?.lessons || [];
-const totalLessons = computed(() =>
-  chapters.value.reduce((n, ch) => n + (ch.lessons || []).length, 0)
-);
+const totalLessons = computed(() => chapters.value.length);
 
-const flatLessons = computed(() => {
-  const items = [];
-  chapters.value.forEach((chapter, ci) => {
-    (chapter.lessons || []).forEach((lesson, li) => {
-      items.push({ lesson, ci, li });
-    });
-  });
-  return items;
-});
+const flatLessons = computed(() =>
+  chapters.value.map((lesson, li) => ({ lesson, ci: 0, li }))
+);
 
 const currentGlobalIndex = computed(() => {
   if (!totalLessons.value) return 0;
-  let count = 0;
-  for (let ci = 0; ci < playing.value.ci; ci += 1) count += lessonsOf(ci).length;
-  return count + playing.value.li + 1;
+  return playing.value.li + 1;
 });
 
 const positionOfProgress = () => {
   if (!chapters.value.length) return { ci: 0, li: 0 };
+  const lessons = chapters.value;
   const watchedLessons = [];
-  for (let ci = 0; ci < chapters.value.length; ci += 1) {
-    const lessons = lessonsOf(ci);
-    for (let li = 0; li < lessons.length; li += 1) {
-      const lesson = lessons[li];
-      const watched = Number(lesson.watchedSeconds || 0);
-      if (watched <= 0 && !lesson.lastStudiedAt) continue;
-      const ts = lesson.lastStudiedAt ? new Date(lesson.lastStudiedAt).getTime() : 0;
-      watchedLessons.push({
-        ci, li,
-        stamp: Number.isFinite(ts) ? ts : 0,
-        watched,
-        completed: Boolean(lesson.completed),
-      });
-    }
+  for (let li = 0; li < lessons.length; li += 1) {
+    const lesson = lessons[li];
+    const watched = Number(lesson.watchedSeconds || 0);
+    if (watched <= 0 && !lesson.lastStudiedAt) continue;
+    const ts = lesson.lastStudiedAt ? new Date(lesson.lastStudiedAt).getTime() : 0;
+    watchedLessons.push({
+      li,
+      stamp: Number.isFinite(ts) ? ts : 0,
+      watched,
+      completed: Boolean(lesson.completed),
+    });
   }
   // 优先用更新时间排序（精确）；旧接口没有时间字段时退化为按观看秒数近似
   const useTimestamp = watchedLessons.some((item) => item.stamp > 0);
@@ -254,38 +267,21 @@ const positionOfProgress = () => {
     if (better) latest = { ...item, rank };
   }
   if (latest) {
-    if (!latest.completed) return { ci: latest.ci, li: latest.li };
-    // 刚看完最后一节，顺延到下一节（跨章时回到下一章首节）
-    const size = lessonsOf(latest.ci).length;
-    if (latest.li + 1 < size) return { ci: latest.ci, li: latest.li + 1 };
-    if (latest.ci + 1 < chapters.value.length) return { ci: latest.ci + 1, li: 0 };
-    return { ci: latest.ci, li: latest.li };
+    if (!latest.completed) return { ci: 0, li: latest.li };
+    // 刚看完最后一节，顺延到下一节
+    if (latest.li + 1 < lessons.length) return { ci: 0, li: latest.li + 1 };
+    return { ci: 0, li: latest.li };
   }
   // 回退：按已完成课时数定位到下一节
-  let completedCount = 0;
-  for (const chapter of chapters.value) {
-    for (const lesson of (chapter.lessons || [])) {
-      if (lesson.completed) completedCount += 1;
-    }
-  }
+  let completedCount = lessons.filter((lesson) => lesson.completed).length;
   if (completedCount > 0 && completedCount < totalLessons.value) {
-    let remaining = completedCount;
-    for (let ci = 0; ci < chapters.value.length; ci += 1) {
-      const size = lessonsOf(ci).length;
-      if (remaining < size) return { ci, li: remaining };
-      remaining -= size;
-    }
+    return { ci: 0, li: completedCount };
   }
   // 最后回退：按课程总进度百分比
   const pct = Math.min(100, Math.max(0, Number(course.value?.progress) || 0));
-  let remaining = Math.round((totalLessons.value * pct) / 100);
-  for (let ci = 0; ci < chapters.value.length; ci += 1) {
-    const size = lessonsOf(ci).length;
-    if (remaining < size) return { ci, li: remaining };
-    remaining -= size;
-  }
-  const lastCi = chapters.value.length - 1;
-  return { ci: lastCi, li: Math.max(0, lessonsOf(lastCi).length - 1) };
+  const remaining = Math.round((totalLessons.value * pct) / 100);
+  const idx = Math.min(Math.max(0, remaining), Math.max(0, lessons.length - 1));
+  return { ci: 0, li: idx };
 };
 
 const progress = ref(positionOfProgress());
@@ -294,8 +290,8 @@ const episodesBox = ref(null);
 
 const clampSpot = (spot) => {
   if (!chapters.value.length) return { ci: 0, li: 0 };
-  const ci = Math.min(spot.ci, chapters.value.length - 1);
-  return { ci, li: Math.min(spot.li, Math.max(0, lessonsOf(ci).length - 1)) };
+  const li = Math.min(spot.li, Math.max(0, chapters.value.length - 1));
+  return { ci: 0, li };
 };
 
 watch(chapters, () => {
@@ -308,7 +304,7 @@ const syncPosition = () => {
   progress.value = spot;
   playing.value = { ...spot };
   // 计时基准同步为当前课时已观看秒数，避免初次进入后从 0 覆盖已有进度
-  elapsedSeconds.value = Math.floor(Number(lessonsOf(spot.ci)[spot.li]?.watchedSeconds || 0));
+  elapsedSeconds.value = Math.floor(Number(chapters.value[spot.li]?.watchedSeconds || 0));
 };
 
 watch(
@@ -326,7 +322,7 @@ watch(
   { immediate: true },
 );
 
-const currentLesson = computed(() => lessonsOf(playing.value.ci)[playing.value.li] || null);
+const currentLesson = computed(() => chapters.value[playing.value.li] || null);
 const hasVideo = computed(() => !!currentLesson.value?.url);
 // 单视频课程：采用专属的宽屏沉浸布局，不再显示「1/1」的选集侧栏
 const isSingleLesson = computed(() => totalLessons.value === 1);
@@ -337,12 +333,18 @@ const courseCover = computed(
     || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1200&q=80'
 );
 
-// 相关课程推荐（排除当前课程）
+// 相关课程推荐（排除当前课程，随机取 2 门）
 const relatedCourses = computed(() => {
   const list = learnerStore.courses.filter(c => c.published && c.id !== props.courseId);
-  return list.slice(0, 2).map(c => ({
+  // Fisher-Yates 洗牌后取前 2，保证每次进入都可能是不同课程
+  const shuffled = [...list];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, 2).map(c => ({
     ...c,
-    lessonCount: c.syllabus?.reduce((n, ch) => n + (ch.lessons?.length || 0), 0) || 0,
+    lessonCount: (c.syllabus || []).length,
   }));
 });
 
@@ -553,6 +555,25 @@ const togglePlayback = async () => {
   }
 };
 
+// 鼠标移动时显示按钮，并重置隐藏定时器
+const onScreenMouseMove = () => {
+  cursorActive.value = true;
+  if (cursorIdleTimer) {
+    window.clearTimeout(cursorIdleTimer);
+  }
+  cursorIdleTimer = window.setTimeout(() => {
+    cursorActive.value = false;
+  }, 1200);
+};
+
+const onScreenMouseLeave = () => {
+  cursorActive.value = false;
+  if (cursorIdleTimer) {
+    window.clearTimeout(cursorIdleTimer);
+    cursorIdleTimer = null;
+  }
+};
+
 const handleVideoPause = async (event) => {
   if (!isActiveVideoEvent(event)) return;
   isPlaying.value = false;
@@ -572,16 +593,11 @@ const handleVideoEnded = async (event) => {
 };
 
 const playNextLesson = async () => {
-  const { ci, li } = playing.value;
-  let nextCi = ci;
-  let nextLi = li + 1;
-  if (nextLi >= lessonsOf(ci).length) {
-    nextCi = ci + 1;
-    nextLi = 0;
-  }
-  if (nextCi >= chapters.value.length) return;
-  playing.value = { ci: nextCi, li: nextLi };
-  elapsedSeconds.value = Math.floor(Number(lessonsOf(nextCi)[nextLi]?.watchedSeconds || 0));
+  const { li } = playing.value;
+  const nextLi = li + 1;
+  if (nextLi >= chapters.value.length) return;
+  playing.value = { ci: 0, li: nextLi };
+  elapsedSeconds.value = Math.floor(Number(chapters.value[nextLi]?.watchedSeconds || 0));
   videoErrorLessonId = '';
   await nextTick();
   if (videoEl.value) {
@@ -617,10 +633,8 @@ const completeCurrentLesson = async () => {
     const result = await saveCurrentProgress(true, elapsedSeconds.value);
     if (result) {
       const lessonIndex = playing.value.li + 1;
-      if (lessonIndex < lessonsOf(playing.value.ci).length) {
-        progress.value = { ...playing.value, li: lessonIndex };
-      } else if (playing.value.ci + 1 < chapters.value.length) {
-        progress.value = { ci: playing.value.ci + 1, li: 0 };
+      if (lessonIndex < chapters.value.length) {
+        progress.value = { ci: 0, li: lessonIndex };
       } else {
         progress.value = { ...playing.value };
       }
@@ -653,7 +667,7 @@ const openLesson = async (ci, li) => {
   playing.value = { ci, li };
   videoErrorLessonId = '';
   // 切换课时后，计时基准重置为该课时已观看的时长，避免沿用上一课时的秒数
-  elapsedSeconds.value = Math.floor(Number(lessonsOf(ci)[li]?.watchedSeconds || 0));
+  elapsedSeconds.value = Math.floor(Number(chapters.value[li]?.watchedSeconds || 0));
 
   await nextTick();
   if (videoEl.value) {
@@ -705,6 +719,10 @@ watch(isPlaying, (playingNow) => {
 });
 
 onBeforeUnmount(() => {
+  if (cursorIdleTimer) {
+    window.clearTimeout(cursorIdleTimer);
+    cursorIdleTimer = null;
+  }
   void stopStudySession();
   if (elapsedSeconds.value > 0 && currentLesson.value && !currentLesson.value.completed) {
     saveCurrentProgress(false, elapsedSeconds.value);
@@ -893,6 +911,49 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background: #060b18;
+}
+
+/* 中央播放/暂停按钮 */
+.center-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.center-play__icon {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+}
+
+.center-play:hover {
+  background: rgba(15, 23, 42, 0.86);
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+/* 暂停时始终显示播放键；播放中仅鼠标移动时显示，停止移动自动隐藏 */
+.center-play:not(.center-play--playing),
+.screen--cursor-active .center-play {
+  opacity: 1;
 }
 
 .cover {

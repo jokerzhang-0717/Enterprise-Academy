@@ -22,7 +22,7 @@ emp-server/
    │  ├─ common/                # ApiResponse / PageResult / 异常 / 数字转换
    │  ├─ config/                # MyBatis-Plus、CORS、MinIO、审计字段填充
    │  ├─ controller/            # 学员端 + 管理端 REST 接口
-   │  ├─ entity/                # 23 张业务表实体
+   │  ├─ entity/                # 22 张业务表实体
    │  ├─ mapper/                # BaseMapper + 统计/视图查询
    │  ├─ security/              # JWT、登录上下文、@AdminOnly
    │  ├─ service/               # 业务逻辑
@@ -30,7 +30,7 @@ emp-server/
    └─ resources/application.yml
 ```
 
-数据库脚本位于仓库根目录：`../sql/database.sql`，单文件包含建库、23 张业务表、6 个视图和演示数据。结构说明见根目录 `DATABASE_SCHEMA.md`。
+数据库脚本位于仓库根目录：`../sql/database.sql`，单文件包含建库、22 张业务表、6 个视图和演示数据。结构说明见根目录 `DATABASE_SCHEMA.md`。
 
 ## 环境要求
 
@@ -166,7 +166,7 @@ mvn spring-boot:run
 - `docs/openapi.json`：JSON 版本
 - `docs/README.md`：导入步骤、演示账号、建议测试顺序、错误约定
 
-文档覆盖当前全部 118 个接口，并已与 Controller 路由逐条比对。修改接口后可运行：
+文档覆盖当前全部 117 个接口，并已与 Controller 路由逐条比对。修改接口后可运行：
 
 ```bash
 python docs/compare_routes.py

@@ -14,14 +14,14 @@
     <div class="app-body" :class="{ 'app-body--user': !isAdmin }">
 
       <AdminSidebar
-        v-if="isAdmin"
+        v-if="isAdmin && !examLocked"
         :current-view="currentView"
         :user="currentUser"
         @select-view="handleNavigate"
         @logout="handleLogout"
       />
       <Sidebar
-        v-else
+        v-else-if="!examLocked"
         :current-view="currentView"
         :theme="theme"
         :user="currentUser"
@@ -33,6 +33,7 @@
       <div class="app-workspace">
 
         <Header
+          v-if="!examLocked"
           :user="currentUser"
           :is-admin="isAdmin"
           :is-checked-in="isCheckedIn"
@@ -50,7 +51,8 @@
           class="app-viewport"
           :class="{
             'app-viewport--admin': isAdmin && currentView !== 'admin-profile',
-            'app-viewport--user': !isAdmin
+            'app-viewport--user': !isAdmin,
+            'app-viewport--exam': examLocked,
           }"
         >
           <Transition name="view" mode="out-in" @before-enter="onBeforeViewEnter" @after-enter="onViewEntered">
@@ -161,7 +163,7 @@
                 v-else-if="currentView === 'exam-taking'"
                 :exam-id="selectedExamId"
                 :user="currentUser"
-                @back="handleNavigate('exams')"
+                @back="handleExamBack"
                 @submit-exam="handleSubmitExam"
               />
 
@@ -323,12 +325,56 @@ const searchTargetId = ref('');
 const searchAssignments = ref([]);
 const searchPastExams = ref([]);
 const searchCertificates = ref([]);
+// 考试中锁定导航：交卷前禁止切换到其他页面
+const EXAM_LOCK_KEY = 'emp_exam_locked';
+// 当前考场对应的考试 ID。刷新 / 直达 /exams/taking 时路由不带参数，需要从这里恢复
+const EXAM_ID_KEY = 'emp_exam_id';
+const readStoredExamId = () => {
+  try {
+    return sessionStorage.getItem(EXAM_ID_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+const examLocked = ref(sessionStorage.getItem(EXAM_LOCK_KEY) === '1');
+
+watch(examLocked, (locked) => {
+  try {
+    if (locked) {
+      sessionStorage.setItem(EXAM_LOCK_KEY, '1');
+    } else {
+      sessionStorage.removeItem(EXAM_LOCK_KEY);
+      sessionStorage.removeItem(EXAM_ID_KEY);
+    }
+  } catch {
+
+  }
+});
+
+watch(selectedExamId, (examId) => {
+  if (!examId) return;
+  try {
+    sessionStorage.setItem(EXAM_ID_KEY, String(examId));
+  } catch {
+
+  }
+});
 
 watch(
   () => route.fullPath,
   () => {
     const routeName = route.name === 'exam-taking-by-id' ? 'exam-taking' : route.name;
-    const nextView = routeName || 'home';
+    let nextView = routeName || 'home';
+    // 考试进行中，通过 URL 直接跳转到其他页面会被强制拉回考场
+    if (examLocked.value && nextView !== 'exam-taking' && nextView !== 'exam-result'
+        && nextView !== 'exam-result-details') {
+      nextView = 'exam-taking';
+    }
+    // 路由没带考试 ID（刷新或直达 /exams/taking）时，从 sessionStorage 恢复，
+    // 否则试卷请求会拼成 /api/exams//paper 而 404
+    if (nextView === 'exam-taking' && !route.params.examId && !route.query.examId) {
+      selectedExamId.value = readStoredExamId();
+    }
     const viewGroup = (name) => (name === 'exam-result' ? 'exams' : name);
     const leavingView = currentView.value;
     const leavingGroup = viewGroup(leavingView);
@@ -479,7 +525,7 @@ const searchableRecords = computed(() => {
       id: 'course-player-page',
       type: '课程学习',
       title: '课程播放器',
-      description: '课程视频与章节目录',
+      description: '课程视频与分集列表',
       searchText: '课程视频 播放器 学习 课程目录',
       view: 'courses',
       targetId: '',
@@ -502,7 +548,19 @@ const detailPastRecord = computed(() =>
   searchPastExams.value.find(item => String(item.examId) === String(selectedExamId.value)) || null);
 
 const handleNavigate = (view, { searchTargetId: targetId = '', courseId: nextCourseId } = {}) => {
+  // 考试进行中，禁止切换到其他页面（只有交卷 / 查看成绩才放行）
+  if (examLocked.value && view !== 'exam-taking' && view !== 'exam-result'
+      && view !== 'exam-result-details') {
+    showToast('考试进行中，交卷后才能离开考场。', 'error');
+    return;
+  }
   searchTargetId.value = '';
+  // 考场地址必须带考试 ID：否则刷新后落到无参路由，试卷请求会拼成 /api/exams//paper
+  if (view === 'exam-taking' && !selectedExamId.value) {
+    examLocked.value = false;
+    showToast('考试信息已失效，请从考试中心重新进入考场。', 'error');
+    return router.push(locationForView('exams'));
+  }
   const courseId = nextCourseId || selectedCourseId.value || learnerStore.courses[0]?.id;
   if (view === 'course-player' && !courseId) {
     return router.push(locationForView('courses'));
@@ -612,6 +670,7 @@ const clearLocalSession = () => {
   resetAttendance();
   resetLeaves();
   resetSearchData();
+  examLocked.value = false;
   currentUser.value = null;
   currentView.value = 'login';
   theme.value = 'cyan';
@@ -667,7 +726,22 @@ const handleViewExam = (exam) => {
 
 const handleStartExam = (exam) => {
   selectedExamId.value = exam?.examId ?? exam?.id ?? '';
+  examLocked.value = true;
+  // 先落到 sessionStorage，刷新后即使路由不带参数也能恢复考场
+  try {
+    if (selectedExamId.value) {
+      sessionStorage.setItem(EXAM_ID_KEY, String(selectedExamId.value));
+    }
+  } catch {
+
+  }
   handleNavigate('exam-taking');
+};
+
+// 考试页面加载失败等异常场景下返回：解锁并回到考试中心
+const handleExamBack = () => {
+  examLocked.value = false;
+  handleNavigate('exams');
 };
 
 const openExamResult = (result) => {
@@ -682,6 +756,7 @@ const openExamResult = (result) => {
 };
 
 const handleSubmitExam = (payload) => {
+  examLocked.value = false;
   openExamResult({ ...(payload || {}), examId: selectedExamId.value });
 };
 
@@ -1227,6 +1302,12 @@ textarea {
   margin-right: auto;
   padding: 1.5rem;
   overflow-y: auto;
+}
+
+/* 考试模式：隐藏侧栏/顶栏后占满全宽，去掉内边距，专注答题 */
+.app-viewport--exam {
+  max-width: none;
+  padding: 0;
 }
 
 #app .app-viewport--admin {

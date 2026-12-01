@@ -29,13 +29,25 @@ public class AdminQuestionController {
   }
 
   @GetMapping
-  public ApiResponse<List<Map<String, Object>>> list(
+  public ApiResponse<Object> list(
       @RequestParam(required = false) Long examId,
       @RequestParam(required = false) Integer type,
       @RequestParam(required = false) String keyword,
+      @RequestParam(defaultValue = "false") boolean standalone,
+      @RequestParam(required = false) Integer page,
+      @RequestParam(required = false) Integer size) {
+    // 传了 page/size 返回分页对象；不传则保持旧的数组返回，兼容组卷等全量场景
+    if (page != null && size != null) {
+      return ApiResponse.ok(questionService.listPage(examId, type, keyword, standalone, page, size));
+    }
+    return ApiResponse.ok(questionService.list(examId, type, keyword, standalone));
+  }
+
+  /** 题库统计：各题型数量，供题库页顶部卡片使用（避免前端拉全量题目） */
+  @GetMapping("/stats")
+  public ApiResponse<Map<String, Object>> stats(
       @RequestParam(defaultValue = "false") boolean standalone) {
-    return ApiResponse.ok(
-        questionService.list(examId, type, keyword, standalone));
+    return ApiResponse.ok(questionService.typeStats(standalone));
   }
 
   @GetMapping("/{id}")

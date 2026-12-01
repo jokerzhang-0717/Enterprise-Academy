@@ -209,6 +209,14 @@ public class CertificateService {
 
   // ------------------------------------------------------------- 模板
 
+  /** 证书分类统一以中文标签存储：去首尾空格，空值归为「未分类」。 */
+  private String normalizeCategory(String category) {
+    if (category == null || category.isBlank()) {
+      return "未分类";
+    }
+    return category.trim();
+  }
+
   public List<Map<String, Object>> templates() {
     return templateMapper.selectList(Wrappers.<CertificateTemplate>lambdaQuery()
             .orderByAsc(CertificateTemplate::getId)).stream()
@@ -221,6 +229,7 @@ public class CertificateService {
       throw new BizException("证书名称不能为空");
     }
     request.setId(null);
+    request.setCategory(normalizeCategory(request.getCategory()));
     templateMapper.insert(request);
     return toTemplateItem(request);
   }
@@ -233,7 +242,9 @@ public class CertificateService {
     }
     if (request.getTitle() != null) template.setTitle(request.getTitle());
     if (request.getLevelLabel() != null) template.setLevelLabel(request.getLevelLabel());
-    if (request.getCategory() != null) template.setCategory(request.getCategory());
+    if (request.getCategory() != null) {
+      template.setCategory(normalizeCategory(request.getCategory()));
+    }
     if (request.getIssueOrg() != null) template.setIssueOrg(request.getIssueOrg());
     if (request.getValidityMonths() != null) template.setValidityMonths(request.getValidityMonths());
     if (request.getDescription() != null) template.setDescription(request.getDescription());

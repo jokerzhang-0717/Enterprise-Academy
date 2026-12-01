@@ -26,7 +26,7 @@ public class Course {
 
   private Long categoryId;
 
-  /** 卡片二级标签，如 研发架构 */
+  /** 课程卡片上展示的二级标签，如 Java 开发 / Redis / 数据库；学员端分类筛选按此字段聚合 */
   private String subcategoryLabel;
 
   private Long instructorId;

@@ -7,13 +7,11 @@ import com.joker.emp.common.BizException;
 import com.joker.emp.common.PageResult;
 import com.joker.emp.entity.Course;
 import com.joker.emp.entity.CourseCategory;
-import com.joker.emp.entity.CourseChapter;
 import com.joker.emp.entity.CourseLesson;
 import com.joker.emp.entity.Enrollment;
 import com.joker.emp.entity.Instructor;
 import com.joker.emp.entity.LessonProgress;
 import com.joker.emp.mapper.CourseCategoryMapper;
-import com.joker.emp.mapper.CourseChapterMapper;
 import com.joker.emp.mapper.CourseLessonMapper;
 import com.joker.emp.mapper.CourseMapper;
 import com.joker.emp.mapper.EnrollmentMapper;
@@ -24,7 +22,14 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import net.sourceforge.pinyin4j.PinyinHelper;
+import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType;
+import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat;
+import net.sourceforge.pinyin4j.format.HanyuPinyinToneType;
+import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType;
+import net.sourceforge.pinyin4j.format.exception.BadHanyuPinyinOutputFormatCombination;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -35,9 +40,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CourseService {
 
+  /** 拼音输出格式：小写、无音调、ü 写作 v。 */
+  private static final HanyuPinyinOutputFormat PINYIN_FORMAT = buildPinyinFormat();
+
+  private static HanyuPinyinOutputFormat buildPinyinFormat() {
+    HanyuPinyinOutputFormat f = new HanyuPinyinOutputFormat();
+    f.setCaseType(HanyuPinyinCaseType.LOWERCASE);
+    f.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
+    f.setVCharType(HanyuPinyinVCharType.WITH_V);
+    return f;
+  }
+
   private final CourseMapper courseMapper;
   private final CourseCategoryMapper categoryMapper;
-  private final CourseChapterMapper chapterMapper;
   private final CourseLessonMapper lessonMapper;
   private final InstructorMapper instructorMapper;
   private final EnrollmentMapper enrollmentMapper;
@@ -45,12 +60,11 @@ public class CourseService {
   private final OperationLogService logService;
 
   public CourseService(CourseMapper courseMapper, CourseCategoryMapper categoryMapper,
-      CourseChapterMapper chapterMapper, CourseLessonMapper lessonMapper,
+      CourseLessonMapper lessonMapper,
       InstructorMapper instructorMapper, EnrollmentMapper enrollmentMapper,
       LessonProgressMapper lessonProgressMapper, OperationLogService logService) {
     this.courseMapper = courseMapper;
     this.categoryMapper = categoryMapper;
-    this.chapterMapper = chapterMapper;
     this.lessonMapper = lessonMapper;
     this.instructorMapper = instructorMapper;
     this.enrollmentMapper = enrollmentMapper;
@@ -92,17 +106,10 @@ public class CourseService {
         course.getCategoryId() == null ? null : categoryMapper.selectById(course.getCategoryId()),
         course.getInstructorId() == null ? null : instructorMapper.selectById(course.getInstructorId()));
 
-    List<CourseChapter> chapters = chapterMapper.selectList(Wrappers.<CourseChapter>lambdaQuery()
-        .eq(CourseChapter::getCourseId, id)
-        .orderByAsc(CourseChapter::getSortNo)
-        .orderByAsc(CourseChapter::getId));
-    List<CourseLesson> lessons = chapters.isEmpty() ? List.of()
-        : lessonMapper.selectList(Wrappers.<CourseLesson>lambdaQuery()
-            .in(CourseLesson::getChapterId,
-                chapters.stream().map(CourseChapter::getId).toList())
-            .orderByAsc(CourseLesson::getChapterId)
-            .orderByAsc(CourseLesson::getSortNo)
-            .orderByAsc(CourseLesson::getId));
+    List<CourseLesson> lessons = lessonMapper.selectList(Wrappers.<CourseLesson>lambdaQuery()
+        .eq(CourseLesson::getCourseId, id)
+        .orderByAsc(CourseLesson::getSortNo)
+        .orderByAsc(CourseLesson::getId));
     Map<Long, LessonProgress> progress = new LinkedHashMap<>();
     Enrollment enrollment = null;
     if (userId != null) {
@@ -121,35 +128,22 @@ public class CourseService {
       }
     }
 
-    List<Map<String, Object>> chapterItems = new ArrayList<>();
-    for (CourseChapter chapter : chapters) {
-      Map<String, Object> ci = new LinkedHashMap<>();
-      ci.put("id", chapter.getId());
-      ci.put("courseId", chapter.getCourseId());
-      ci.put("title", chapter.getTitle());
-      ci.put("sortNo", chapter.getSortNo());
-      List<Map<String, Object>> lessonItems = new ArrayList<>();
-      for (CourseLesson lesson : lessons) {
-        if (!chapter.getId().equals(lesson.getChapterId())) {
-          continue;
-        }
-        LessonProgress lp = progress.get(lesson.getId());
-        Map<String, Object> li = new LinkedHashMap<>();
-        li.put("id", lesson.getId());
-        li.put("chapterId", lesson.getChapterId());
-        li.put("title", lesson.getTitle());
-        li.put("durationSeconds", lesson.getDurationSeconds());
-        li.put("videoUrl", lesson.getVideoUrl());
-        li.put("sortNo", lesson.getSortNo());
-        li.put("completed", lp != null && Boolean.TRUE.equals(lp.getIsCompleted()));
-        li.put("watchedSeconds", lp == null ? 0 : lp.getWatchedSeconds());
-        li.put("lastStudiedAt", lp == null ? null : lp.getUpdatedAt());
-        lessonItems.add(li);
-      }
-      ci.put("lessons", lessonItems);
-      chapterItems.add(ci);
+    List<Map<String, Object>> lessonItems = new ArrayList<>();
+    for (CourseLesson lesson : lessons) {
+      LessonProgress lp = progress.get(lesson.getId());
+      Map<String, Object> li = new LinkedHashMap<>();
+      li.put("id", lesson.getId());
+      li.put("courseId", lesson.getCourseId());
+      li.put("title", lesson.getTitle());
+      li.put("durationSeconds", lesson.getDurationSeconds());
+      li.put("videoUrl", lesson.getVideoUrl());
+      li.put("sortNo", lesson.getSortNo());
+      li.put("completed", lp != null && Boolean.TRUE.equals(lp.getIsCompleted()));
+      li.put("watchedSeconds", lp == null ? 0 : lp.getWatchedSeconds());
+      li.put("lastStudiedAt", lp == null ? null : lp.getUpdatedAt());
+      lessonItems.add(li);
     }
-    item.put("chapters", chapterItems);
+    item.put("lessons", lessonItems);
     item.put("progressPercent", enrollment == null ? 0 : enrollment.getProgressPercent());
     item.put("enrollmentStatus", enrollment == null ? null : enrollment.getStatus());
     item.put("lastStudiedAt", enrollment == null ? null : enrollment.getLastStudiedAt());
@@ -203,71 +197,19 @@ public class CourseService {
     logService.record("course", label + "课程 " + course.getTitle(), "course", id);
   }
 
-  // ------------------------------------------------------------- 章节 / 课时
+  // ------------------------------------------------------------- 课时
 
   @Transactional
-  public Map<String, Object> saveChapter(Long courseId, Long chapterId, ChapterSaveRequest request) {
-    requireCourse(courseId);
-    CourseChapter chapter;
-    if (chapterId == null) {
-      chapter = new CourseChapter();
-      chapter.setCourseId(courseId);
-    } else {
-      chapter = chapterMapper.selectById(chapterId);
-      if (chapter == null || !courseId.equals(chapter.getCourseId())) {
-        throw BizException.notFound("章节不存在");
-      }
-    }
-    if (request.title() == null || request.title().isBlank()) {
-      throw new BizException("章节标题不能为空");
-    }
-    chapter.setTitle(request.title());
-    chapter.setSortNo(request.sortNo() == null ? nextChapterSort(courseId) : request.sortNo());
-    if (chapterId == null) {
-      chapterMapper.insert(chapter);
-    } else {
-      chapterMapper.updateById(chapter);
-    }
-    Map<String, Object> item = new LinkedHashMap<>();
-    item.put("id", chapter.getId());
-    item.put("courseId", courseId);
-    item.put("title", chapter.getTitle());
-    item.put("sortNo", chapter.getSortNo());
-    return item;
-  }
-
-  @Transactional
-  public void removeChapter(Long courseId, Long chapterId) {
-    CourseChapter chapter = chapterMapper.selectById(chapterId);
-    if (chapter == null || !courseId.equals(chapter.getCourseId())) {
-      throw BizException.notFound("章节不存在");
-    }
-    List<CourseLesson> lessons = lessonMapper.selectList(Wrappers.<CourseLesson>lambdaQuery()
-        .eq(CourseLesson::getChapterId, chapterId));
-    List<Long> lessonIds = lessons.stream().map(CourseLesson::getId).toList();
-    if (!lessonIds.isEmpty()) {
-      lessonProgressMapper.delete(Wrappers.<LessonProgress>lambdaQuery()
-          .in(LessonProgress::getLessonId, lessonIds));
-    }
-    lessonMapper.delete(Wrappers.<CourseLesson>lambdaQuery()
-        .eq(CourseLesson::getChapterId, chapterId));
-    chapterMapper.deleteById(chapterId);
-  }
-
-  @Transactional
-  public Map<String, Object> saveLesson(Long courseId, Long chapterId, Long lessonId,
+  public Map<String, Object> saveLesson(Long courseId, Long lessonId,
       LessonSaveRequest request) {
-    CourseChapter chapter = chapterMapper.selectById(chapterId);
-    if (chapter == null || !courseId.equals(chapter.getCourseId())) {
-      throw BizException.notFound("章节不存在");
-    }
+    requireCourse(courseId);
     CourseLesson lesson;
     if (lessonId == null) {
       lesson = new CourseLesson();
-      lesson.setChapterId(chapterId);
+      lesson.setCourseId(courseId);
     } else {
       lesson = lessonMapper.selectById(lessonId);
-      if (lesson == null || !chapterId.equals(lesson.getChapterId())) {
+      if (lesson == null || !courseId.equals(lesson.getCourseId())) {
         throw BizException.notFound("课时不存在");
       }
     }
@@ -277,7 +219,7 @@ public class CourseService {
     lesson.setTitle(request.title());
     lesson.setDurationSeconds(request.durationSeconds() == null ? 0 : request.durationSeconds());
     lesson.setVideoUrl(request.videoUrl());
-    lesson.setSortNo(request.sortNo() == null ? nextLessonSort(chapterId) : request.sortNo());
+    lesson.setSortNo(request.sortNo() == null ? nextLessonSort(courseId) : request.sortNo());
     if (lessonId == null) {
       lessonMapper.insert(lesson);
     } else {
@@ -285,7 +227,7 @@ public class CourseService {
     }
     Map<String, Object> item = new LinkedHashMap<>();
     item.put("id", lesson.getId());
-    item.put("chapterId", chapterId);
+    item.put("courseId", courseId);
     item.put("title", lesson.getTitle());
     item.put("durationSeconds", lesson.getDurationSeconds());
     item.put("videoUrl", lesson.getVideoUrl());
@@ -294,9 +236,9 @@ public class CourseService {
   }
 
   @Transactional
-  public void removeLesson(Long courseId, Long chapterId, Long lessonId) {
+  public void removeLesson(Long courseId, Long lessonId) {
     CourseLesson lesson = lessonMapper.selectById(lessonId);
-    if (lesson == null || !chapterId.equals(lesson.getChapterId())) {
+    if (lesson == null || !courseId.equals(lesson.getCourseId())) {
       throw BizException.notFound("课时不存在");
     }
     lessonProgressMapper.delete(Wrappers.<LessonProgress>lambdaQuery()
@@ -398,8 +340,7 @@ public class CourseService {
     if (lesson == null) {
       throw BizException.notFound("课时不存在");
     }
-    CourseChapter chapter = chapterMapper.selectById(lesson.getChapterId());
-    if (chapter == null || !courseId.equals(chapter.getCourseId())) {
+    if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
     Enrollment enrollment = ensureEnrollment(userId, courseId);
@@ -434,7 +375,7 @@ public class CourseService {
         .eq(LessonProgress::getUserId, userId)
         .eq(LessonProgress::getIsCompleted, true)
         .inSql(LessonProgress::getLessonId,
-            "SELECT l.id FROM course_lesson l JOIN course_chapter c ON c.id = l.chapter_id WHERE c.course_id = "
+            "SELECT l.id FROM course_lesson l WHERE l.course_id = "
                 + courseId));
 
     enrollment.setCompletedLessonCount((int) done);
@@ -463,6 +404,12 @@ public class CourseService {
   // ------------------------------------------------------------- 字典
 
   public List<Map<String, Object>> categories() {
+    // 统计每个分类下的课程数，前端据此隐藏还没有课程的空分类
+    Map<Long, Long> courseCounts = new HashMap<>();
+    courseMapper.selectList(Wrappers.<Course>lambdaQuery()
+            .select(Course::getCategoryId)
+            .isNotNull(Course::getCategoryId)).forEach(c ->
+        courseCounts.merge(c.getCategoryId(), 1L, Long::sum));
     return categoryMapper.selectList(Wrappers.<CourseCategory>lambdaQuery()
             .orderByAsc(CourseCategory::getSortNo)
             .orderByAsc(CourseCategory::getId)).stream()
@@ -473,6 +420,7 @@ public class CourseService {
           item.put("code", c.getCode());
           item.put("label", c.getLabel());
           item.put("sortNo", c.getSortNo());
+          item.put("courseCount", courseCounts.getOrDefault(c.getId(), 0L));
           return item;
         }).toList();
   }
@@ -492,11 +440,20 @@ public class CourseService {
     if (existing != null) {
       return categoryItem(existing);
     }
-    // code 用拼音无关的通用前缀 + 时间戳，保证唯一且不与内置 code 冲突
-    String code = "custom-" + System.currentTimeMillis();
-    int maxSort = categoryMapper.selectList(Wrappers.lambdaQuery())
-        .stream().map(CourseCategory::getSortNo).filter(java.util.Objects::nonNull)
+    // code 统一格式：小写英文 + 连字符。中文名转拼音得到语义化 code；
+    // 拼音为空（纯符号/数字等）时退回 cat-N 顺序号，保证一定唯一且合规。
+    List<CourseCategory> all = categoryMapper.selectList(Wrappers.lambdaQuery());
+    int maxSort = all.stream().map(CourseCategory::getSortNo).filter(java.util.Objects::nonNull)
         .mapToInt(Integer::intValue).max().orElse(0);
+    java.util.Set<String> used = all.stream().map(CourseCategory::getCode)
+        .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+    String code = uniqueCode(toPinyinCode(name), used);
+    if (code == null) {
+      int seq = 1;
+      do {
+        code = "cat-" + seq++;
+      } while (used.contains(code));
+    }
     CourseCategory created = new CourseCategory();
     created.setCode(code);
     created.setLabel(name);
@@ -504,6 +461,57 @@ public class CourseService {
     categoryMapper.insert(created);
     logService.record("course", "创建课程分类：" + name, "course_category", created.getId());
     return categoryItem(created);
+  }
+
+  /**
+   * 中文名转拼音 code：全拼小写、去掉声调与非法字符。
+   * 「人工智能」→ rengongzhineng、「C++ 进阶」→ cjinjie。
+   * 转换结果为空时返回 null，由调用方退回 cat-N 兜底。
+   */
+  private String toPinyinCode(String label) {
+    if (label == null || label.isBlank()) {
+      return null;
+    }
+    StringBuilder sb = new StringBuilder();
+    for (char ch : label.toCharArray()) {
+      if (ch < 128) {
+        // 已是 ASCII：字母数字保留，其余（空格、+、/ 等）视为分隔
+        if (Character.isLetterOrDigit(ch)) {
+          sb.append(Character.toLowerCase(ch));
+        } else if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '-') {
+          sb.append('-');
+        }
+        continue;
+      }
+      try {
+        String[] arr = PinyinHelper.toHanyuPinyinStringArray(ch, PINYIN_FORMAT);
+        if (arr != null && arr.length > 0 && arr[0] != null) {
+          sb.append(arr[0].toLowerCase());
+        }
+      } catch (BadHanyuPinyinOutputFormatCombination ignored) {
+        // 输出格式常量固定合法，此分支不会触发；为编译器检查补上
+      }
+    }
+    String code = sb.toString().replaceAll("-{2,}", "-").replaceAll("^-|-$", "");
+    return code.isEmpty() ? null : code;
+  }
+
+  /** 在已占用集合中为 base 找一个唯一 code：base、base-2、base-3…；超长则截断。 */
+  private String uniqueCode(String base, java.util.Set<String> used) {
+    if (base == null) {
+      return null;
+    }
+    String trimmed = base.length() > 24 ? base.substring(0, 24).replaceAll("-$", "") : base;
+    if (!used.contains(trimmed)) {
+      return trimmed;
+    }
+    for (int i = 2; i < 1000; i++) {
+      String candidate = (trimmed.length() > 26 ? trimmed.substring(0, 26) : trimmed) + "-" + i;
+      if (!used.contains(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
   }
 
   private Map<String, Object> categoryItem(CourseCategory c) {
@@ -589,16 +597,9 @@ public class CourseService {
     if (request.summary() != null) course.setSummary(request.summary());
   }
 
-  private int nextChapterSort(Long courseId) {
-    List<CourseChapter> list = chapterMapper.selectList(Wrappers.<CourseChapter>lambdaQuery()
-        .eq(CourseChapter::getCourseId, courseId));
-    return list.stream().map(CourseChapter::getSortNo).filter(java.util.Objects::nonNull)
-        .max(Comparator.naturalOrder()).orElse(0) + 1;
-  }
-
-  private int nextLessonSort(Long chapterId) {
+  private int nextLessonSort(Long courseId) {
     List<CourseLesson> list = lessonMapper.selectList(Wrappers.<CourseLesson>lambdaQuery()
-        .eq(CourseLesson::getChapterId, chapterId));
+        .eq(CourseLesson::getCourseId, courseId));
     return list.stream().map(CourseLesson::getSortNo).filter(java.util.Objects::nonNull)
         .max(Comparator.naturalOrder()).orElse(0) + 1;
   }
@@ -731,9 +732,6 @@ public class CourseService {
   public record CourseSaveRequest(String title, String courseCode, Long categoryId,
       String subcategoryLabel, Long instructorId, String thumbnailUrl, String summary,
       Integer status) {
-  }
-
-  public record ChapterSaveRequest(String title, Integer sortNo) {
   }
 
   public record LessonSaveRequest(String title, Integer durationSeconds, String videoUrl,

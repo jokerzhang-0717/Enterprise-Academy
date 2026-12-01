@@ -31,10 +31,10 @@ public class Exam {
   /** 1 草稿 2 未开始 3 进行中 4 已结束 */
   private Integer status;
 
-  /** mock timeWindow 前半段 */
+  /** 考试开始时间（窗口起点） */
   private LocalDateTime startAt;
 
-  /** mock timeWindow 后半段 */
+  /** 考试结束时间（窗口终点）；到期后学员才能查看答案与解析 */
   private LocalDateTime endAt;
 
   private Integer durationMinutes;

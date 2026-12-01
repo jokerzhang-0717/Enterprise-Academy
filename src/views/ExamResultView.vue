@@ -191,9 +191,11 @@ onMounted(async () => {
       answers,
     };
 
-    merged.totalScore = Number(stored?.totalScore || 0)
-      || answers.reduce((sum, a) => sum + Number(a.score || 0), 0)
-      || 100;
+    // 满分优先取接口返回值（考试总分可能不是 100），最后才用题目分值合计兜底
+    merged.totalScore = Number(detail?.examTotalScore || detail?.totalScoreFull || 0)
+      || Number(stored?.totalScore || 0)
+      || answers.reduce((sum, a) => sum + Number(a.questionScore || a.score || 0), 0)
+      || 0;
     merged.totalQuestions = Number(stored?.totalQuestions || 0) || answers.length;
     merged.answeredCount = Number(stored?.answeredCount ?? answers.length);
     apply(merged);

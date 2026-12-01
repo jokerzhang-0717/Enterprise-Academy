@@ -56,10 +56,11 @@
 
     <div v-if="detailMode && selectedMessage" class="space-y-3">
       <button
+        type="button"
+        class="back-link"
         @click="goBackToList"
-        class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-[color:var(--app-text-4)] transition-colors hover:bg-[color:var(--app-surface)] hover:text-[color:var(--app-accent-deep)]"
       >
-        <ChevronLeft class="h-3.5 w-3.5" />
+        <ChevronLeft class="back-link__icon" />
         <span>返回消息列表</span>
       </button>
 
@@ -408,6 +409,40 @@ const toggleSelectAll = () => {
 .search-result-target {
   border-color: var(--app-accent) !important;
   box-shadow: 0 0 0 3px var(--app-accent-soft);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.back-link:hover {
+  border-color: var(--app-accent);
+  color: var(--app-accent-deep);
+}
+
+.back-link:focus,
+.back-link:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.back-link__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .messages-pagination {

@@ -107,14 +107,6 @@ export const adaptLesson = (lesson) => ({
   lastStudiedAt: lesson.lastStudiedAt || null,
 });
 
-export const adaptChapter = (chapter) => ({
-  ...chapter,
-  id: toId(chapter.id),
-  numericId: chapter.id,
-  name: chapter.title || chapter.name || '',
-  lessons: (chapter.lessons || []).map(adaptLesson),
-});
-
 // 旧数据的“二级标签”直接提升为唯一分类字段；不再在界面里区分一级/二级
 const categoryLabelOf = (course) =>
   (course?.subcategoryLabel || course?.categoryLabel || '').trim() || '视频课程';
@@ -141,7 +133,10 @@ export const adaptCourse = (course) => {
     progressPercent: Number(course.progressPercent ?? course.progress ?? 0),
 
     published: course.statusCode === 2,
-    syllabus: (course.chapters || []).map(adaptChapter),
+    // 后端返回平铺 lessons；兼容旧字段 chapters[].lessons
+    syllabus: Array.isArray(course.lessons)
+      ? course.lessons.map(adaptLesson)
+      : (course.chapters || []).flatMap((ch) => (ch.lessons || []).map(adaptLesson)),
   };
 };
 

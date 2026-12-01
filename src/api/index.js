@@ -170,23 +170,14 @@ export const deleteAdminCourse = (id) => http.delete(`/admin/courses/${id}`);
 export const updateAdminCourseStatus = (id, status) =>
   http.put(`/admin/courses/${id}/status`, { status });
 
-export const createAdminChapter = (courseId, payload) =>
-  http.post(`/admin/courses/${courseId}/chapters`, payload);
+export const createAdminLesson = (courseId, payload) =>
+  http.post(`/admin/courses/${courseId}/lessons`, payload);
 
-export const updateAdminChapter = (courseId, chapterId, payload) =>
-  http.put(`/admin/courses/${courseId}/chapters/${chapterId}`, payload);
+export const updateAdminLesson = (courseId, lessonId, payload) =>
+  http.put(`/admin/courses/${courseId}/lessons/${lessonId}`, payload);
 
-export const deleteAdminChapter = (courseId, chapterId) =>
-  http.delete(`/admin/courses/${courseId}/chapters/${chapterId}`);
-
-export const createAdminLesson = (courseId, chapterId, payload) =>
-  http.post(`/admin/courses/${courseId}/chapters/${chapterId}/lessons`, payload);
-
-export const updateAdminLesson = (courseId, chapterId, lessonId, payload) =>
-  http.put(`/admin/courses/${courseId}/chapters/${chapterId}/lessons/${lessonId}`, payload);
-
-export const deleteAdminLesson = (courseId, chapterId, lessonId) =>
-  http.delete(`/admin/courses/${courseId}/chapters/${chapterId}/lessons/${lessonId}`);
+export const deleteAdminLesson = (courseId, lessonId) =>
+  http.delete(`/admin/courses/${courseId}/lessons/${lessonId}`);
 
 export const fetchAdminExams = (params = {}) =>
   http.get('/admin/exams', { page: 1, size: 200, ...params }).then((page) => ({
@@ -218,6 +209,27 @@ export const fetchAdminQuestions = (params = {}) => {
   return http.get('/admin/questions', query).then((data) => {
     const list = Array.isArray(data) ? data : (data?.records || []);
     return list.map(adaptExamQuestion);
+  });
+};
+
+/** 题库各题型数量统计。 */
+export const fetchAdminQuestionStats = (params = {}) =>
+  http.get('/admin/questions/stats', params);
+
+/** 题库分页查询：返回 { total, page, size, records }，records 已适配。 */
+export const fetchAdminQuestionsPage = (params = {}) => {
+  const query = typeof params === 'number' ? { examId: params } : params;
+  return http.get('/admin/questions', query).then((data) => {
+    if (Array.isArray(data)) {
+      const records = data.map(adaptExamQuestion);
+      return { total: records.length, page: 1, size: records.length, records };
+    }
+    return {
+      total: Number(data?.total || 0),
+      page: Number(data?.page || 1),
+      size: Number(data?.size || 0),
+      records: (data?.records || []).map(adaptExamQuestion),
+    };
   });
 };
 

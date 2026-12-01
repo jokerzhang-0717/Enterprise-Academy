@@ -47,6 +47,9 @@
         </button>
       </div>
 
+      <div v-if="answers.length && !answerVisible" class="detail-notice">
+        答案与解析将在考试结束后开放
+      </div>
       <div v-if="filteredAnswers.length" class="answer-list">
         <article
           v-for="(entry, index) in filteredAnswers"
@@ -76,6 +79,26 @@
               <span class="answer-line__label">解析</span>
               <span class="answer-line__value">{{ entry.answer.analysis }}</span>
             </div>
+            <ul
+              v-if="!pendingReview && answerVisible && entry.answer.options && entry.answer.options.length"
+              class="answer-options"
+            >
+              <li
+                v-for="opt in entry.answer.options"
+                :key="opt.key"
+                :class="[
+                  'answer-options__item',
+                  isCorrectOption(entry.answer, opt.key) ? 'is-correct' : '',
+                  isMyOption(entry.answer, opt.key) ? 'is-mine' : ''
+                ]"
+              >
+                <span class="answer-options__key">{{ opt.key }}</span>
+                <div class="answer-options__body">
+                  <span class="answer-options__text">{{ opt.text }}</span>
+                  <span v-if="opt.explanation" class="answer-options__explanation">{{ opt.explanation }}</span>
+                </div>
+              </li>
+            </ul>
           </div>
         </article>
       </div>
@@ -104,6 +127,8 @@ const examTitle = ref('');
 const submittedAt = ref('');
 const pendingReview = ref(false);
 const answers = ref([]);
+// 考试结束后才开放答案与解析；未开放时页面只显示「我的作答」和得分
+const answerVisible = ref(false);
 
 onMounted(async () => {
   try {
@@ -112,6 +137,7 @@ onMounted(async () => {
     examTitle.value = detail?.examTitle || '';
     submittedAt.value = formatDateTime(detail?.submittedAt);
     pendingReview.value = Number(detail?.status) === 2;
+    answerVisible.value = Boolean(detail?.answerVisible);
   } catch (error) {
     loadError.value = error?.message || '答题明细加载失败，请稍后重试';
   } finally {
@@ -140,6 +166,15 @@ const answerStateLabel = (answer) => ({
   partial: '部分得分',
   neutral: '—'
 }[answerState(answer)]);
+
+const isCorrectOption = (answer, key) => {
+  const correct = String(answer.correctAnswer || '').toUpperCase();
+  return Boolean(key) && correct.includes(String(key).toUpperCase());
+};
+const isMyOption = (answer, key) => {
+  const mine = String(answer.selectedKeys || '').toUpperCase();
+  return Boolean(key) && mine.includes(String(key).toUpperCase());
+};
 
 const answerDisplay = (answer) => {
   const selected = String(answer.selectedKeys || '').trim();
@@ -236,6 +271,59 @@ const filteredAnswers = computed(() =>
   font-size: 14px;
 }
 .detail-state--error { color: var(--app-rose-fg); }
+.answer-options {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.answer-options__item {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #eef0f4;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.answer-options__item.is-correct {
+  border-color: #b7e2c0;
+  background: #f2fbf5;
+}
+.answer-options__item.is-mine {
+  box-shadow: inset 3px 0 0 #4a7dff;
+}
+.answer-options__key {
+  flex: 0 0 18px;
+  font-weight: 700;
+  color: #4a5568;
+}
+.answer-options__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.answer-options__text {
+  font-size: 13px;
+  color: #2d3748;
+  line-height: 1.5;
+}
+.answer-options__explanation {
+  font-size: 12px;
+  color: #718096;
+  line-height: 1.5;
+}
+.detail-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--app-surface-2, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--app-border);
+  color: var(--app-text-3, #666);
+  font-size: 13px;
+}
 .detail-empty {
   padding: 40px 20px;
   border: 1px dashed var(--app-border);

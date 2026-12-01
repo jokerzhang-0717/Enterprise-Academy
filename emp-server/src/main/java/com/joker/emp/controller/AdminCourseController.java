@@ -5,7 +5,6 @@ import com.joker.emp.common.PageResult;
 import com.joker.emp.entity.Instructor;
 import com.joker.emp.security.AdminOnly;
 import com.joker.emp.service.CourseService;
-import com.joker.emp.service.CourseService.ChapterSaveRequest;
 import com.joker.emp.service.CourseService.CourseSaveRequest;
 import com.joker.emp.service.CourseService.LessonSaveRequest;
 import jakarta.validation.Valid;
@@ -72,41 +71,23 @@ public class AdminCourseController {
     return ApiResponse.ok();
   }
 
-  @PostMapping("/courses/{id}/chapters")
-  public ApiResponse<Map<String, Object>> createChapter(@PathVariable Long id,
-      @Valid @RequestBody ChapterSaveRequest request) {
-    return ApiResponse.ok(courseService.saveChapter(id, null, request));
-  }
-
-  @PutMapping("/courses/{id}/chapters/{chapterId}")
-  public ApiResponse<Map<String, Object>> updateChapter(@PathVariable Long id,
-      @PathVariable Long chapterId, @Valid @RequestBody ChapterSaveRequest request) {
-    return ApiResponse.ok(courseService.saveChapter(id, chapterId, request));
-  }
-
-  @DeleteMapping("/courses/{id}/chapters/{chapterId}")
-  public ApiResponse<Void> removeChapter(@PathVariable Long id, @PathVariable Long chapterId) {
-    courseService.removeChapter(id, chapterId);
-    return ApiResponse.ok();
-  }
-
-  @PostMapping("/courses/{id}/chapters/{chapterId}/lessons")
+  @PostMapping("/courses/{id}/lessons")
   public ApiResponse<Map<String, Object>> createLesson(@PathVariable Long id,
-      @PathVariable Long chapterId, @Valid @RequestBody LessonSaveRequest request) {
-    return ApiResponse.ok(courseService.saveLesson(id, chapterId, null, request));
-  }
-
-  @PutMapping("/courses/{id}/chapters/{chapterId}/lessons/{lessonId}")
-  public ApiResponse<Map<String, Object>> updateLesson(@PathVariable Long id,
-      @PathVariable Long chapterId, @PathVariable Long lessonId,
       @Valid @RequestBody LessonSaveRequest request) {
-    return ApiResponse.ok(courseService.saveLesson(id, chapterId, lessonId, request));
+    return ApiResponse.ok(courseService.saveLesson(id, null, request));
   }
 
-  @DeleteMapping("/courses/{id}/chapters/{chapterId}/lessons/{lessonId}")
-  public ApiResponse<Void> removeLesson(@PathVariable Long id, @PathVariable Long chapterId,
+  @PutMapping("/courses/{id}/lessons/{lessonId}")
+  public ApiResponse<Map<String, Object>> updateLesson(@PathVariable Long id,
+      @PathVariable Long lessonId,
+      @Valid @RequestBody LessonSaveRequest request) {
+    return ApiResponse.ok(courseService.saveLesson(id, lessonId, request));
+  }
+
+  @DeleteMapping("/courses/{id}/lessons/{lessonId}")
+  public ApiResponse<Void> removeLesson(@PathVariable Long id,
       @PathVariable Long lessonId) {
-    courseService.removeLesson(id, chapterId, lessonId);
+    courseService.removeLesson(id, lessonId);
     return ApiResponse.ok();
   }
 

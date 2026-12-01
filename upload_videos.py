@@ -7,8 +7,10 @@ manifest（upload_manifest.json）按「课程名 -> 课时列表」存储每条
 
 流程：
   1. 管理员登录；
-  2. 封面走 /files/upload，视频走 /files/presign-upload + PUT（sha256 去重）；
-  3. 解析文件名 "<课程>-P<n> <标题>.mp4"，生成 course/chapter/lesson 记录；
+  2. 封面走 /files/upload，视频走 /files/presign-upload + PUT；
+     带 courseCode + episode 时落到 video/import/<code>/P<n>.mp4（分课程文件夹），
+     不带时走内容哈希去重 video/import/<sha256>-<size>.mp4；
+  3. 解析文件名 "<课程>-P<n> <标题>.mp4"，生成 course + lesson 记录（无章节层）；
   4. 全部上传后一次性写库（幂等覆盖）。
 
 用法：
@@ -42,14 +44,12 @@ DB_NAME = "enterprise_academy"
 DB_USER = "root"
 DB_PWD = os.environ.get("MYSQL_PASSWORD", "123456")
 MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "upload_manifest_v2.json")
-COURSE_CODES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "course_codes.json")
 
 VIDEO_EXTS = {".mp4"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 TEMP_MARK = ".bilibili-video-downloader"
 
-COURSE_ID_START = 103      # 从 103 开始（100-102 是已有课程）
-CHAPTER_ID_START = 4000
+COURSE_ID_START = 13       # 从 13 开始（10-12 是已有课程）
 LESSON_ID_START = 40000
 CATEGORY_ID = 2
 CATEGORY_LABEL = "编程开发"
@@ -178,11 +178,6 @@ def parse_lesson(filename):
     return int(m.group(1)), (m.group(2) or stem).strip()
 
 
-def chapter_of(title):
-    m = re.search(r"第\s*(\d+)\s*章", title)
-    return ("第%d章" % int(m.group(1))) if m else "第1章"
-
-
 def load_manifest():
     if os.path.exists(MANIFEST):
         try:
@@ -204,12 +199,36 @@ def save_manifest(m):
 
 
 def import_sql(sql_text):
-    p = subprocess.run(["mysql", "-u" + DB_USER, "-p" + DB_PWD, DB_NAME],
+    p = subprocess.run(["mysql", "-u" + DB_USER, "-p" + DB_PWD, "-N", "-B",
+                        "--default-character-set=utf8mb4", DB_NAME],
                        input=("SET NAMES utf8mb4;\n" + sql_text).encode("utf-8"),
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode != 0:
         raise RuntimeError("SQL 导入失败: " + p.stderr.decode("utf-8", "replace")[:500])
     return p.stdout.decode("utf-8", "replace").strip()
+
+
+def load_course_codes_from_db():
+    """课程名 → course_code 直接从数据库读取，不再依赖 course_codes.json。
+    course_code 是视频存储路径 video/import/<code>/P<n>.mp4 的目录名。"""
+    sql = ("SELECT title, course_code FROM course "
+           "WHERE deleted_at IS NULL AND course_code IS NOT NULL AND course_code <> '';")
+    # 用 -N -B 让 mysql 不输出表头与边框，避免首行被当成数据
+    try:
+        out = import_sql(sql)
+    except Exception as e:
+        log("读取课程 code 失败，将退回内容寻址路径: " + str(e))
+        return {}
+    mapping = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        title, code = parts[0].strip(), parts[1].strip()
+        if not title or title == "title":  # 跳过表头
+            continue
+        mapping[title] = {"code": code}
+    return mapping
 
 
 def show_menu():
@@ -231,10 +250,7 @@ def run(root, apply_, limit, skip_db, delete_after):
         log("目录不存在: " + root); return
 
     manifest = load_manifest()
-    course_codes = {}
-    if os.path.exists(COURSE_CODES_FILE):
-        with open(COURSE_CODES_FILE, "r", encoding="utf-8") as f:
-            course_codes = json.load(f)
+    course_codes = load_course_codes_from_db()
     courses = sorted([d for d in os.listdir(root)
                       if os.path.isdir(os.path.join(root, d))])
     merged = {}
@@ -310,7 +326,7 @@ def run(root, apply_, limit, skip_db, delete_after):
                     new_uploads += 1
                 rec["lessons"].append({
                     "file": key, "idx": idx, "title": title,
-                    "chapter": chapter_of(title), "duration": dur(v),
+                    "duration": dur(v),
                     "url": url, "deleted": False,
                 })
                 save_manifest(manifest)
@@ -328,7 +344,6 @@ def run(root, apply_, limit, skip_db, delete_after):
     if not skip_db:
         sql = []
         cid = COURSE_ID_START
-        chid = CHAPTER_ID_START
         lid = LESSON_ID_START
         for cname in all_courses:
             rec = manifest[cname]
@@ -340,29 +355,18 @@ def run(root, apply_, limit, skip_db, delete_after):
                 "VALUES (%d,'%s',%d,'%s','%s','%s',2,NOW(),NOW());" %
                 (cid, esc(cname), CATEGORY_ID, esc(CATEGORY_LABEL),
                  esc(rec.get("cover", "")), esc("共 %d 节课程视频" % len(lessons))))
-            chapters = {}
             for l in lessons:
-                chapters.setdefault(l["chapter"], []).append(l)
-            for ci, (ch_name, ls) in enumerate(chapters.items()):
+                lid += 1
                 sql.append(
-                    "INSERT INTO course_chapter (id,course_id,title,sort_no,created_at,updated_at) "
-                    "VALUES (%d,%d,'%s',%d,NOW(),NOW());" %
-                    (chid, cid, esc(ch_name), ci + 1))
-                for l in ls:
-                    lid += 1
-                    sql.append(
-                        "INSERT INTO course_lesson (id,chapter_id,title,duration_seconds,video_url,sort_no,created_at,updated_at) "
-                        "VALUES (%d,%d,'%s',%d,'%s',%d,NOW(),NOW());" %
-                        (lid, chid, esc(l["title"]), l.get("duration", 0),
-                         esc(l["url"]), l.get("idx", 1) or 1))
-                chid += 1
+                    "INSERT INTO course_lesson (id,course_id,title,duration_seconds,video_url,sort_no,created_at,updated_at) "
+                    "VALUES (%d,%d,'%s',%d,'%s',%d,NOW(),NOW());" %
+                    (lid, cid, esc(l["title"]), l.get("duration", 0),
+                     esc(l["url"]), l.get("idx", 1) or 1))
             cid += 1
         cleanup = (
-            "DELETE FROM course_lesson WHERE chapter_id IN "
-            "(SELECT id FROM course_chapter WHERE course_id BETWEEN %d AND %d);\n"
-            "DELETE FROM course_chapter WHERE course_id BETWEEN %d AND %d;\n"
+            "DELETE FROM course_lesson WHERE course_id BETWEEN %d AND %d;\n"
             "DELETE FROM course WHERE id BETWEEN %d AND %d;\n" %
-            (COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1))
+            (COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1))
         out = import_sql(cleanup + "\n".join(sql))
         log("数据库导入完成: " + (out or "ok"))
     log("\n全部完成。")

@@ -43,7 +43,6 @@ DROP TABLE IF EXISTS study_session;
 DROP TABLE IF EXISTS lesson_progress;
 DROP TABLE IF EXISTS enrollment;
 DROP TABLE IF EXISTS course_lesson;
-DROP TABLE IF EXISTS course_chapter;
 DROP TABLE IF EXISTS course;
 DROP TABLE IF EXISTS course_category;
 DROP TABLE IF EXISTS instructor;
@@ -111,8 +110,8 @@ CREATE TABLE instructor (
 
 CREATE TABLE course_category (
   id       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
-  code     VARCHAR(32)     NOT NULL COMMENT 'core / tech / product / leadership / compliance',
-  label    VARCHAR(64)     NOT NULL COMMENT '通识素养 / 技术研发 ...',
+  code     VARCHAR(32)     NOT NULL COMMENT '业务编码，由分类中文名自动生成拼音（如 大模型 → damoxing），拼音为空时退回 cat-N',
+  label    VARCHAR(64)     NOT NULL COMMENT '分类中文名，如 Java 开发 / 大模型 / 微服务',
   sort_no  INT             NOT NULL DEFAULT 0 COMMENT '排序序号，越小越靠前',
   PRIMARY KEY (id),
   UNIQUE KEY uk_course_category_code (code)
@@ -122,7 +121,7 @@ CREATE TABLE course (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
   title               VARCHAR(200)    NOT NULL COMMENT '课程名称',
   category_id         BIGINT UNSIGNED NOT NULL COMMENT '一级分类 ID',
-  subcategory_label   VARCHAR(64)     NULL COMMENT '卡片二级标签，如 研发架构',
+  subcategory_label   VARCHAR(64)     NULL COMMENT '课程卡片上展示的二级标签，如 Java 开发 / Redis / 数据库；学员端分类筛选按此字段聚合',
   instructor_id       BIGINT UNSIGNED NULL COMMENT '讲师 ID',
   thumbnail_url       VARCHAR(512)    NULL COMMENT '封面图地址',
   summary             VARCHAR(500)    NULL COMMENT '一句话简介',
@@ -137,21 +136,9 @@ CREATE TABLE course (
   CONSTRAINT fk_course_instructor FOREIGN KEY (instructor_id) REFERENCES instructor (id) ON DELETE SET NULL
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课程';
 
-CREATE TABLE course_chapter (
-  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
-  course_id  BIGINT UNSIGNED NOT NULL COMMENT '所属课程 ID',
-  title      VARCHAR(200)    NOT NULL COMMENT '章节标题',
-  sort_no    INT             NOT NULL DEFAULT 0 COMMENT '排序序号，越小越靠前',
-  created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (id),
-  KEY idx_chapter_course (course_id, sort_no),
-  CONSTRAINT fk_chapter_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课程章节';
-
 CREATE TABLE course_lesson (
   id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
-  chapter_id        BIGINT UNSIGNED NOT NULL COMMENT '所属章节 ID',
+  course_id         BIGINT UNSIGNED NOT NULL COMMENT '所属课程 ID',
   title             VARCHAR(200)    NOT NULL COMMENT '小节标题',
   duration_seconds  INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '课时时长（秒），与 video_url 指向的 MP4 真实时长一致（取整秒）',
   video_url         VARCHAR(512)    NULL COMMENT '为空时前端提示本节尚未上传视频，可手动完成并记录学时',
@@ -159,9 +146,9 @@ CREATE TABLE course_lesson (
   created_at        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
-  KEY idx_lesson_chapter (chapter_id, sort_no),
-  CONSTRAINT fk_lesson_chapter FOREIGN KEY (chapter_id) REFERENCES course_chapter (id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课时（章节下的小节）';
+  KEY idx_lesson_course (course_id, sort_no),
+  CONSTRAINT fk_lesson_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课时（课程下的小节）';
 
 -- -----------------------------------------------------------------------------
 -- 3. 学习过程
@@ -225,8 +212,8 @@ CREATE TABLE exam (
   title                  VARCHAR(200)    NOT NULL COMMENT '考试名称',
   organizer              VARCHAR(128)    NULL COMMENT '主办方，如 技术合规部 · 2025Q2',
   status                 TINYINT         NOT NULL DEFAULT 1 COMMENT '1 草稿 2 未开始 3 进行中 4 已结束',
-  start_at               DATETIME        NULL COMMENT 'mock timeWindow 前半段',
-  end_at                 DATETIME        NULL COMMENT 'mock timeWindow 后半段',
+  start_at               DATETIME        NULL COMMENT '考试开始时间（窗口起点）',
+  end_at                 DATETIME        NULL COMMENT '考试结束时间（窗口终点）；到期后学员才能查看答案与解析',
   duration_minutes       SMALLINT UNSIGNED NOT NULL DEFAULT 60 COMMENT '考试时长（分钟）',
   total_score            DECIMAL(5,1)    NOT NULL DEFAULT 100 COMMENT '卷面总分',
   pass_score             DECIMAL(5,1)    NOT NULL DEFAULT 60 COMMENT '及格分',
@@ -244,7 +231,7 @@ CREATE TABLE exam_question (
   exam_id         BIGINT UNSIGNED NULL COMMENT '为空 = 未组卷的备用题',
   question_no     SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '题号',
   type            TINYINT         NOT NULL DEFAULT 1 COMMENT '1 单选 2 多选 3 判断 4 应用/简答',
-  score           DECIMAL(5,1)    NOT NULL DEFAULT 2 COMMENT '题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8（应用层兜底，此为单选默认值）',
+  score           DECIMAL(5,1)    NOT NULL DEFAULT 2 COMMENT '题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8',
   title           VARCHAR(1000)   NOT NULL COMMENT '题干',
   correct_answer  VARCHAR(16)     NULL COMMENT '客观题答案：单选/判断 "A"，多选 "ABD"；主观题为空',
   reference_answer TEXT           NULL COMMENT '应用题参考答案/评分要点',
@@ -466,7 +453,7 @@ CREATE TABLE operation_log (
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =============================================================================
--- 视图：把 mock 里写死的统计数字换成可派生的口径
+-- 视图：把统计口径统一到视图里，避免各接口各算一套
 -- =============================================================================
 
 -- 个人档案 / 首页欢迎区 / 管理端学员列表
@@ -590,7 +577,6 @@ TRUNCATE TABLE study_session;
 TRUNCATE TABLE lesson_progress;
 TRUNCATE TABLE enrollment;
 TRUNCATE TABLE course_lesson;
-TRUNCATE TABLE course_chapter;
 TRUNCATE TABLE course;
 TRUNCATE TABLE course_category;
 TRUNCATE TABLE sys_user;
@@ -630,7 +616,7 @@ INSERT INTO instructor (id, name, title) VALUES
 
 -- -----------------------------------------------------------------------------
 -- 用户（ADMIN_LEARNERS_DATA 10 人 + 管理员 + 请假/签到引用到的 4 人）
--- 注：employee_no 保留 mock 的 'admin'，与前端登录分支 (employeeId === 'admin') 对齐
+-- 注：管理员工号固定为 'admin'，与前端登录分支 (employeeId === 'admin') 对齐
 -- -----------------------------------------------------------------------------
 INSERT INTO sys_user (id, password_hash, employee_no, name, department_id, job_title, avatar_url, role, account_status, last_active_at) VALUES
 (1, '$2a$10$YUykpkn31MzaS6NmteXfeeliHRLrYZ/izIzct426QkAjmyiFspXnO', 'admin', '王智远', 10, '超级管理员', 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=120&q=80', 2, 1, '2025-05-14 10:24:00'),
@@ -653,11 +639,19 @@ INSERT INTO sys_user (id, password_hash, employee_no, name, department_id, job_t
 -- 课程分类
 -- -----------------------------------------------------------------------------
 INSERT INTO course_category (id, code, label, sort_no) VALUES
-(1, 'core',        '通识素养',       1),
-(2, 'tech',        '技术研发',       2),
-(3, 'product',     '产品与业务',     3),
-(4, 'leadership',  '领导力与管理',   4),
-(5, 'compliance',  '职场素养与安全', 5);
+(3,  'android',      'android开发',  6),
+(4,  'fullstack',    '全栈开发',     7),
+(5,  'java',         'Java 开发',    9),
+(6,  'python',       'Python 开发',  10),
+(7,  'miniprogram',  '小程序开发',   11),
+(8,  'frontend',     '前端开发',     12),
+(9,  'crawler',      '爬虫',         13),
+(10, 'llm',          '大模型',       14),
+(11, 'agent',        'Agent智能体',  15),
+(12, 'devtools',     '编程工具',     16),
+(13, 'microservice', '微服务',       17),
+(14, 'ai-dev',       'AI 开发',      18),
+(15, 'dev',          '编程开发',     19);
 
 -- -----------------------------------------------------------------------------
 -- 课程（COURSES_DATA c1-c12；进度类字段已移到 enrollment）
@@ -665,7 +659,7 @@ INSERT INTO course_category (id, code, label, sort_no) VALUES
 
 -- -----------------------------------------------------------------------------
 -- 学习进度（COURSES_DATA 的 progress / completedLessons / lastStudied 拆到人头上）
--- 李明(u11) 的 enrollment 精确拆成 18.5 学时、3 门已结课，与 mock 档案一致
+-- 李明(u11) 的 enrollment 拆成 18.5 学时、3 门已结课，与个人看板展示一致
 -- -----------------------------------------------------------------------------
 
 -- 学时流水（个人看板月度趋势；李明合计 1110 分钟 = 18.5 小时）
@@ -673,27 +667,29 @@ INSERT INTO course_category (id, code, label, sort_no) VALUES
 -- -----------------------------------------------------------------------------
 -- 考试（EXAMS_DATA exam-1~6 + PAST_EXAMS past-1~6 转为已结束考试）
 -- -----------------------------------------------------------------------------
-INSERT INTO exam (id, code, title, organizer, status, start_at, end_at, duration_minutes, total_score, pass_score) VALUES
+INSERT INTO exam (id, code, title, organizer, status, start_at, end_at, duration_minutes, total_score, pass_score, deleted_at) VALUES
 -- 开放窗口统一顺延到 2026-11 ~ 2026-12，保证「剩余考试机会」可实际开始作答
 -- 分值规则：单选 2 / 多选 4 / 判断 2 / 应用题 8；总分 = 题目分值之和，及格分统一固定 60
-(1, 'ZK-20250422-09', '2025年度第二季度研发部全栈开发规范与安全编码认证考试', '技术合规部 · 2025Q2', 3, '2026-11-01 14:00:00', '2026-12-31 23:59:59', 60, 100, 60),
-(2, 'ZK-20250422-10', '2025Q2 分布式存储与高并发容灾等级认证实操机考', '基础架构委员会', 3, '2026-11-01 09:30:00', '2026-12-31 23:59:59', 120, 100, 60),
-(3, 'ZK-20250410-01', '2025年度企业生成式 AI 研发与数据脱敏应用上岗资格考核', '算法与AI合规部', 3, '2026-11-01 00:00:00', '2026-12-31 23:59:59', 45, 100, 60),
-(4, 'ZK-20250506-12', '2025Q3 前端工程化与页面性能优化认证', '前端技术委员会', 3, '2026-11-01 14:00:00', '2026-12-31 23:59:59', 90, 100, 60),
-(5, 'ZK-20250428-03', '2025年度信息安全意识全员测评', '信息安全部', 3, '2026-11-01 00:00:00', '2026-12-31 23:59:59', 30, 100, 60),
-(6, 'ZK-20250512-07', '2025Q2 数据库性能调优与慢查询治理实战认证', '基础架构委员会', 3, '2026-11-01 09:30:00', '2026-12-31 23:59:59', 90, 100, 60),
-(7, 'CER-202503-ARCH-0914', '2025Q1 微服务高可用与架构容灾实战测评', '基础架构委员会', 4, NULL, NULL, 60, 100, 60),
-(8, 'CER-202501-SEC-3321', '企业数据安全与隐私合规 (GDPR/PIPL) 标准考评', '信息安全部', 4, NULL, NULL, 60, 100, 60),
-(9, 'CER-202411-OPS-7781', 'Kubernetes 云原生容器编排与 CI/CD 流水线实践', NULL, 4, NULL, NULL, 60, 100, 60),
-(10, 'CER-202503-TRN-1206', '2025Q1 企业内训师授课能力认证', NULL, 4, NULL, NULL, 60, 100, 60),
-(11, 'CER-202502-FIN-4417', '2025Q1 财务共享与费用报销规范考核', NULL, 4, NULL, NULL, 60, 100, 60),
-(12, 'CER-202412-DEV-6602', '研发效能与代码评审规范专项测评', NULL, 4, NULL, NULL, 60, 100, 60);
+-- id 7~12（CER-* 六条历史认证）已软删除，仅为保留历史答卷快照，deleted_at 非空
+(1, 'ZK-20250422-09', '2025年度第二季度研发部全栈开发规范与安全编码认证考试', '技术合规部 · 2025Q2', 3, '2026-11-01 14:00:00', '2026-12-31 23:59:59', 60, 100, 60, NULL),
+(2, 'ZK-20250422-10', '2025Q2 分布式存储与高并发容灾等级认证实操机考', '基础架构委员会', 3, '2026-11-01 09:30:00', '2026-12-31 23:59:59', 120, 100, 60, NULL),
+(3, 'ZK-20250410-01', '2025年度企业生成式 AI 研发与数据脱敏应用上岗资格考核', '算法与AI合规部', 3, '2026-11-01 00:00:00', '2026-12-31 23:59:59', 45, 100, 60, NULL),
+(4, 'ZK-20250506-12', '2025Q3 前端工程化与页面性能优化认证', '前端技术委员会', 3, '2026-11-01 14:00:00', '2026-12-31 23:59:59', 90, 100, 60, NULL),
+(5, 'ZK-20250428-03', '2025年度信息安全意识全员测评', '信息安全部', 3, '2026-11-01 00:00:00', '2026-12-31 23:59:59', 30, 100, 60, NULL),
+(6, 'ZK-20250512-07', '2025Q2 数据库性能调优与慢查询治理实战认证', '基础架构委员会', 3, '2026-11-01 09:30:00', '2026-12-31 23:59:59', 90, 100, 60, NULL),
+(7, 'CER-202503-ARCH-0914', '2025Q1 微服务高可用与架构容灾实战测评', '基础架构委员会', 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49'),
+(8, 'CER-202501-SEC-3321', '企业数据安全与隐私合规 (GDPR/PIPL) 标准考评', '信息安全部', 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49'),
+(9, 'CER-202411-OPS-7781', 'Kubernetes 云原生容器编排与 CI/CD 流水线实践', NULL, 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49'),
+(10, 'CER-202503-TRN-1206', '2025Q1 企业内训师授课能力认证', NULL, 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49'),
+(11, 'CER-202502-FIN-4417', '2025Q1 财务共享与费用报销规范考核', NULL, 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49'),
+(12, 'CER-202412-DEV-6602', '研发效能与代码评审规范专项测评', NULL, 4, NULL, NULL, 60, 100, 60, '2026-12-01 14:04:49');
 
 -- -----------------------------------------------------------------------------
--- 题库
---   exam-1 试卷 = EXAM_QUESTIONS 25 题（学员端答题大屏用的固定卷）
---   exam-2/3   = ADMIN_QUESTION_BANK 里 q-6~q-12（q-1~q-5 与试卷内容重复，已去重）
+-- 题库（初始种子：试卷 1~6 的题目 + 备用题库）
+--   exam_id 为空 = 未组卷的备用题库；组卷后写回所属试卷
 --   correct_answer：单选/判断存 'A'，多选按字母序存 'ABD'；主观题为 NULL
+--   分值：单选 2 / 多选 4 / 判断 2 / 应用题 8
+--   完整题库（每题型各 300 道）由生成脚本另行导入，不在此文件内
 -- -----------------------------------------------------------------------------
 INSERT INTO exam_question (id, exam_id, question_no, type, score, title, correct_answer, reference_answer, analysis) VALUES
 (1, 1, 1, 1, 2, '在分布式系统中，服务发现机制的主要作用是什么？', 'A', NULL, NULL),

@@ -50,6 +50,27 @@ const router = createRouter({
   routes,
 });
 
+const EXAM_LOCK_KEY = 'emp_exam_locked';
+const EXAM_ID_KEY = 'emp_exam_id';
+
+const examLockRedirect = (to) => {
+  let locked = false;
+  let examId = '';
+  try {
+    locked = sessionStorage.getItem(EXAM_LOCK_KEY) === '1';
+    examId = sessionStorage.getItem(EXAM_ID_KEY) || '';
+  } catch {
+    return true;
+  }
+  if (!locked) return true;
+  if (to.name === 'exam-result' || to.name === 'exam-result-details') return true;
+  if (to.name === 'exam-taking-by-id' && String(to.params.examId || '') === examId) return true;
+  if (to.name === 'exam-taking' && !examId) return true;
+  return examId
+    ? { name: 'exam-taking-by-id', params: { examId } }
+    : { name: 'exams' };
+};
+
 router.beforeEach(async (to) => {
   let token = getToken();
   let user = getStoredUser();
@@ -90,6 +111,10 @@ router.beforeEach(async (to) => {
     return { name: 'admin-dashboard' };
   }
 
+  // 考场锁定：非考试相关页面一律拉回考场（含浏览器后退）
+  const lockRedirect = examLockRedirect(to);
+  if (lockRedirect !== true) return lockRedirect;
+
   return true;
 });
 
@@ -110,9 +135,10 @@ export const locationForView = (view, { courseId, messageId, examId } = {}) => {
         ? { name: 'exam-detail', params: { examId } }
         : { name: 'exams' };
     case 'exam-taking':
+      // 考场地址必须带上考试 ID，否则刷新/后退会落到无参的 /exams/taking 而丢参数
       return examId
         ? { name: 'exam-taking-by-id', params: { examId } }
-        : { name: 'exam-taking' };
+        : { name: 'exams' };
     default:
       return router.hasRoute(view) ? { name: view } : { name: 'home' };
   }

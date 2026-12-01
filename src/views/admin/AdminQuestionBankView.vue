@@ -18,7 +18,7 @@
 
     <div class="stat-strip">
       <div class="stat-item">
-        <span class="stat-value">{{ questions.length }}</span>
+        <span class="stat-value">{{ stats.total }}</span>
         <span class="stat-label">总题数</span>
       </div>
       <div class="stat-item">
@@ -277,6 +277,8 @@ import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import {
   createAdminQuestion,
   deleteAdminQuestion,
+  fetchAdminQuestionStats,
+  fetchAdminQuestionsPage,
   updateAdminQuestion
 } from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
@@ -293,6 +295,8 @@ const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 const exams = adminStore.exams;
 
 const typeFilter = ref('');
+// 前端题型 id → 后端 type 数字（1单选 2多选 3判断 4问答）
+const TYPE_CODE = { single: 1, multiple: 2, judgment: 3, application: 4 };
 const keyword = ref('');
 const qTypeOptions = [
   { id: 'single',      label: '单选题' },
@@ -301,7 +305,8 @@ const qTypeOptions = [
   { id: 'application', label: '问答题' }
 ];
 
-const typeCount = (type) => questions.filter(q => q.type === type).length;
+const stats = ref({ total: 0, single: 0, multiple: 0, judgment: 0, application: 0 });
+const typeCount = (type) => Number(stats.value[type] || 0);
 const isQuestionLocked = (question) => {
   if (!question.examId) return false;
   const exam = exams.find((item) => item.id === question.examId);
@@ -313,20 +318,43 @@ const examTitle = (examId) => {
   return exam ? `所属:${exam.title.slice(0, 14)}${exam.title.length > 14 ? '…' : ''}` : '未关联考试';
 };
 
-const filteredQuestions = computed(() => {
-  const kw = keyword.value.trim().toLowerCase();
-  return questions.filter(q => {
-    const hitType = !typeFilter.value || q.type === typeFilter.value;
-    const hitKw = !kw || `${q.title || ''}`.toLowerCase().includes(kw);
-    return hitType && hitKw;
-  });
-});
-
 const PAGE_SIZE = 5;
-const { page, totalPages, paged: pagedQuestions, resetPage } = usePager(filteredQuestions, PAGE_SIZE);
-watch([typeFilter, keyword], resetPage);
+const page = ref(1);
+const totalQuestions = ref(0);
+const pagedQuestions = ref([]);
+const loadingPage = ref(false);
+const totalPages = computed(() => Math.max(1, Math.ceil(totalQuestions.value / PAGE_SIZE)));
+const filteredQuestions = computed(() => pagedQuestions.value);
 
-onMounted(() => Promise.all([loadExams(), loadQuestions()]));
+const reloadPage = async () => {
+  loadingPage.value = true;
+  try {
+    const result = await fetchAdminQuestionsPage({
+      standalone: true,
+      type: TYPE_CODE[typeFilter.value] || undefined,
+      keyword: keyword.value.trim() || undefined,
+      page: page.value,
+      size: PAGE_SIZE,
+    });
+    totalQuestions.value = result.total;
+    pagedQuestions.value = result.records;
+    stats.value = await fetchAdminQuestionStats({ standalone: true }).catch(() => stats.value);
+  } catch {
+    pagedQuestions.value = [];
+    totalQuestions.value = 0;
+  } finally {
+    loadingPage.value = false;
+  }
+};
+
+const resetPage = () => {
+  page.value = 1;
+  reloadPage();
+};
+watch([typeFilter, keyword], resetPage);
+watch(page, () => reloadPage());
+
+onMounted(() => Promise.all([loadExams(), reloadPage()]));
 
 const modalOpen = ref(false);
 const editingId = ref(null);

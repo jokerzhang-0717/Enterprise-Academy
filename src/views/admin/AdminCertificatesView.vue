@@ -267,13 +267,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue';
 const { show: showToast } = useToast();
 
 const certificates = computed(() => adminStore.certificates);
-const categoryLabels = {
-  ai: 'AI 技术类',
-  architecture: '架构实战类',
-  compliance: '合规风控类',
-  devops: '运维与容灾',
-};
-const categoryLabel = (category) => categoryLabels[category] || category || '未分类';
+const categoryLabel = (category) => category || '未分类';
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 const learners = computed(() => adminStore.users);

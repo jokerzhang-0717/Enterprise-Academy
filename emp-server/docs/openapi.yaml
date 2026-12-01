@@ -1177,63 +1177,12 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /admin/courses/{id}/chapters:
-    post:
-      tags: [管理端-课程与题库]
-      summary: 新增章节
-      parameters:
-        - $ref: '#/components/parameters/IdPath'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ChapterSaveRequest'
-            example:
-              title: 第一章 微服务拆分
-              sortNo: 1
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /admin/courses/{id}/chapters/{chapterId}:
-    put:
-      tags: [管理端-课程与题库]
-      summary: 更新章节
-      parameters:
-        - $ref: '#/components/parameters/IdPath'
-        - $ref: '#/components/parameters/ChapterIdPath'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ChapterSaveRequest'
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    delete:
-      tags: [管理端-课程与题库]
-      summary: 删除章节
-      parameters:
-        - $ref: '#/components/parameters/IdPath'
-        - $ref: '#/components/parameters/ChapterIdPath'
-      responses:
-        '200': { $ref: '#/components/responses/OkVoid' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /admin/courses/{id}/chapters/{chapterId}/lessons:
+  /admin/courses/{id}/lessons:
     post:
       tags: [管理端-课程与题库]
       summary: 新增课时
       parameters:
         - $ref: '#/components/parameters/IdPath'
-        - $ref: '#/components/parameters/ChapterIdPath'
       requestBody:
         required: true
         content:
@@ -1250,13 +1199,12 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /admin/courses/{id}/chapters/{chapterId}/lessons/{lessonId}:
+  /admin/courses/{id}/lessons/{lessonId}:
     put:
       tags: [管理端-课程与题库]
       summary: 更新课时
       parameters:
         - $ref: '#/components/parameters/IdPath'
-        - $ref: '#/components/parameters/ChapterIdPath'
         - $ref: '#/components/parameters/LessonIdPath'
       requestBody:
         required: true
@@ -1275,7 +1223,6 @@ paths:
       summary: 删除课时
       parameters:
         - $ref: '#/components/parameters/IdPath'
-        - $ref: '#/components/parameters/ChapterIdPath'
         - $ref: '#/components/parameters/LessonIdPath'
       responses:
         '200': { $ref: '#/components/responses/OkVoid' }
@@ -1288,6 +1235,24 @@ paths:
       summary: 课程分类列表
       responses:
         '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [管理端-课程与题库]
+      summary: 新建课程分类
+      description: 按分类中文名创建一级分类；code 由中文名自动生成拼音，拼音为空时退回 cat-N。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label: { type: string, description: 分类中文名，如 大模型 / 微服务, example: 大模型 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /admin/instructors:
@@ -2075,12 +2040,6 @@ components:
       required: true
       description: 主键 ID
       schema: { type: integer, format: int64 }
-    ChapterIdPath:
-      name: chapterId
-      in: path
-      required: true
-      description: 章节 ID
-      schema: { type: integer, format: int64 }
     LessonIdPath:
       name: lessonId
       in: path
@@ -2628,18 +2587,6 @@ components:
           type: integer
           nullable: true
           description: 1 草稿 / 2 已上架 / 3 已下架
-          example: 1
-
-    ChapterSaveRequest:
-      type: object
-      required: [title]
-      properties:
-        title:
-          type: string
-          example: 第一章 微服务拆分
-        sortNo:
-          type: integer
-          nullable: true
           example: 1
 
     LessonSaveRequest:

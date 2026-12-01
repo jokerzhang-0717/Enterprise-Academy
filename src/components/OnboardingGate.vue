@@ -15,7 +15,7 @@
         <h2 id="onboarding-title" class="onboarding-title">请先阅读《新员工入职手册》</h2>
         <p id="onboarding-desc" class="onboarding-desc">
           {{ userName ? `${userName}，` : '' }}欢迎加入云舒艺境！这是新员工首次进入平台的必读指引，
-          请按顺序完成 {{ steps.length }} 个章节的阅读，完成后即可开始使用平台。
+          请按顺序完成 {{ steps.length }} 个步骤的阅读，完成后即可开始使用平台。
         </p>
       </header>
 

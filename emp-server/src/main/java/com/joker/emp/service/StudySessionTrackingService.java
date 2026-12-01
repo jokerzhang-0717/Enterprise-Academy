@@ -2,11 +2,9 @@ package com.joker.emp.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joker.emp.common.BizException;
-import com.joker.emp.entity.CourseChapter;
 import com.joker.emp.entity.CourseLesson;
 import com.joker.emp.entity.Enrollment;
 import com.joker.emp.entity.StudySession;
-import com.joker.emp.mapper.CourseChapterMapper;
 import com.joker.emp.mapper.CourseLessonMapper;
 import com.joker.emp.mapper.EnrollmentMapper;
 import com.joker.emp.mapper.StudySessionMapper;
@@ -29,16 +27,14 @@ public class StudySessionTrackingService {
 
   private final StringRedisTemplate redis;
   private final CourseLessonMapper lessonMapper;
-  private final CourseChapterMapper chapterMapper;
   private final EnrollmentMapper enrollmentMapper;
   private final StudySessionMapper studySessionMapper;
 
   public StudySessionTrackingService(StringRedisTemplate redis, CourseLessonMapper lessonMapper,
-      CourseChapterMapper chapterMapper, EnrollmentMapper enrollmentMapper,
+      EnrollmentMapper enrollmentMapper,
       StudySessionMapper studySessionMapper) {
     this.redis = redis;
     this.lessonMapper = lessonMapper;
-    this.chapterMapper = chapterMapper;
     this.enrollmentMapper = enrollmentMapper;
     this.studySessionMapper = studySessionMapper;
   }
@@ -127,8 +123,7 @@ public class StudySessionTrackingService {
     if (lesson == null) {
       throw BizException.notFound("课时不存在");
     }
-    CourseChapter chapter = chapterMapper.selectById(lesson.getChapterId());
-    if (chapter == null || !courseId.equals(chapter.getCourseId())) {
+    if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
   }

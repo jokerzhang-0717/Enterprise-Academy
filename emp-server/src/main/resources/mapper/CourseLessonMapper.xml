@@ -5,8 +5,7 @@
   <select id="countByCourse" resultType="long">
     SELECT COUNT(*)
     FROM course_lesson l
-    JOIN course_chapter c ON c.id = l.chapter_id
-    WHERE c.course_id = #{courseId}
+    WHERE l.course_id = #{courseId}
   </select>
 
 </mapper>
