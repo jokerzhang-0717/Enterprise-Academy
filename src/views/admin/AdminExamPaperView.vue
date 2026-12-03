@@ -267,8 +267,13 @@ const load = async () => {
       fetchAdminQuestions(examId.value),
     ]);
     exam.value = detail;
-    examQuestions.value = ownQuestions || [];
-    selectedIds.value = (ownQuestions || []).map((question) => question.numericId);
+    // 双保险：只接受确实属于本卷的题目，避免题库接口漏过滤时整库被当成"已选"
+    const current = Number(examId.value);
+    const own = (ownQuestions || []).filter(
+      (question) => question.examId == null || Number(question.examId) === current,
+    );
+    examQuestions.value = own;
+    selectedIds.value = own.map((question) => question.numericId);
   } catch (error) {
     showToast(error?.message || '加载试卷失败，请稍后重试。', 'error');
   }

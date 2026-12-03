@@ -204,8 +204,24 @@ export const fetchAdminExamAttempt = (id) => http.get(`/admin/exam-attempts/${id
 export const gradeAdminExamAttempt = (id, payload) =>
   http.post(`/admin/exam-attempts/${id}/grade`, payload);
 
+/**
+ * 题库查询参数归一化。
+ * 直接把路由参数（字符串 id）传进来时，不能让它退化成 http.get 的 query，
+ * 否则过滤条件会被丢掉、返回整个题库（组卷页会因此"进来就全选"）。
+ */
+const questionsQuery = (params) => {
+  if (params === undefined || params === null) return {};
+  if (typeof params === 'number') return { examId: params };
+  if (typeof params === 'string') {
+    const trimmed = params.trim();
+    if (!trimmed) return {};
+    return /^\d+$/.test(trimmed) ? { examId: Number(trimmed) } : {};
+  }
+  return params;
+};
+
 export const fetchAdminQuestions = (params = {}) => {
-  const query = typeof params === 'number' ? { examId: params } : params;
+  const query = questionsQuery(params);
   return http.get('/admin/questions', query).then((data) => {
     const list = Array.isArray(data) ? data : (data?.records || []);
     return list.map(adaptExamQuestion);
@@ -218,7 +234,7 @@ export const fetchAdminQuestionStats = (params = {}) =>
 
 /** 题库分页查询：返回 { total, page, size, records }，records 已适配。 */
 export const fetchAdminQuestionsPage = (params = {}) => {
-  const query = typeof params === 'number' ? { examId: params } : params;
+  const query = questionsQuery(params);
   return http.get('/admin/questions', query).then((data) => {
     if (Array.isArray(data)) {
       const records = data.map(adaptExamQuestion);
