@@ -63,7 +63,6 @@ import {
 
 const props = defineProps({
   currentView:         { type: String,  default: 'home' },
-  theme:               { type: String,  default: 'cyan' },
   user: {
     type: Object,
     default: () => ({
@@ -74,7 +73,7 @@ const props = defineProps({
   }
 });
 
-defineEmits(['select-view', 'change-theme', 'logout']);
+defineEmits(['select-view', 'logout']);
 
 const navItems = [
   { id: 'home',         label: '首页',           icon: House },

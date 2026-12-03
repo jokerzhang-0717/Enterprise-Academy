@@ -23,10 +23,8 @@
       <Sidebar
         v-else-if="!examLocked"
         :current-view="currentView"
-        :theme="theme"
         :user="currentUser"
         @select-view="handleNavigate"
-        @change-theme="theme = $event"
         @logout="handleLogout"
       />
 
@@ -576,10 +574,10 @@ const handleNavigate = (view, { searchTargetId: targetId = '', courseId: nextCou
   return router.push(location);
 };
 
-const THEME_LABELS = { cyan: '青蓝', black: '曜黑', navy: '石墨' };
+const THEME_LABELS = { cyan: '青蓝', black: '曜黑' };
 
 const cycleTheme = () => {
-  const keys = isAdmin.value ? Object.keys(THEME_LABELS) : ['cyan', 'black'];
+  const keys = Object.keys(THEME_LABELS);
   const next = keys[(keys.indexOf(theme.value) + 1) % keys.length];
   theme.value = next;
   showToast(`已切换主题：${THEME_LABELS[next]}`, 'success');
@@ -639,7 +637,7 @@ const bootstrapData = async () => {
 };
 
 watchEffect(() => {
-  document.body.classList.remove('theme-black', 'theme-navy');
+  document.body.classList.remove('theme-black');
   if (currentView.value !== 'login' && theme.value !== 'cyan') {
     document.body.classList.add('theme-' + theme.value);
   }
@@ -1200,65 +1198,6 @@ textarea {
   --app-note-wash: rgba(13, 36, 49, 0.7);
   --app-ring-accent: rgba(125, 211, 252, 0.35);
   --app-btn-primary-hover: #0ea5e9;
-}
-.theme-navy {
-  --app-accent: #7b8ea8;
-  --app-accent-strong: #4f6a89;
-  --app-accent-deep: #24344d;
-  --app-accent-soft: #dde5ef;
-  --app-accent-line: #b6c4d6;
-  --app-accent-border: #b6c4d6;
-  --app-accent-hover: #c2d2e4;
-  --app-accent-focus: #5f7893;
-  --app-accent-dim: rgba(123, 142, 168, 0.18);
-  --app-on-accent-fill: #1c2a3f;
-  --app-accent-fill-hi: #c6d4e4;
-  --app-accent-a10: rgba(79, 106, 137, 0.1);
-  --app-accent-a12: rgba(79, 106, 137, 0.12);
-  --app-accent-a20: rgba(79, 106, 137, 0.2);
-  --app-brand: #9fb6d1;
-  --app-brand-deep: #6e86a3;
-  --app-brand-soft: #cfe0f2;
-  --app-brand-ink: #26364a;
-  --app-brand-tint: #e5edf6;
-  --app-brand-tint-line: #c6d8ea;
-  --app-brand-hi: #b3c8de;
-  --app-brand-on: #16212e;
-  --app-brand-wash: #f0f4f9;
-  --app-brand-glow: rgba(159, 182, 209, 0.35);
-  --app-brand-a12: rgba(159, 182, 209, 0.14);
-  --app-brand-a14: rgba(159, 182, 209, 0.16);
-  --app-brand-a45: rgba(159, 182, 209, 0.45);
-  --app-nav-1: #141b24;
-  --app-nav-2: #19222d;
-  --app-nav-3: #101620;
-  --app-nav-ink: #141b24;
-  --app-nav-text: #a7b6c8;
-  --app-nav-text-hi: #e9f0f8;
-  --app-nav-text-active: #cfe0f2;
-  --app-nav-muted: #6b7d92;
-
-  --app-emerald-bg: #e6efe9;
-  --app-emerald-line: #c9dccf;
-  --app-emerald-fg: #2f6b52;
-  --app-rose-bg: #f2e7e9;
-  --app-rose-line: #dcc6cb;
-  --app-rose-fg: #98394f;
-  --app-amber-bg: #f1ece0;
-  --app-amber-line: #dbd0b6;
-  --app-amber-fg: #7c5f24;
-  --app-orange-bg: #f1e9e2;
-  --app-orange-line: #dbcabd;
-  --app-orange-fg: #864f2f;
-  --app-violet-bg: #eae9f1;
-  --app-violet-line: #ccc8dd;
-  --app-violet-fg: #4e4a7e;
-  --app-blue-bg: #e6ebf2;
-  --app-blue-line: #c8d2e0;
-  --app-blue-fg: #35547f;
-  --app-on-hero: rgb(36 52 77 / 88%);
-  --app-on-hero-soft: rgb(36 52 77 / 76%);
-  --app-page-bg: #eef2f7;
 }
 
 .app-login {
