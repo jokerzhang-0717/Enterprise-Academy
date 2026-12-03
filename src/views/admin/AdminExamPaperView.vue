@@ -80,6 +80,7 @@
             :key="question.numericId"
             class="pool-item"
             :class="{ 'pool-item--added': isAdded(question) }"
+            @click="preview = question"
           >
             <div class="pool-item-tags">
               <span class="type-chip" :class="`type-chip--${question.type}`">{{ question.typeLabel }}</span>
@@ -95,7 +96,7 @@
               :class="{ 'add-btn--added': isAdded(question) }"
               :disabled="locked || (!isAdded(question) && question.score > remaining)"
               :title="!isAdded(question) && question.score > remaining ? '剩余分值不足' : ''"
-              @click="toggleQuestion(question)"
+              @click.stop="toggleQuestion(question)"
             >
               <Check v-if="isAdded(question)" class="btn-icon" />
               <Plus v-else class="btn-icon" />
@@ -184,6 +185,51 @@
           <button type="button" class="btn btn--ghost btn--block" @click="goBack">返回考试管理</button>
         </div>
       </aside>
+    </div>
+
+    <!-- 点题目卡片查看完整题干、选项、答案与解析 -->
+    <div v-if="preview" class="modal-backdrop" @click.self="preview = null">
+      <div class="modal">
+        <div class="modal-head">
+          <h2 class="modal-title">题目详情</h2>
+          <button type="button" class="modal-close" @click="preview = null"><Close /></button>
+        </div>
+        <div class="modal-body">
+          <div class="preview-meta">
+            <span class="type-chip" :class="`type-chip--${preview.type}`">{{ preview.typeLabel }}</span>
+            <span class="score-chip">{{ preview.score }} 分</span>
+            <span v-if="isAdded(preview)" class="preview-flag">已在本卷</span>
+          </div>
+          <p class="preview-title">{{ preview.title }}</p>
+          <ul v-if="(preview.options || []).length" class="preview-options">
+            <li
+              v-for="option in preview.options"
+              :key="option.key"
+              class="preview-option"
+              :class="{ 'preview-option--answer': isCorrectOption(preview, option) }"
+            >
+              <span class="preview-key">{{ option.key }}</span>
+              <span class="preview-text">{{ option.text }}</span>
+            </li>
+          </ul>
+          <p v-if="preview.referenceAnswer" class="preview-block">
+            <span class="preview-label">参考答案</span>{{ preview.referenceAnswer }}
+          </p>
+          <p v-if="preview.analysis" class="preview-block">
+            <span class="preview-label">解析</span>{{ preview.analysis }}
+          </p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" @click="preview = null">关闭</button>
+          <button
+            v-if="!locked"
+            type="button"
+            class="btn btn--primary"
+            :disabled="preview.score > remaining && !isAdded(preview)"
+            @click="toggleQuestion(preview)"
+          >{{ isAdded(preview) ? '从本卷移除' : '加入本卷' }}</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -293,6 +339,13 @@ const selectedTotal = computed(() => Number(
 const remaining = computed(() => Number((100 - selectedTotal.value).toFixed(2)));
 
 const isAdded = (question) => selectedSourceKeys.value.has(sourceKeyOf(question));
+
+// 题目详情预览
+const preview = ref(null);
+const isCorrectOption = (question, option) => {
+  const answer = String(question.answer || '').toUpperCase();
+  return Boolean(answer) && answer.includes(String(option.key || '').toUpperCase());
+};
 const optionPreview = (question) =>
   (question.options || []).slice(0, 4).map((option) => `${option.key}. ${option.text}`).join('   ');
 
@@ -679,4 +732,71 @@ button { cursor: pointer; }
   .page-title { font-size: 20px; }
   .page-sub { display: none; }
 }
+
+/* 题目详情弹窗 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, .42);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: 86vh;
+  overflow: hidden;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .24);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--app-border);
+}
+.modal-title { font-size: 15px; font-weight: 700; color: var(--app-heading); }
+.modal-close { display: inline-flex; border: none; background: none; color: var(--app-text-4); cursor: pointer; }
+.modal-close:hover { color: var(--app-heading); }
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--app-border);
+}
+.preview-meta { display: flex; align-items: center; gap: 8px; }
+.preview-flag { font-size: 11px; font-weight: 600; color: var(--app-emerald-fg); }
+.preview-title { font-size: 14px; line-height: 1.7; color: var(--app-text); }
+.preview-options { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.preview-option {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface-2);
+}
+.preview-option--answer { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.preview-key { flex: none; font-weight: 700; color: var(--app-text-3); }
+.preview-text { min-width: 0; color: var(--app-text); }
+.preview-block { font-size: 13px; line-height: 1.7; color: var(--app-text-2); }
+.preview-label { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; color: var(--app-text-4); }
 </style>

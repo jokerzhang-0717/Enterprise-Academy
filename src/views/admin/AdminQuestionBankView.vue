@@ -121,10 +121,13 @@
     <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
       <div class="modal">
         <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑题目' : '新增题目' }}</h2>
+          <h2 class="modal-title">{{ readonlyView ? '查看题目' : (editingId ? '编辑题目' : '新增题目') }}</h2>
           <button type="button" class="modal-close" @click="closeModal"><Close /></button>
         </div>
-        <form class="modal-body" @submit.prevent="saveQ">
+        <p v-if="readonlyView" class="modal-note">
+          该考试已发布或已有作答，试卷题目已锁定：此处仅可查看题干、选项、答案与解析。
+        </p>
+        <form class="modal-body" :class="{ 'modal-body--readonly': readonlyView }" @submit.prevent="saveQ">
           <label class="field">
             <span class="field-label">题型</span>
             <select v-model="form.type" class="field-input" @change="switchType">
@@ -189,8 +192,8 @@
           </template>
           <p v-if="formError" class="form-error">{{ formError }}</p>
           <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
+            <button type="button" class="btn btn--ghost" @click="closeModal">{{ readonlyView ? '关闭' : '取消' }}</button>
+            <button v-if="!readonlyView" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
           </div>
         </form>
       </div>
@@ -429,6 +432,7 @@ const modalOpen = ref(false);
 const editingId = ref(null);
 const formError = ref('');
 const saving = ref(false);
+const readonlyView = ref(false);
 
 const defaultScoreFor = (type) => {
   if (type === 'multiple') return 4;
@@ -462,6 +466,8 @@ const openAdd = () => {
 
 const openEdit = (q) => {
   editingId.value = q.numericId ?? q.id;
+  // 已发布/已有作答的题目只读查看
+  readonlyView.value = isQuestionLocked(q);
   formError.value = '';
   form.value = {
     examId: q.examId,
@@ -1238,6 +1244,25 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: 12px;
   padding: 20px;
+}
+
+/* 只读查看：内容保留、可选中复制，但不能编辑 */
+.modal-body--readonly input,
+.modal-body--readonly textarea,
+.modal-body--readonly select {
+  pointer-events: none;
+  background: var(--app-surface-2);
+  color: var(--app-text-2);
+}
+
+.modal-note {
+  margin: 0 20px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-amber-fg);
+  background: var(--app-amber-bg);
+  border-radius: 8px;
 }
 
 .field {
