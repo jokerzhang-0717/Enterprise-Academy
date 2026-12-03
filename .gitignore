@@ -10,3 +10,6 @@ coverage/
 # Python
 __pycache__/
 *.pyc
+
+# 本地 IDE 运行配置（含开发者本机密钥）
+.run/
