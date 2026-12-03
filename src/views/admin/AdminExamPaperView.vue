@@ -2,18 +2,18 @@
   <div class="paper-page admin-fit-page">
 
     <div class="paper-head">
-      <button type="button" class="back-btn" @click="goBack">
-        <ArrowLeft class="back-icon" /> 返回考试管理
-      </button>
       <div class="paper-head-main">
-        <div>
+        <button type="button" class="back-btn" @click="goBack">
+          <ArrowLeft class="back-icon" /> 返回考试管理
+        </button>
+        <div class="paper-head-title">
           <h1 class="page-title">试卷组卷</h1>
           <p class="page-sub">{{ exam?.title || '加载中…' }}</p>
         </div>
-        <span v-if="exam" class="status-pill" :class="`status-pill--${exam.state}`">
-          {{ stateLabel }}
-        </span>
       </div>
+      <span v-if="exam" class="status-pill" :class="`status-pill--${exam.state}`">
+        {{ stateLabel }}
+      </span>
     </div>
 
     <div v-if="locked && exam" class="lock-banner">
@@ -385,9 +385,9 @@ button { cursor: pointer; }
   min-height: 100%;
 }
 
-.paper-head { display: flex; flex-direction: column; gap: 12px; }
+.paper-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .back-btn {
-  align-self: flex-start;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -397,13 +397,26 @@ button { cursor: pointer; }
   background: var(--app-surface-2);
   color: var(--app-text-3);
   font-size: 13px;
+  white-space: nowrap;
   transition: all .18s ease;
 }
 .back-btn:hover { color: var(--app-accent); border-color: var(--app-accent); }
 .back-icon { width: 15px; height: 15px; }
-.paper-head-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.page-title { font-size: 24px; font-weight: 700; color: var(--app-heading); letter-spacing: -.02em; }
-.page-sub { margin-top: 4px; font-size: 13px; color: var(--app-text-4); }
+.paper-head-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.paper-head-title {
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--app-border);
+}
+.page-title { font-size: 24px; font-weight: 700; color: var(--app-heading); letter-spacing: -.02em; line-height: 1.2; }
+.page-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--app-text-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .status-pill { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }
 .status-pill--scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
@@ -552,5 +565,11 @@ button { cursor: pointer; }
 @media (max-width: 1100px) {
   .paper-layout { grid-template-columns: 1fr; }
   .selected-panel { position: static; max-height: none; }
+  .paper-head { flex-wrap: wrap; row-gap: 10px; }
+}
+@media (max-width: 640px) {
+  .paper-head-main { flex-wrap: wrap; row-gap: 8px; }
+  .paper-head-title { padding-left: 0; border-left: none; }
+  .page-title { font-size: 20px; }
 }
 </style>
