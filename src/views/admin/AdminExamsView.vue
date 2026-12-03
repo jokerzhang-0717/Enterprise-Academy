@@ -220,7 +220,7 @@
             <div class="paper-entry-info">
               <strong>试卷组卷</strong>
               <span v-if="editingId">已选 {{ questionCount(editingId) }} 道题 · 在独立页面选题更清晰</span>
-              <span v-else>保存考试后，可在编辑弹窗点击「进入组卷」选题</span>
+              <span v-else>点「创建考试」后会直接进入组卷页选题（题目挂在试卷下，所以需要先建卷）</span>
             </div>
             <button
               v-if="editingId"
