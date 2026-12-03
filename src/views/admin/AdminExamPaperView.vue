@@ -234,10 +234,26 @@ const filteredPool = computed(() => questions.filter((question) => {
   return matchesType && matchesKeyword;
 }));
 
-// 题库每页 10 道，页码固定在卡片底部；筛选或搜索后回到第 1 页
-const POOL_PAGE_SIZE = 7;
-const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, POOL_PAGE_SIZE);
+// 题库分页：每页条数按可视高度算，一页刚好填满，列表内部不滚动
+const POOL_ITEM_HEIGHT = 60;
+const POOL_ITEM_GAP = 6;
+const POOL_PAGE_MIN = 3;
+const poolPageSize = ref(7);
+const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, () => poolPageSize.value);
 const poolListRef = ref(null);
+const syncPoolPageSize = () => {
+  const el = poolListRef.value;
+  if (!el) return;
+  const style = window.getComputedStyle(el);
+  const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+  const available = el.clientHeight - padding;
+  if (available <= 0) return;
+  const next = Math.max(
+    POOL_PAGE_MIN,
+    Math.floor((available + POOL_ITEM_GAP) / (POOL_ITEM_HEIGHT + POOL_ITEM_GAP)),
+  );
+  if (next !== poolPageSize.value) poolPageSize.value = next;
+};
 watch([typeFilter, keyword], () => {
   resetPage();
   poolListRef.value?.scrollTo({ top: 0 });
@@ -290,6 +306,8 @@ const load = async () => {
     examQuestions.value = own;
     selectedIds.value = own.map((question) => question.numericId);
     resetPage();
+    // 锁定横幅出现后列表变矮，重新换算每页条数
+    nextTick(syncPoolPageSize);
   } catch (error) {
     showToast(error?.message || '加载试卷失败，请稍后重试。', 'error');
   }
@@ -308,6 +326,8 @@ const syncPageHeight = () => {
   if (!el) return;
   const top = el.getBoundingClientRect().top + window.scrollY;
   pageHeight.value = `${Math.max(460, Math.round(window.innerHeight - top - 16))}px`;
+  // 锁高之后才知道题目列表的可用高度，顺势换算每页条数
+  nextTick(syncPoolPageSize);
 };
 // 进场过渡动画期间元素位置还在变，多测几次取最后位置
 const heightTimers = [];
@@ -549,7 +569,7 @@ button { cursor: pointer; }
   padding: 10px 16px;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 /* 页码条钉在卡片底部，不随题目滚动 */
 .pool-pager {
@@ -557,10 +577,13 @@ button { cursor: pointer; }
   padding: 8px 16px;
   border-top: 1px solid var(--app-border);
 }
-/* 千题级别列表：视口外的卡片跳过布局与绘制 */
+/* 卡片等高，配合 syncPoolPageSize 精确算出一页能放几道 */
 .pool-item {
   content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
+  contain-intrinsic-size: auto 60px;
+  box-sizing: border-box;
+  height: 60px;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -580,7 +603,7 @@ button { cursor: pointer; }
 .type-chip--application { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .score-chip { font-size: 11px; color: var(--app-text-4); }
 .pool-item-body { flex: 1; min-width: 0; }
-.question-title { font-size: 13px; line-height: 1.5; color: var(--app-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.question-title { font-size: 13px; line-height: 1.5; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .option-preview { margin-top: 4px; font-size: 11px; color: var(--app-text-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .add-btn {
   display: inline-flex; align-items: center; gap: 4px; flex: none;
