@@ -228,7 +228,8 @@ CREATE TABLE exam (
 
 CREATE TABLE exam_question (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
-  exam_id         BIGINT UNSIGNED NULL COMMENT '为空 = 未组卷的备用题',
+  exam_id         BIGINT UNSIGNED NULL COMMENT '为空 = 题库题（未挂到任何试卷）',
+  source_id       BIGINT UNSIGNED NULL COMMENT '复制来源：题库题 id；NULL = 本身是题库题或历史未回填数据',
   question_no     SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '题号',
   type            TINYINT         NOT NULL DEFAULT 1 COMMENT '1 单选 2 多选 3 判断 4 应用/简答',
   score           DECIMAL(5,1)    NOT NULL DEFAULT 2 COMMENT '题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8',
@@ -241,6 +242,7 @@ CREATE TABLE exam_question (
   deleted_at      DATETIME        NULL COMMENT '软删除时间，NULL = 未删除',
   PRIMARY KEY (id),
   KEY idx_question_exam (exam_id, question_no),
+  KEY idx_question_source (source_id),
   KEY idx_question_type (type),
   CONSTRAINT fk_question_exam FOREIGN KEY (exam_id) REFERENCES exam (id) ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '题目';

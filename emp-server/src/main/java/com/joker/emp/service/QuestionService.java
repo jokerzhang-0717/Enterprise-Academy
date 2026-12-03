@@ -79,8 +79,16 @@ public class QuestionService {
     }
     Map<Long, List<QuestionOption>> options = optionsOf(
         questions.stream().map(ExamQuestion::getId).toList());
+    Map<Long, Long> referenceCounts = referenceCountsOf(
+        questions.stream().map(ExamQuestion::getId).toList());
     List<Map<String, Object>> records = questions.stream()
-        .map(q -> toItem(q, options.getOrDefault(q.getId(), List.of()), true))
+        .map(q -> {
+          Map<String, Object> item = new LinkedHashMap<>(
+              toItem(q, options.getOrDefault(q.getId(), List.of()), true));
+          // 题库题会带上“被 N 张卷面引用”，卷面题则指向自己的来源题
+          item.put("referenceCount", referenceCounts.getOrDefault(q.getId(), 0L));
+          return item;
+        })
         .toList();
     return new PageResult(total, paged ? page : 1, paged ? size : (int) total, records);
   }
@@ -109,7 +117,13 @@ public class QuestionService {
 
   public Map<String, Object> detail(Long id) {
     ExamQuestion question = requireQuestion(id);
-    return toItem(question, optionsOf(List.of(id)).getOrDefault(id, List.of()), true);
+    Map<String, Object> item = new LinkedHashMap<>(
+        toItem(question, optionsOf(List.of(id)).getOrDefault(id, List.of()), true));
+    item.put("sourceId", question.getSourceId());
+    List<Map<String, Object>> refs = references(id);
+    item.put("referenceCount", refs.size());
+    item.put("references", refs);
+    return item;
   }
 
   /** 轻量校验题目是否属于指定考试，避免每次保存答案都加载整套题目与选项。 */
@@ -214,6 +228,9 @@ public class QuestionService {
       } else {
         ExamQuestion copy = new ExamQuestion();
         copy.setExamId(examId);
+        // 记录来源：来自题库原题时记原题 id；若选中的是别的卷的副本，则把来源顺延到原题，
+        // 避免出现“副本的副本”这种断链。
+        copy.setSourceId(source.getSourceId() != null ? source.getSourceId() : source.getId());
         copy.setQuestionNo(questionNo++);
         copy.setType(source.getType());
         copy.setScore(source.getScore());
@@ -284,6 +301,9 @@ public class QuestionService {
         Wrappers.<ExamQuestion>lambdaQuery().isNull(ExamQuestion::getExamId));
     Map<Long, List<QuestionOption>> publicOptions = optionsOf(publicQuestions.stream()
         .map(ExamQuestion::getId).toList());
+    // 优先按 source_id 判定“题库里已有原题”，指纹只用于没有来源信息的历史数据。
+    Set<Long> publicIds = publicQuestions.stream().map(ExamQuestion::getId)
+        .collect(Collectors.toSet());
     Set<String> publicFingerprints = publicQuestions.stream()
         .map(item -> fingerprint(item, publicOptions.getOrDefault(item.getId(), List.of())))
         .collect(Collectors.toSet());
@@ -291,19 +311,163 @@ public class QuestionService {
         .map(ExamQuestion::getId).toList());
     int recycled = 0;
     for (ExamQuestion question : questions) {
-      if (publicFingerprints.contains(
-          fingerprint(question, currentOptions.getOrDefault(question.getId(), List.of())))) {
+      boolean duplicated = question.getSourceId() != null
+          ? publicIds.contains(question.getSourceId())
+          : publicFingerprints.contains(
+              fingerprint(question, currentOptions.getOrDefault(question.getId(), List.of())));
+      if (duplicated) {
         optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
             .eq(QuestionOption::getQuestionId, question.getId()));
         questionMapper.deleteById(question.getId());
         continue;
       }
+      // 退回题库的题目自己就是原题，来源标记一并清空
       questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
           .eq(ExamQuestion::getId, question.getId())
-          .set(ExamQuestion::getExamId, null));
+          .set(ExamQuestion::getExamId, null)
+          .set(ExamQuestion::getSourceId, null));
       recycled++;
     }
     return recycled;
+  }
+
+  /** 批量统计题库题目被多少张卷面引用（按 source_id 聚合），用于题库列表的“引用”列。 */
+  private Map<Long, Long> referenceCountsOf(List<Long> libraryIds) {
+    if (libraryIds == null || libraryIds.isEmpty()) {
+      return Map.of();
+    }
+    return questionMapper.selectList(Wrappers.<ExamQuestion>lambdaQuery()
+            .in(ExamQuestion::getSourceId, libraryIds)
+            .select(ExamQuestion::getSourceId))
+        .stream()
+        .map(ExamQuestion::getSourceId)
+        .filter(Objects::nonNull)
+        .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+  }
+
+  /** 某道题被哪些卷面引用：卷名、状态、题号、是否还能同步。 */
+  public List<Map<String, Object>> references(Long questionId) {
+    if (questionId == null) {
+      return List.of();
+    }
+    List<ExamQuestion> copies = questionMapper.selectList(Wrappers.<ExamQuestion>lambdaQuery()
+        .eq(ExamQuestion::getSourceId, questionId)
+        .orderByAsc(ExamQuestion::getExamId)
+        .orderByAsc(ExamQuestion::getQuestionNo));
+    if (copies.isEmpty()) {
+      return List.of();
+    }
+    Set<Long> examIds = copies.stream().map(ExamQuestion::getExamId).filter(Objects::nonNull)
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+    Map<Long, Exam> exams = examIds.isEmpty() ? Map.of()
+        : examMapper.selectBatchIds(examIds).stream()
+            .collect(Collectors.toMap(Exam::getId, Function.identity()));
+    Map<Long, Long> attempts = attemptCountsOf(examIds);
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (ExamQuestion copy : copies) {
+      Exam exam = exams.get(copy.getExamId());
+      long attemptCount = attempts.getOrDefault(copy.getExamId(), 0L);
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("copyId", copy.getId());
+      row.put("examId", copy.getExamId());
+      row.put("examTitle", exam == null ? null : exam.getTitle());
+      row.put("examStatus", exam == null ? null : exam.getStatus());
+      row.put("examStatusLabel", exam == null ? "考试已删除" : examStatusLabel(exam.getStatus()));
+      row.put("questionNo", copy.getQuestionNo());
+      row.put("score", copy.getScore());
+      row.put("attemptCount", attemptCount);
+      row.put("syncable", isSyncable(exam, attemptCount));
+      rows.add(row);
+    }
+    return rows;
+  }
+
+  /**
+   * 把题库题目的内容推送到引用它的卷面副本（题干、选项、答案、解析）。
+   * 分值与题号属于卷面自身编排，不覆盖；已发布或已有作答的卷面跳过并说明原因。
+   */
+  @Transactional
+  public Map<String, Object> syncToReferences(Long questionId) {
+    ExamQuestion source = requireQuestion(questionId);
+    if (source.getExamId() != null) {
+      throw new BizException("只能把题库里的题目同步到卷面，卷面题请直接编辑所属考试");
+    }
+    List<QuestionOption> sourceOptions = optionsOf(List.of(questionId))
+        .getOrDefault(questionId, List.of());
+    List<ExamQuestion> copies = questionMapper.selectList(Wrappers.<ExamQuestion>lambdaQuery()
+        .eq(ExamQuestion::getSourceId, questionId));
+    int updated = 0;
+    Set<Long> touchedExams = new LinkedHashSet<>();
+    List<Map<String, Object>> skipped = new ArrayList<>();
+    for (ExamQuestion copy : copies) {
+      Exam exam = copy.getExamId() == null ? null : examMapper.selectById(copy.getExamId());
+      long attemptCount = copy.getExamId() == null ? 0L
+          : attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+              .eq(ExamAttempt::getExamId, copy.getExamId()));
+      if (exam == null) {
+        skipped.add(skipRow(copy, null, "所属考试已删除"));
+        continue;
+      }
+      if (!isSyncable(exam, attemptCount)) {
+        skipped.add(skipRow(copy, exam, "考试已发布或已有作答记录，题目已锁定"));
+        continue;
+      }
+      questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
+          .eq(ExamQuestion::getId, copy.getId())
+          .set(ExamQuestion::getType, source.getType())
+          .set(ExamQuestion::getTitle, source.getTitle())
+          .set(ExamQuestion::getCorrectAnswer, source.getCorrectAnswer())
+          .set(ExamQuestion::getReferenceAnswer, source.getReferenceAnswer())
+          .set(ExamQuestion::getAnalysis, source.getAnalysis()));
+      saveOptions(copy.getId(), sourceOptions.stream().map(option -> new OptionSaveRequest(
+          option.getOptionKey(), option.getContent(), option.getExplanation(),
+          option.getSortNo())).toList());
+      touchedExams.add(copy.getExamId());
+      updated++;
+    }
+    // 分值没动，这里只是保持 exam.total_score 与题目合计一致
+    for (Long examId : touchedExams) {
+      refreshExamSnapshot(examId);
+    }
+    if (updated > 0) {
+      logService.record("exam",
+          "同步题目到 " + updated + " 张卷面：" + truncate(source.getTitle()), "question", questionId);
+    }
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("updated", updated);
+    result.put("skipped", skipped);
+    return result;
+  }
+
+  private boolean isSyncable(Exam exam, long attemptCount) {
+    return exam != null && Objects.equals(exam.getStatus(), 1) && attemptCount == 0;
+  }
+
+  private Map<String, Object> skipRow(ExamQuestion copy, Exam exam, String reason) {
+    Map<String, Object> row = new LinkedHashMap<>();
+    row.put("copyId", copy.getId());
+    row.put("examId", copy.getExamId());
+    row.put("examTitle", exam == null ? null : exam.getTitle());
+    row.put("reason", reason);
+    return row;
+  }
+
+  private Map<Long, Long> attemptCountsOf(Set<Long> examIds) {
+    Map<Long, Long> counts = new LinkedHashMap<>();
+    for (Long examId : examIds) {
+      counts.put(examId, attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+          .eq(ExamAttempt::getExamId, examId)));
+    }
+    return counts;
+  }
+
+  private String examStatusLabel(Integer status) {
+    return switch (status == null ? 1 : status) {
+      case 2 -> "未开始";
+      case 3 -> "进行中";
+      case 4 -> "已结束";
+      default -> "草稿";
+    };
   }
 
   /** 题目指纹：题型 + 分值 + 题干 + 答案 + 选项内容，用于识别题库里的重复题。 */
@@ -466,6 +630,7 @@ public class QuestionService {
     Map<String, Object> item = new LinkedHashMap<>();
     item.put("id", question.getId());
     item.put("examId", question.getExamId());
+    item.put("sourceId", question.getSourceId());
     item.put("questionNo", question.getQuestionNo());
     item.put("type", typeCode(question.getType()));
     item.put("typeCode", question.getType());

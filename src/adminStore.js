@@ -49,8 +49,9 @@ export const loadExams = async () => {
   return adminStore.exams;
 };
 
+/** 组卷选题池：只取公共题库（standalone=true），避免把某张卷的副本再复制到另一张卷。 */
 export const loadQuestions = async () => {
-  const list = await fetchAdminQuestions();
+  const list = await fetchAdminQuestions({ standalone: true });
   replaceAll(adminStore.questions, list || []);
   return adminStore.questions;
 };
@@ -125,5 +126,8 @@ export const resetAdminStore = () => {
   adminStore.loaded = false;
 };
 
-export const questionCount = (examId) =>
-  adminStore.questions.filter(q => String(q.examId) === String(examId)).length;
+/** 某场考试的题目数量：直接取考试列表里后端统计好的 question_count（题库池已不再包含卷面副本）。 */
+export const questionCount = (examId) => {
+  const exam = adminStore.exams.find(e => String(e.id) === String(examId));
+  return Number(exam?.questionCount || 0);
+};

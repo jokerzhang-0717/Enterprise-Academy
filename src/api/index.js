@@ -239,6 +239,13 @@ export const updateAdminQuestion = (id, payload) => http.put(`/admin/questions/$
 
 export const deleteAdminQuestion = (id) => http.delete(`/admin/questions/${id}`);
 
+/** 该题库题被哪些考试卷面引用（返回 [{ copyId, examId, examTitle, examStatusLabel, attemptCount, syncable, questionNo, score }]）。 */
+export const fetchAdminQuestionReferences = (id) =>
+  http.get(`/admin/questions/${id}/references`);
+
+/** 把题库题的改动同步到引用它的未发布卷面副本，返回 { updated, skipped: [{ examId, examTitle, reason }] }。 */
+export const syncAdminQuestion = (id) => http.post(`/admin/questions/${id}/sync`, {});
+
 export const fetchAdminLeaves = (params = {}) =>
   http.get('/admin/leaves', { page: 1, size: 200, ...params }).then((page) => ({
     ...page,

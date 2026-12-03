@@ -188,7 +188,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
-import { fetchAdminExam, updateAdminExam } from '../../api/index.js';
+import { fetchAdminExam, fetchAdminQuestions, updateAdminExam } from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
@@ -206,7 +206,8 @@ const keyword = ref('');
 const randomCount = ref(5);
 const validationMsg = ref('');
 
-const questions = adminStore.questions;
+const questions = adminStore.questions; // 选题池：只有公共题库（standalone）
+const examQuestions = ref([]);          // 当前试卷已有的题目（卷面副本，带 sourceId）
 const questionTypes = [
   { value: '', label: '全部' },
   { value: 'single', label: '单选' },
@@ -230,16 +231,28 @@ const filteredPool = computed(() => questions.filter((question) => {
 const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, 12);
 watch([typeFilter, keyword], resetPage);
 
-const questionById = computed(() => new Map(questions.map((question) => [question.numericId, question])));
+const questionById = computed(() => {
+  const map = new Map();
+  examQuestions.value.forEach((question) => map.set(question.numericId, question));
+  questions.forEach((question) => {
+    if (!map.has(question.numericId)) map.set(question.numericId, question);
+  });
+  return map;
+});
+// 卷面副本靠 sourceId 指回题库题；题库题自身 sourceId 为空
+const sourceKeyOf = (question) => Number(question?.sourceId || question?.numericId || 0);
 const selectedQuestions = computed(() =>
   selectedIds.value.map((id) => questionById.value.get(id)).filter(Boolean),
+);
+const selectedSourceKeys = computed(
+  () => new Set(selectedQuestions.value.map(sourceKeyOf)),
 );
 const selectedTotal = computed(() => Number(
   selectedQuestions.value.reduce((sum, question) => sum + Number(question.score || 0), 0).toFixed(2),
 ));
 const remaining = computed(() => Number((100 - selectedTotal.value).toFixed(2)));
 
-const isAdded = (question) => selectedIds.value.includes(question.numericId);
+const isAdded = (question) => selectedSourceKeys.value.has(sourceKeyOf(question));
 const optionPreview = (question) =>
   (question.options || []).slice(0, 4).map((option) => `${option.key}. ${option.text}`).join('   ');
 
@@ -247,15 +260,15 @@ const load = async () => {
   if (!examId.value) return;
   validationMsg.value = '';
   try {
-    const [, , detail] = await Promise.all([
+    const [, , detail, ownQuestions] = await Promise.all([
       loadExams(),
       loadQuestions(),
       fetchAdminExam(examId.value),
+      fetchAdminQuestions(examId.value),
     ]);
     exam.value = detail;
-    selectedIds.value = questions
-      .filter((question) => String(question.examId) === examId.value)
-      .map((question) => question.numericId);
+    examQuestions.value = ownQuestions || [];
+    selectedIds.value = (ownQuestions || []).map((question) => question.numericId);
   } catch (error) {
     showToast(error?.message || '加载试卷失败，请稍后重试。', 'error');
   }
@@ -266,7 +279,11 @@ watch(examId, load);
 const toggleQuestion = (question) => {
   if (locked.value) return;
   if (isAdded(question)) {
-    selectedIds.value = selectedIds.value.filter((id) => id !== question.numericId);
+    // 移除按来源题匹配，避免题库题与其卷面副本被当成两道题
+    const key = sourceKeyOf(question);
+    selectedIds.value = selectedQuestions.value
+      .filter((item) => sourceKeyOf(item) !== key)
+      .map((item) => item.numericId);
     validationMsg.value = '';
     return;
   }
@@ -280,7 +297,10 @@ const toggleQuestion = (question) => {
 
 const removeQuestion = (question) => {
   if (locked.value) return;
-  selectedIds.value = selectedIds.value.filter((id) => id !== question.numericId);
+  const key = sourceKeyOf(question);
+  selectedIds.value = selectedQuestions.value
+    .filter((item) => sourceKeyOf(item) !== key)
+    .map((item) => item.numericId);
   validationMsg.value = '';
 };
 
@@ -294,7 +314,7 @@ const addRandom = () => {
   if (locked.value) return;
   const already = new Set(selectedIds.value);
   const available = filteredPool.value.filter(
-    (question) => !already.has(question.numericId) && question.score <= remaining.value,
+    (question) => !isAdded(question) && !already.has(question.numericId) && question.score <= remaining.value,
   );
   const shuffled = [...available];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
@@ -332,7 +352,9 @@ const savePaper = async () => {
   saving.value = true;
   validationMsg.value = '';
   try {
-    await updateAdminExam(examId.value, { questionIds: selectedIds.value, totalScore: 100 });
+    // 统一提交来源题 id：后端按题库题复制卷面快照，避免“副本的副本”
+    const questionIds = selectedQuestions.value.map((question) => sourceKeyOf(question));
+    await updateAdminExam(examId.value, { questionIds, totalScore: 100 });
     await Promise.all([loadExams(), loadQuestions()]);
     showToast('试卷组卷已保存', 'success');
     router.push({ name: 'admin-exams' });

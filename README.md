@@ -34,7 +34,7 @@
 - **学员管理**：学员列表、新增、编辑、启用/停用、重置密码。
 - **部门管理**：部门树/列表、负责人、状态维护。
 - **课程管理**：课程、章节、课时、分类、讲师、上下架。
-- **题库与考试**：题目导入/维护、组卷、发布、指派学员、答卷列表、主观题评分；管理员可对待评卷 attempt 逐题评分
+- **题库与考试**：题目导入/维护、组卷、发布、指派学员、答卷列表、主观题评分；管理员可对待评卷 attempt 逐题评分。组卷时把题库题**复制快照**进卷面（`exam_question.source_id` 指回题库题）：考后原题不变，题库页显示「被 N 张卷引用」，改完题库题可一键**同步**到引用它的未发布卷面（已发布/有作答的卷面自动跳过）；考试删除时卷面题按 `source_id` 去重退回公共题库。
 - **请假审批**：待审批列表、通过/驳回。
 - **考勤管理**：签到记录查询、状态维护。
 - **证书管理**：证书模板、签发、编辑、撤销。
@@ -137,6 +137,14 @@ mysql -uroot -p < sql/database.sql
 > 执行会 `DROP` 全部业务表并重新写入演示数据，仅用于新环境初始化或演示环境重建；已有数据的环境请先备份，不要重复执行。
 >
 > 脚本内库名写死为 `enterprise_academy`。如需导入到其它库名，请先复制该文件并替换其中的 `CREATE DATABASE ... enterprise_academy` 与 `USE enterprise_academy;`，否则即使命令行指定了库名，脚本仍会切换到 `enterprise_academy` 执行。
+
+**已有环境的增量迁移**（在旧库上执行，可重复跑）：
+
+```bash
+mysql -uroot -p enterprise_academy < sql/migrations/20261204_exam_question_source_id.sql
+```
+
+> 该迁移给 `exam_question` 增加 `source_id`（卷面题指回的题库题 id）与对应索引，并按题型+分值+题干+答案把历史卷面题回填 1:1 的来源；执行完会打印 `library_questions / paper_questions / paper_questions_with_source` 三个计数用于核对。
 
 ### 3. 启动依赖服务
 

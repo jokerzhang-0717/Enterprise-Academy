@@ -23,6 +23,12 @@ public class ExamQuestion {
   /** 为空 = 未组卷的备用题 */
   private Long examId;
 
+  /**
+   * 复制来源：卷面题指向题库原题的 id；题库题本身与历史数据为 null。
+   * 用于统计去重、影响范围提示与“同步到未发布卷”。
+   */
+  private Long sourceId;
+
   /** 题号 */
   private Integer questionNo;
 

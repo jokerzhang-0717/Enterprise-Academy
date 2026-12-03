@@ -4,7 +4,7 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">题库管理</h1>
-        <p class="page-sub">统一维护题库 · 组卷时从题库选题，修改后同步试卷与学员端</p>
+        <p class="page-sub">统一维护题库 · 组卷时从题库复制题目入库，改完题库可同步到未发布卷面</p>
       </div>
       <div class="page-head-actions">
         <button class="btn btn--secondary" @click="openImportModal">
@@ -80,12 +80,21 @@
             <span class="q-type-chip" :class="`q-type-chip--${q.type}`">{{ q.typeLabel }}</span>
             <span class="q-score">{{ q.score }} 分</span>
             <span class="q-exam">{{ examTitle(q.examId) }}</span>
+            <span v-if="!q.examId && Number(q.referenceCount || 0) > 0" class="q-ref">
+              被 {{ q.referenceCount }} 张卷引用
+            </span>
             <span v-if="isQuestionLocked(q)" class="q-exam" title="该考试已发布或已有作答，题目已锁定；需先下架/删除考试，题目会自动退回公共题库">已发布 · 锁定</span>
             <span v-if="q.answer" class="q-answer mono">答案:{{ q.answer }}</span>
           </div>
           <p class="q-title">{{ q.title }}</p>
         </div>
         <div class="q-actions" @click.stop>
+          <button
+            v-if="canSyncReferences(q)"
+            class="icon-btn"
+            title="把本题改动同步到引用它的未发布卷面"
+            @click="syncQ(q)"
+          ><Refresh /></button>
           <button
             class="icon-btn"
             :title="isQuestionLocked(q) ? '该考试已发布或已有作答，题目已锁定' : '编辑'"
@@ -278,13 +287,15 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { Plus, EditPen, Delete, Close, Upload } from '@element-plus/icons-vue';
+import { Plus, EditPen, Delete, Close, Upload, Refresh } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import {
   createAdminQuestion,
   deleteAdminQuestion,
+  fetchAdminQuestionReferences,
   fetchAdminQuestionStats,
   fetchAdminQuestionsPage,
+  syncAdminQuestion,
   updateAdminQuestion
 } from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
@@ -294,8 +305,6 @@ import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 
 const { show: showToast } = useToast();
-
-const questions = adminStore.questions;
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 const exams = adminStore.exams;
@@ -325,6 +334,54 @@ const examTitle = (examId) => {
   if (!examId) return '公共题库';
   const exam = exams.find(e => e.id === examId);
   return exam ? `所属:${exam.title.slice(0, 14)}${exam.title.length > 14 ? '…' : ''}` : '未关联考试';
+};
+
+// 只有公共题库里的题，且确实被某张卷引用过，才有「同步」入口
+const canSyncReferences = (question) =>
+  !question.examId && Number(question.referenceCount || 0) > 0;
+
+const syncQ = async (q) => {
+  const id = q.numericId ?? q.id;
+  let refs = [];
+  try {
+    refs = await fetchAdminQuestionReferences(id);
+  } catch (err) {
+    showToast(err?.message || '读取引用信息失败', 'error');
+    return;
+  }
+  if (!refs.length) {
+    showToast('这道题目前没有被任何卷面引用。', 'info');
+    return;
+  }
+  const syncable = refs.filter(r => r.syncable);
+  const locked = refs.filter(r => !r.syncable);
+  askConfirm({
+    tone: 'primary',
+    title: '把本题改动同步到卷面？',
+    subtitle: `${q.typeLabel} · ${q.score} 分`,
+    rows: [
+      { label: '可同步卷面', value: syncable.length ? syncable.map(r => r.examTitle).join('、') : '无（引用的卷面都已发布）' },
+      { label: '将跳过', value: locked.length ? locked.map(r => `${r.examTitle}（${r.examStatusLabel}）`).join('、') : '无' },
+      { label: '同步内容', value: '题干、选项、答案、解析；分值与题号保持不变' }
+    ],
+    tip: '已发布或已有作答的卷面保持原样，避免改动正在进行的考试。',
+    confirmText: '确认同步',
+    action: async () => {
+      try {
+        const result = await syncAdminQuestion(id);
+        const updated = Number(result?.updated || 0);
+        const skipped = result?.skipped?.length || 0;
+        await Promise.all([loadQuestions(), reloadPage()]);
+        if (updated) {
+          showToast(skipped ? `已同步 ${updated} 张卷面，跳过 ${skipped} 张（已发布/有作答）` : `已同步 ${updated} 张卷面`, 'success');
+        } else {
+          showToast(`没有可同步的卷面：${skipped} 张已发布或有作答`, 'info');
+        }
+      } catch (err) {
+        showToast(err?.message || '同步失败', 'error');
+      }
+    }
+  });
 };
 
 const PAGE_SIZE = 5;
@@ -1059,6 +1116,15 @@ button { cursor: pointer; }
 .q-exam {
   font-size: 11px;
   color: var(--app-text-5);
+}
+
+.q-ref {
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--app-blue-fg);
+  background: var(--app-blue-bg);
+  border-radius: 9999px;
 }
 
 .q-answer {

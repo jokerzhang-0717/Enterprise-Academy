@@ -56,6 +56,18 @@ public class AdminQuestionController {
     return ApiResponse.ok(questionService.detail(id));
   }
 
+  /** 该题被哪些卷面引用（题库页“引用”列的明细） */
+  @GetMapping("/{id}/references")
+  public ApiResponse<List<Map<String, Object>>> references(@PathVariable Long id) {
+    return ApiResponse.ok(questionService.references(id));
+  }
+
+  /** 把题库题目的内容同步到未发布且无作答的卷面副本 */
+  @PostMapping("/{id}/sync")
+  public ApiResponse<Map<String, Object>> sync(@PathVariable Long id) {
+    return ApiResponse.ok(questionService.syncToReferences(id));
+  }
+
   @PostMapping
   public ApiResponse<Map<String, Object>> create(@Valid @RequestBody QuestionSaveRequest request) {
     return ApiResponse.ok(questionService.create(request));
