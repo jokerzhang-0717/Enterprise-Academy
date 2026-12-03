@@ -1,5 +1,5 @@
 <template>
-  <div class="paper-page admin-fit-page">
+  <div ref="pageRef" class="paper-page admin-fit-page" :style="pageStyle">
 
     <div class="paper-head">
       <div class="paper-crumbs">
@@ -20,7 +20,8 @@
       该考试已发布或已有作答记录，试卷已锁定，此处仅可查看，不再支持调整。
     </div>
 
-    <div class="paper-layout">
+    <!-- 内联 flex 覆盖 admin-fit-page 里 `> :not(...) { flex: 0 0 auto }` 的兜底规则 -->
+    <div class="paper-layout" style="flex: 1 1 0; min-height: 0">
 
       <section class="pool-panel">
         <div class="panel-head">
@@ -73,9 +74,9 @@
           </div>
         </div>
 
-        <div class="pool-list">
+        <div ref="poolListRef" class="pool-list">
           <article
-            v-for="question in pagedPool"
+            v-for="question in filteredPool"
             :key="question.numericId"
             class="pool-item"
             :class="{ 'pool-item--added': isAdded(question) }"
@@ -104,11 +105,6 @@
           <p v-if="!filteredPool.length" class="empty-tip">没有匹配的题目，请调整题型或关键词。</p>
         </div>
 
-        <AdminPager
-          v-model:page="page"
-          :total="filteredPool.length"
-          :total-pages="totalPages"
-        />
       </section>
 
       <aside class="selected-panel">
@@ -184,14 +180,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import { fetchAdminExam, fetchAdminQuestions, updateAdminExam } from '../../api/index.js';
-import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
-import AdminPager from '../../components/AdminPager.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -228,8 +222,12 @@ const filteredPool = computed(() => questions.filter((question) => {
   const matchesKeyword = !keyword.value || String(question.title || '').includes(keyword.value);
   return matchesType && matchesKeyword;
 }));
-const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, 12);
-watch([typeFilter, keyword], resetPage);
+
+// 题库列表不再分页：整块区域内滚动，筛选项变化时回到顶部
+const poolListRef = ref(null);
+watch([typeFilter, keyword], () => {
+  poolListRef.value?.scrollTo({ top: 0 });
+});
 
 const questionById = computed(() => {
   const map = new Map();
@@ -280,6 +278,33 @@ const load = async () => {
 };
 onMounted(load);
 watch(examId, load);
+
+// 整个组卷页锁定在视口内：题目区自己滚动，页面不跟着滚
+const pageRef = ref(null);
+const pageHeight = ref('');
+const pageStyle = computed(() => (pageHeight.value
+  ? { height: pageHeight.value, minHeight: '0px', flex: '0 0 auto' }
+  : {}));
+const syncPageHeight = () => {
+  const el = pageRef.value;
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  pageHeight.value = `${Math.max(460, Math.round(window.innerHeight - top - 16))}px`;
+};
+// 进场过渡动画期间元素位置还在变，多测几次取最后位置
+const heightTimers = [];
+onMounted(async () => {
+  await nextTick();
+  syncPageHeight();
+  [80, 180, 300, 460, 700].forEach((delay) => {
+    heightTimers.push(setTimeout(syncPageHeight, delay));
+  });
+  window.addEventListener('resize', syncPageHeight);
+});
+onBeforeUnmount(() => {
+  heightTimers.forEach((timer) => clearTimeout(timer));
+  window.removeEventListener('resize', syncPageHeight);
+});
 
 const toggleQuestion = (question) => {
   if (locked.value) return;
@@ -382,7 +407,8 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .paper-head { display: flex; flex-direction: column; gap: 6px; }
@@ -438,24 +464,27 @@ button { cursor: pointer; }
 .paper-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 370px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
+  flex: 1;
+  min-height: 0;
 }
 .pool-panel, .selected-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   border: 1px solid var(--app-border);
   border-radius: 12px;
   background: var(--app-surface);
   overflow: hidden;
 }
-.selected-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); }
 
 .panel-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex: none;
   gap: 12px;
   padding: 16px 18px;
   border-bottom: 1px solid var(--app-border);
@@ -471,6 +500,7 @@ button { cursor: pointer; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  flex: none;
   gap: 10px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--app-border);
@@ -494,8 +524,19 @@ button { cursor: pointer; }
 .random-input { width: 62px; height: 34px; padding: 0 8px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); color: var(--app-text); font-size: 13px; text-align: center; }
 .btn--sm { padding: 7px 12px; font-size: 12px; }
 
-.pool-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
+.pool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* 千题级别列表：视口外的卡片跳过布局与绘制 */
 .pool-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -529,7 +570,7 @@ button { cursor: pointer; }
 .btn-icon { width: 14px; height: 14px; }
 .empty-tip { padding: 30px 0; text-align: center; color: var(--app-text-4); font-size: 13px; }
 
-.score-card { padding: 16px 18px; border-bottom: 1px solid var(--app-border); background: var(--app-surface-2); }
+.score-card { padding: 16px 18px; border-bottom: 1px solid var(--app-border); background: var(--app-surface-2); flex: none; }
 .score-line { display: flex; align-items: baseline; gap: 6px; }
 .score-current { font-size: 30px; font-weight: 700; color: var(--app-accent-deep); }
 .score-total { font-size: 14px; color: var(--app-text-3); }
@@ -539,7 +580,7 @@ button { cursor: pointer; }
 .score-fill--done { background: linear-gradient(90deg, var(--app-emerald-fg), #34d399); }
 .score-tip { margin-top: 8px; font-size: 11px; color: var(--app-text-4); }
 
-.selected-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; overflow-y: auto; flex: 1; min-height: 160px; }
+.selected-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; overflow-y: auto; flex: 1; min-height: 0; }
 .selected-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); }
 .selected-index { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--app-accent-soft); color: var(--app-accent-deep); font-size: 11px; font-weight: 700; }
 .selected-body { flex: 1; min-width: 0; }
@@ -553,7 +594,7 @@ button { cursor: pointer; }
 .selected-empty p { font-size: 13px; color: var(--app-text-3); }
 .selected-empty span { font-size: 11px; }
 
-.selected-footer { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 18px; border-top: 1px solid var(--app-border); }
+.selected-footer { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 18px; border-top: 1px solid var(--app-border); flex: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid transparent; }
 .btn--block { width: 100%; }
 .btn--primary { background: var(--app-accent); color: #fff; }
@@ -565,8 +606,10 @@ button { cursor: pointer; }
 .form-error { color: var(--app-danger, #ef4444); font-size: 12px; line-height: 1.5; }
 
 @media (max-width: 1100px) {
-  .paper-layout { grid-template-columns: 1fr; }
-  .selected-panel { position: static; max-height: none; }
+  .paper-layout { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; }
+  .paper-page { height: auto !important; overflow: visible; }
+  .pool-list { max-height: 58vh; }
+  .selected-panel { max-height: 70vh; }
 }
 @media (max-width: 640px) {
   .page-title { font-size: 20px; }
