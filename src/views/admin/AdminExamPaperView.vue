@@ -2,11 +2,6 @@
   <div ref="pageRef" class="paper-page admin-fit-page" :style="pageStyle">
 
     <div class="paper-head">
-      <div class="paper-crumbs">
-        <button type="button" class="crumb-link" @click="goBack">
-          <ArrowLeft class="crumb-icon" /> 考试管理
-        </button>
-      </div>
       <div class="paper-head-main">
         <h1 class="page-title">试卷组卷</h1>
         <span v-if="exam" class="page-sub">· {{ exam.title }}</span>
@@ -237,7 +232,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
+import { Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import { fetchAdminExam, fetchAdminQuestions, updateAdminExam } from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
@@ -520,22 +515,6 @@ button { cursor: pointer; }
 }
 
 .paper-head { display: flex; flex-direction: column; gap: 6px; }
-.paper-crumbs { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1; }
-.crumb-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--app-text-3);
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-  transition: color .16s ease;
-}
-.crumb-link:hover { color: var(--app-accent); }
-.crumb-icon { width: 12px; height: 12px; }
 .paper-head-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .page-title { font-size: 22px; font-weight: 700; color: var(--app-heading); letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
 .page-sub {
