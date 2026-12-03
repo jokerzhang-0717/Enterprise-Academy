@@ -2,11 +2,16 @@ package com.joker.emp.controller;
 
 import com.joker.emp.common.ApiResponse;
 import com.joker.emp.security.AuthProperties;
+import com.joker.emp.security.MediaSession;
 import com.joker.emp.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.time.Duration;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,9 +35,11 @@ public class AuthController {
 
   @PostMapping("/login")
   public ApiResponse<Map<String, Object>> login(@Valid @RequestBody LoginRequest request,
-      HttpServletRequest servletRequest) {
-    return ApiResponse.ok(authService.login(request.employeeNo(), request.password(),
-        clientIp(servletRequest)));
+      HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+    Map<String, Object> session = authService.login(request.employeeNo(), request.password(),
+        clientIp(servletRequest));
+    writeMediaCookie(session, servletRequest, servletResponse);
+    return ApiResponse.ok(session);
   }
 
   @PostMapping("/register")
@@ -45,8 +52,11 @@ public class AuthController {
 
   /** 无需携带访问令牌；使用一次性刷新令牌换发新会话。 */
   @PostMapping("/refresh")
-  public ApiResponse<Map<String, Object>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
-    return ApiResponse.ok(authService.refresh(request.refreshToken()));
+  public ApiResponse<Map<String, Object>> refresh(@Valid @RequestBody RefreshTokenRequest request,
+      HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+    Map<String, Object> session = authService.refresh(request.refreshToken());
+    writeMediaCookie(session, servletRequest, servletResponse);
+    return ApiResponse.ok(session);
   }
 
   @GetMapping("/me")
@@ -69,10 +79,49 @@ public class AuthController {
   /** 无需访问令牌即可调用；同时吊销访问令牌与刷新令牌。 */
   @PostMapping("/logout")
   public ApiResponse<Void> logout(HttpServletRequest servletRequest,
-      @Valid @RequestBody(required = false) LogoutRequest request) {
+      @Valid @RequestBody(required = false) LogoutRequest request,
+      HttpServletResponse servletResponse) {
     authService.logout(bearerToken(servletRequest),
         request == null ? null : request.refreshToken());
+    clearMediaCookie(servletResponse);
     return ApiResponse.ok();
+  }
+
+  /** 登录/刷新成功后下发媒体令牌 Cookie，供 <img>/<video> 这类无自定义头的请求鉴权。 */
+  private void writeMediaCookie(Map<String, Object> session, HttpServletRequest request,
+      HttpServletResponse response) {
+    Object mediaToken = session.get("mediaToken");
+    if (!(mediaToken instanceof String token) || token.isBlank()) {
+      return;
+    }
+    long maxAge = Math.max(60L, authProperties.getMediaTokenHours() * 3600L);
+    ResponseCookie cookie = ResponseCookie.from(MediaSession.COOKIE_NAME, token)
+        .httpOnly(true)
+        .secure(isHttps(request))
+        .path("/")
+        .sameSite("Lax")
+        .maxAge(Duration.ofSeconds(maxAge))
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+  }
+
+  private void clearMediaCookie(HttpServletResponse response) {
+    ResponseCookie cookie = ResponseCookie.from(MediaSession.COOKIE_NAME, "")
+        .httpOnly(true)
+        .path("/")
+        .sameSite("Lax")
+        .maxAge(Duration.ZERO)
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+  }
+
+  /** 直连 https，或部署在可信反向代理之后并声明了 X-Forwarded-Proto 时，Cookie 才加 Secure。 */
+  private boolean isHttps(HttpServletRequest request) {
+    if (request.isSecure()) {
+      return true;
+    }
+    String forwarded = request.getHeader("X-Forwarded-Proto");
+    return forwarded != null && forwarded.toLowerCase().contains("https");
   }
 
   private String bearerToken(HttpServletRequest request) {

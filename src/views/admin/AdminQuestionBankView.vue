@@ -40,6 +40,11 @@
     </div>
 
     <div class="toolbar">
+      <select v-model="examFilter" class="select">
+        <option value="">全部题目</option>
+        <option :value="PUBLIC_SCOPE">公共题库</option>
+        <option v-for="exam in exams" :key="exam.id" :value="String(exam.id)">{{ exam.title }}</option>
+      </select>
       <select v-model="typeFilter" class="select">
         <option value="">全部题型</option>
         <option v-for="t in qTypeOptions" :key="t.id" :value="t.id">{{ t.label }}</option>
@@ -75,7 +80,7 @@
             <span class="q-type-chip" :class="`q-type-chip--${q.type}`">{{ q.typeLabel }}</span>
             <span class="q-score">{{ q.score }} 分</span>
             <span class="q-exam">{{ examTitle(q.examId) }}</span>
-            <span v-if="isQuestionLocked(q)" class="q-exam" title="该考试已发布或已有作答，仍可编辑并同步到试卷与学员端">已发布</span>
+            <span v-if="isQuestionLocked(q)" class="q-exam" title="该考试已发布或已有作答，题目已锁定；需先下架/删除考试，题目会自动退回公共题库">已发布 · 锁定</span>
             <span v-if="q.answer" class="q-answer mono">答案:{{ q.answer }}</span>
           </div>
           <p class="q-title">{{ q.title }}</p>
@@ -83,7 +88,8 @@
         <div class="q-actions" @click.stop>
           <button
             class="icon-btn"
-            :title="isQuestionLocked(q) ? '编辑并同步到试卷与学员端' : '编辑'"
+            :title="isQuestionLocked(q) ? '该考试已发布或已有作答，题目已锁定' : '编辑'"
+            :disabled="isQuestionLocked(q)"
             @click="openEdit(q)"
           ><EditPen /></button>
           <button
@@ -295,6 +301,9 @@ const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 const exams = adminStore.exams;
 
 const typeFilter = ref('');
+// 题库范围：空=全部题目（公共题 + 各试卷题）；__public__=公共题库；其余=某张试卷
+const PUBLIC_SCOPE = '__public__';
+const examFilter = ref('');
 // 前端题型 id → 后端 type 数字（1单选 2多选 3判断 4问答）
 const TYPE_CODE = { single: 1, multiple: 2, judgment: 3, application: 4 };
 const keyword = ref('');
@@ -313,7 +322,7 @@ const isQuestionLocked = (question) => {
   return Boolean(exam && (exam.statusCode !== 1 || Number(exam.attemptCount || 0) > 0));
 };
 const examTitle = (examId) => {
-  if (!examId) return '备用题库';
+  if (!examId) return '公共题库';
   const exam = exams.find(e => e.id === examId);
   return exam ? `所属:${exam.title.slice(0, 14)}${exam.title.length > 14 ? '…' : ''}` : '未关联考试';
 };
@@ -329,8 +338,11 @@ const filteredQuestions = computed(() => pagedQuestions.value);
 const reloadPage = async () => {
   loadingPage.value = true;
   try {
+    const scope = examFilter.value === PUBLIC_SCOPE
+      ? { standalone: true }
+      : (examFilter.value ? { examId: Number(examFilter.value) } : {});
     const result = await fetchAdminQuestionsPage({
-      standalone: true,
+      ...scope,
       type: TYPE_CODE[typeFilter.value] || undefined,
       keyword: keyword.value.trim() || undefined,
       page: page.value,
@@ -338,7 +350,7 @@ const reloadPage = async () => {
     });
     totalQuestions.value = result.total;
     pagedQuestions.value = result.records;
-    stats.value = await fetchAdminQuestionStats({ standalone: true }).catch(() => stats.value);
+    stats.value = await fetchAdminQuestionStats(scope).catch(() => stats.value);
   } catch {
     pagedQuestions.value = [];
     totalQuestions.value = 0;
@@ -351,7 +363,7 @@ const resetPage = () => {
   page.value = 1;
   reloadPage();
 };
-watch([typeFilter, keyword], resetPage);
+watch([typeFilter, keyword, examFilter], resetPage);
 watch(page, () => reloadPage());
 
 onMounted(() => Promise.all([loadExams(), reloadPage()]));

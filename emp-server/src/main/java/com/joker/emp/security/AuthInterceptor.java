@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joker.emp.common.ApiResponse;
 import com.joker.emp.entity.SysUser;
 import com.joker.emp.mapper.SysUserMapper;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,10 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     String token = resolveToken(request);
+    boolean mediaRequest = isMediaRequest(request);
+    if ((token == null || token.isBlank()) && mediaRequest) {
+      token = readMediaCookie(request);
+    }
     if (token == null || token.isBlank()) {
       writeError(response, 401, "请先登录");
       return false;
@@ -45,7 +50,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     JwtService.ParsedAccessToken parsed;
     try {
-      parsed = jwtService.parseAccessToken(token);
+      parsed = mediaRequest ? parseMediaOrAccess(token) : jwtService.parseAccessToken(token);
     } catch (IllegalArgumentException ex) {
       writeError(response, 401, ex.getMessage());
       return false;
@@ -100,6 +105,42 @@ public class AuthInterceptor implements HandlerInterceptor {
       return header.substring(7).trim();
     }
     return null;
+  }
+
+  /**
+   * <img>/<video>/<a download> 无法携带 Authorization 头，
+   * 媒体路径改用登录时下发的 HttpOnly Cookie。
+   */
+  private boolean isMediaRequest(HttpServletRequest request) {
+    String uri = request.getRequestURI();
+    return uri != null && uri.contains("/files/view/");
+  }
+
+  private String readMediaCookie(HttpServletRequest request) {
+    Cookie[] cookies = request.getCookies();
+    if (cookies == null) {
+      return null;
+    }
+    for (Cookie cookie : cookies) {
+      if (MediaSession.COOKIE_NAME.equals(cookie.getName())) {
+        String value = cookie.getValue();
+        return value == null || value.isBlank() ? null : value.trim();
+      }
+    }
+    return null;
+  }
+
+  /** 媒体路径同时接受媒体令牌（Cookie）与访问令牌（带 Authorization 头直接取文件时）。 */
+  private JwtService.ParsedAccessToken parseMediaOrAccess(String token) {
+    try {
+      return jwtService.parseMediaToken(token);
+    } catch (IllegalArgumentException ex) {
+      try {
+        return jwtService.parseAccessToken(token);
+      } catch (IllegalArgumentException ignore) {
+        throw ex;
+      }
+    }
   }
 
   private void writeError(HttpServletResponse response, int code, String message) throws Exception {

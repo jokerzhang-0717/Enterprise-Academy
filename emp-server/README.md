@@ -62,8 +62,9 @@ mysql -uroot -p < ../sql/database.sql
 | `REDIS_PASSWORD` | 空 | Redis 密码（无密码时留空） |
 | `REDIS_DATABASE` | `0` | Redis DB 编号 |
 | `API_RESPONSE_CACHE_TTL` | `1s` | 登录用户 API 读取缓存时间；成功写操作会立即使旧缓存失效 |
-| `EMP_JWT_SECRET` | 内置开发密钥 | JWT 签名密钥，≥32 字节；关闭演示模式或使用 `prod` profile 时仍用默认值会拒绝启动 |
+| `EMP_JWT_SECRET` | **必填**（无默认值） | JWT 签名密钥，≥32 字节；仓库不再内置示例密钥，未配置或仍使用旧示例密钥都会拒绝启动 |
 | `EMP_JWT_EXPIRE_MINUTES` | `15` | 访问令牌有效期（分钟） |
+| `EMP_MEDIA_TOKEN_HOURS` | `12` | 媒体令牌有效期（小时）：登录后以 HttpOnly Cookie 下发，供 `/files/view/**` 的图片、视频、附件鉴权 |
 | `EMP_ALLOWED_ORIGINS` | 空（仅本机 3000/5173） | 允许跨域的前端地址，逗号分隔；生产按实际域名配置 |
 | `AUTH_TRUST_FORWARDED_HEADERS` | `false` | 仅在可信反向代理之后设为 `true`；开启后才采信 `X-Forwarded-For` / `X-Real-IP` 作为限流来源 IP |
 | `EMP_DEMO_MODE` | `true` | 本地默认开启以便直接启动；生产必须显式设为 `false`，并配置独立的 `EMP_JWT_SECRET`；种子账号已写入 BCrypt 哈希，关闭后仍可用 `123456` 登录 |
@@ -71,7 +72,7 @@ mysql -uroot -p < ../sql/database.sql
 | `MINIO_ACCESS_KEY` | `zhang` | MinIO Access Key |
 | `MINIO_SECRET_KEY` | `12345678` | MinIO Secret Key |
 | `MINIO_BUCKET` | `emp-academy` | 存储桶，启动时自动创建 |
-| `MINIO_PUBLIC_READ` | `false` | 是否给桶设置公共只读；`/files/view/**` 是公开稳定地址，敏感文件请用预签名 URL |
+| `MINIO_PUBLIC_READ` | `false` | 是否给桶设置公共只读；`/files/view/**` 需要登录后下发的媒体 Cookie，敏感文件另用预签名 URL |
 
 数据库连接、端口等其余配置见 `src/main/resources/application.yml`。服务默认端口 `8080`，上下文路径 `/api`。
 课程播放期间需要 Redis 记录活跃会话，学习时长心跳会同步写入 MySQL；请先启动 Redis 服务。

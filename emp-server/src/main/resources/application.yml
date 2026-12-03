@@ -40,8 +40,9 @@ emp:
   cache:
     api-response-ttl: ${API_RESPONSE_CACHE_TTL:1s}
   jwt:
-    # 生产环境务必用 EMP_JWT_SECRET 覆盖；密钥至少 32 字节，JWT 算法按密钥长度自动选择
-    secret: ${EMP_JWT_SECRET:emp-academy-dev-secret-key-change-me-in-production-2025}
+    # 必须用 EMP_JWT_SECRET 提供至少 32 字节的随机密钥（如 openssl rand -base64 48）；
+    # 仓库不再内置默认密钥，未配置时应用直接启动失败，避免用可猜测密钥签发令牌。
+    secret: ${EMP_JWT_SECRET:}
     # 访问令牌短时效，前端通过 /auth/refresh 自动续期
     expire-minutes: ${EMP_JWT_EXPIRE_MINUTES:15}
     issuer: emp-server
@@ -50,6 +51,8 @@ emp:
   auth:
     # 刷新令牌有效期（天）与登录 / 注册限流
     refresh-token-days: ${AUTH_REFRESH_TOKEN_DAYS:7}
+    # 媒体令牌有效期（小时）：/files/view/** 的图片与视频走 HttpOnly Cookie 鉴权
+    media-token-hours: ${EMP_MEDIA_TOKEN_HOURS:12}
     max-login-attempts: ${AUTH_MAX_LOGIN_ATTEMPTS:5}
     max-login-ip-attempts: ${AUTH_MAX_LOGIN_IP_ATTEMPTS:30}
     login-window-minutes: ${AUTH_LOGIN_WINDOW_MINUTES:15}
@@ -57,7 +60,8 @@ emp:
     register-window-minutes: ${AUTH_REGISTER_WINDOW_MINUTES:60}
     # 仅在可信反向代理之后才信任 X-Forwarded-For / X-Real-IP，避免伪造 IP 绕过限流
     trust-forwarded-headers: ${AUTH_TRUST_FORWARDED_HEADERS:false}
-    # 演示模式允许 password_hash 为空的种子账号用 123456 登录；本地默认开启以便直接启动，生产必须显式设为 false
+    # 演示模式允许 password_hash 为空的种子账号用 123456 登录、新建/重置账号默认 123456；
+    # 本地默认开启便于联调（启动时会打印 WARN），生产必须显式设为 false
     demo-mode: ${EMP_DEMO_MODE:true}
   minio:
     endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}

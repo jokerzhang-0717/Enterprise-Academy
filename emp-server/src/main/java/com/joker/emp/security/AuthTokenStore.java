@@ -63,7 +63,11 @@ public class AuthTokenStore {
     try {
       // Lua 脚本原子消费：并发重放同一刷新令牌时只有一个请求能拿到值。
       String value = redis.execute(CONSUME_SCRIPT, List.of(key));
-        String[] parts = value.split("\n", 2);
+      // 令牌不存在 / 已被消费 / 已过期时脚本返回 nil，此时 value 为 null。
+      if (value == null || value.isBlank()) {
+        return null;
+      }
+      String[] parts = value.split("\n", 2);
       if (parts.length != 2) {
         return null;
       }

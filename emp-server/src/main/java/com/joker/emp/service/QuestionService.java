@@ -88,10 +88,11 @@ public class QuestionService {
   public record PageResult(long total, int page, int size, List<Map<String, Object>> records) {
   }
 
-  /** 各题型数量统计，standalone=true 时只统计备用题库。 */
-  public Map<String, Object> typeStats(boolean standalone) {
+  /** 各题型数量统计；standalone=true 只统计未关联考试的题，examId 可限定某张试卷。 */
+  public Map<String, Object> typeStats(Long examId, boolean standalone) {
     var wrapper = Wrappers.<ExamQuestion>lambdaQuery()
         .isNull(standalone, ExamQuestion::getExamId)
+        .eq(!standalone && examId != null, ExamQuestion::getExamId, examId)
         .select(ExamQuestion::getType);
     Map<Integer, Long> counts = new java.util.LinkedHashMap<>();
     for (ExamQuestion q : questionMapper.selectList(wrapper)) {
@@ -147,15 +148,11 @@ public class QuestionService {
     Long requestedExamId = request.examId() == null ? previousExamId
         : (request.examId() == 0 ? null : request.examId());
     boolean examChanged = !Objects.equals(previousExamId, requestedExamId);
-    // 已发布或已有作答的试卷只锁定“换卷”；题干、选项、答案和分值仍可修改，
-    // 修改会直接写回该试卷的题目记录，管理端试卷与学员端会同步生效。
-    if (examChanged) {
-      if (previousExamId != null) {
-        assertExamEditable(previousExamId);
-      }
-      if (requestedExamId != null) {
-        assertExamEditable(requestedExamId);
-      }
+    // 已发布或已有作答的试卷：题干、选项、答案、分值与换卷全部锁定，
+    // 避免考试进行中被改动（来源考试已删除时仍允许回收编辑）。
+    assertSourceExamEditable(previousExamId);
+    if (examChanged && requestedExamId != null) {
+      assertExamEditable(requestedExamId);
     }
     apply(question, request);
     questionMapper.updateById(question);
@@ -174,9 +171,7 @@ public class QuestionService {
   public void remove(Long id) {
     ExamQuestion question = requireQuestion(id);
     Long examId = question.getExamId();
-    if (examId != null) {
-      assertExamEditable(examId);
-    }
+    assertSourceExamEditable(examId);
     optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
         .eq(QuestionOption::getQuestionId, id));
     questionMapper.deleteById(id);
@@ -256,6 +251,69 @@ public class QuestionService {
     if (!Objects.equals(exam.getStatus(), 1) || attemptCount > 0) {
       throw new BizException("考试已发布或已有作答记录，试卷题目已锁定");
     }
+  }
+
+  /**
+   * 题目“来源考试”的校验：考试已被删除时题目视为公共题库题，允许编辑、删除和换卷；
+   * 考试仍在时按原有规则锁定（已发布或已有作答则不可改）。
+   */
+  private void assertSourceExamEditable(Long examId) {
+    if (examId == null) {
+      return;
+    }
+    if (examMapper.selectById(examId) == null) {
+      return;
+    }
+    assertExamEditable(examId);
+  }
+
+  /**
+   * 删除考试时回收该卷题目：题库里已有同一道题的副本直接清掉，其余退回公共题库
+   * （exam_id 置空），避免出现既看不见也维护不了的“孤儿题目”。
+   */
+  @Transactional
+  public int detachFromExam(Long examId) {
+    if (examId == null) {
+      return 0;
+    }
+    List<ExamQuestion> questions = questionsOf(examId);
+    if (questions.isEmpty()) {
+      return 0;
+    }
+    List<ExamQuestion> publicQuestions = questionMapper.selectList(
+        Wrappers.<ExamQuestion>lambdaQuery().isNull(ExamQuestion::getExamId));
+    Map<Long, List<QuestionOption>> publicOptions = optionsOf(publicQuestions.stream()
+        .map(ExamQuestion::getId).toList());
+    Set<String> publicFingerprints = publicQuestions.stream()
+        .map(item -> fingerprint(item, publicOptions.getOrDefault(item.getId(), List.of())))
+        .collect(Collectors.toSet());
+    Map<Long, List<QuestionOption>> currentOptions = optionsOf(questions.stream()
+        .map(ExamQuestion::getId).toList());
+    int recycled = 0;
+    for (ExamQuestion question : questions) {
+      if (publicFingerprints.contains(
+          fingerprint(question, currentOptions.getOrDefault(question.getId(), List.of())))) {
+        optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
+            .eq(QuestionOption::getQuestionId, question.getId()));
+        questionMapper.deleteById(question.getId());
+        continue;
+      }
+      questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
+          .eq(ExamQuestion::getId, question.getId())
+          .set(ExamQuestion::getExamId, null));
+      recycled++;
+    }
+    return recycled;
+  }
+
+  /** 题目指纹：题型 + 分值 + 题干 + 答案 + 选项内容，用于识别题库里的重复题。 */
+  private String fingerprint(ExamQuestion question, List<QuestionOption> options) {
+    String optionKey = options.stream()
+        .map(option -> option.getOptionKey() + ":" + option.getContent())
+        .collect(Collectors.joining("|"));
+    BigDecimal score = question.getScore() == null ? BigDecimal.ZERO : question.getScore();
+    return question.getType() + "|" + score.stripTrailingZeros().toPlainString() + "|"
+        + question.getTitle() + "|" + question.getCorrectAnswer() + "|" + optionKey;
   }
 
   /** 题目变更后同步试卷缓存字段，保证试卷总分、题量与题库修改保持一致。 */

@@ -249,8 +249,9 @@ Authorization: Bearer <token>
 | `REDIS_PASSWORD` | 空 | Redis 密码，无密码时留空 |
 | `REDIS_DATABASE` | `0` | Redis DB 编号 |
 | `API_RESPONSE_CACHE_TTL` | `1s` | 登录用户 API 读缓存 TTL |
-| `EMP_JWT_SECRET` | 开发默认值 | JWT 签名密钥，至少 32 字节；关闭演示模式或使用 `prod` profile 时若仍为默认值会拒绝启动 |
+| `EMP_JWT_SECRET` | **必填**（无默认值） | JWT 签名密钥，至少 32 字节；仓库不再内置示例密钥，未配置或仍用旧示例密钥都会拒绝启动 |
 | `EMP_JWT_EXPIRE_MINUTES` | `15` | 访问令牌有效期（分钟） |
+| `EMP_MEDIA_TOKEN_HOURS` | `12` | 媒体令牌有效期（小时）：登录后以 HttpOnly Cookie 下发，供 `/files/view/**` 的图片、视频、附件鉴权 |
 | `EMP_ALLOWED_ORIGINS` | 空（仅本机 3000/5173） | 允许跨域的前端地址，逗号分隔；生产按实际域名配置 |
 | `EMP_DEMO_MODE` | `true` | 本地默认开启以便直接启动；生产必须显式设为 `false`，并配合独立的 `EMP_JWT_SECRET` |
 | `AUTH_REFRESH_TOKEN_DAYS` | `7` | 刷新令牌有效期（天） |
@@ -406,8 +407,9 @@ mvn test
 上线前至少完成以下加固：
 
 - [ ] 保持 `EMP_DEMO_MODE=false`；种子账号已写入 BCrypt 哈希，关闭后仍可用 `123456` 登录，但上线后必须逐个改密。
-- [ ] 通过环境变量覆盖 `EMP_JWT_SECRET`（随机 ≥32 字节）、`MYSQL_PASSWORD`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`。关闭演示模式或启用 `prod` profile 时仍使用开发密钥会直接启动失败。
-- [ ] 保持 `MINIO_PUBLIC_READ=false`；`/files/view/**` 是公开稳定地址，敏感文件请改用短时预签名 URL，不要把 MinIO 控制台暴露到公网。
+- [ ] 通过环境变量覆盖 `EMP_JWT_SECRET`（随机 ≥32 字节，必填）、`MYSQL_PASSWORD`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`。缺少 `EMP_JWT_SECRET` 或仍用旧示例密钥都会直接启动失败。
+- [ ] 保持 `MINIO_PUBLIC_READ=false`；`/files/view/**` 已改为需要登录态（浏览器走登录下发的 HttpOnly 媒体 Cookie，接口调用走 Bearer），敏感文件仍建议改用短时预签名 URL，不要把 MinIO 控制台暴露到公网。
+- [ ] 确认前端与后端同源或经由同域反向代理（`/api` 反代到后端），否则 `<img>/<video>` 不会带上媒体 Cookie。
 - [ ] 限制上传文件类型和大小，不要把 MinIO 控制台直接暴露到公网。
 - [ ] 使用 HTTPS，并在反向代理层配置安全响应头。
 - [ ] 按实际域名配置 CORS 白名单，不要在所有环境使用通配符。

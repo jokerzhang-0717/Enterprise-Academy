@@ -1,5 +1,6 @@
 package com.joker.emp.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -262,15 +263,16 @@ public class CourseService {
       categoryId = category.getId();
     }
 
-    IPage<Course> result = courseMapper.selectPage(new Page<>(page, size),
-        Wrappers.<Course>lambdaQuery()
-            .eq(Course::getStatus, 2)
-            .eq(categoryId != null, Course::getCategoryId, categoryId)
-            .and(keyword != null && !keyword.isBlank(), w -> w
-                .like(Course::getTitle, keyword)
-                .or().like(Course::getSummary, keyword))
-            .orderByDesc(Course::getUpdatedAt)
-            .orderByDesc(Course::getId));
+    LambdaQueryWrapper<Course> wrapper = Wrappers.<Course>lambdaQuery()
+        .eq(Course::getStatus, 2)
+        .eq(categoryId != null, Course::getCategoryId, categoryId)
+        .and(keyword != null && !keyword.isBlank(), w -> w
+            .like(Course::getTitle, keyword)
+            .or().like(Course::getSummary, keyword))
+        .orderByDesc(Course::getUpdatedAt)
+        .orderByDesc(Course::getId);
+    applyStatusFilter(wrapper, userId, status);
+    IPage<Course> result = courseMapper.selectPage(new Page<>(page, size), wrapper);
 
     Map<Long, Enrollment> enrollments = enrollmentsOf(userId,
         result.getRecords().stream().map(Course::getId).toList());
@@ -284,13 +286,33 @@ public class CourseService {
       Map<String, Object> item = toLearnerItem(course, categories.get(course.getCategoryId()),
           course.getInstructorId() == null ? null : instructors.get(course.getInstructorId()));
       applyEnrollment(item, enrollments.get(course.getId()));
-      if (status != null && !status.isBlank()
-          && !status.equals(item.get("status"))) {
-        continue;
-      }
       records.add(item);
     }
     return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), records);
+  }
+
+  /**
+   * 学习状态是「课程 × 当前学员」的派生值：必须在 SQL 里过滤，否则先分页再内存过滤会让
+   * total 与筛选结果对不上（status=completed 时 total=28 但 records 为空，翻页全是空页）。
+   */
+  private void applyStatusFilter(LambdaQueryWrapper<Course> wrapper, Long userId, String status) {
+    if (status == null || status.isBlank()) {
+      return;
+    }
+    switch (status) {
+      case "studying" -> wrapper.exists(
+          "SELECT 1 FROM enrollment e WHERE e.course_id = course.id AND e.user_id = {0} AND e.status = 2",
+          userId);
+      case "completed" -> wrapper.exists(
+          "SELECT 1 FROM enrollment e WHERE e.course_id = course.id AND e.user_id = {0} AND e.status = 3",
+          userId);
+      case "not_started" -> wrapper.notExists(
+          "SELECT 1 FROM enrollment e WHERE e.course_id = course.id AND e.user_id = {0} AND e.status IN (2, 3)",
+          userId);
+      default -> {
+        /* 未知状态值不参与过滤，返回全部在架课程 */
+      }
+    }
   }
 
   public Map<String, Object> catalogDetail(Long id) {

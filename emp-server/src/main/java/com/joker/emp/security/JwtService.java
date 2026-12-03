@@ -9,29 +9,38 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 import javax.crypto.SecretKey;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 public class JwtService {
 
+  /** 访问令牌：随 Authorization: Bearer 头发给前端，有效期 15 分钟。 */
   private static final String TOKEN_TYPE = "access";
-  private static final String PROD_PROFILE = "prod";
+  /** 媒体令牌：只用于 <img>/<video> 这类无法带自定义头的 GET 请求，走 HttpOnly Cookie。 */
+  private static final String MEDIA_TOKEN_TYPE = "media";
 
   private final JwtProperties properties;
   private final SecretKey key;
+  private final long mediaTokenSeconds;
 
-  public JwtService(JwtProperties properties, AuthProperties authProperties,
-      Environment environment) {
+  public JwtService(JwtProperties properties, AuthProperties authProperties) {
     this.properties = properties;
+    this.mediaTokenSeconds = Math.max(1, authProperties.getMediaTokenHours()) * 3600L;
     String secret = properties.getSecret();
     if (secret == null || secret.isBlank()) {
-      throw new IllegalStateException("emp.jwt.secret 不能为空");
+      throw new IllegalStateException(
+          "未配置 emp.jwt.secret：请通过环境变量 EMP_JWT_SECRET 提供至少 32 字节的随机密钥"
+              + "（例如 openssl rand -base64 48），仓库不再内置可猜测的默认密钥");
     }
-    if ((environment.acceptsProfiles(Profiles.of(PROD_PROFILE)) || !authProperties.isDemoMode())
-        && JwtProperties.DEFAULT_SECRET.equals(secret)) {
-      throw new IllegalStateException("必须通过 EMP_JWT_SECRET 配置独立的 JWT 密钥（ prod 环境或关闭演示模式时强制）");
+    if (JwtProperties.DEFAULT_SECRET.equals(secret)) {
+      throw new IllegalStateException(
+          "emp.jwt.secret 仍是仓库内置的示例密钥，任何人都能伪造令牌；请改用 EMP_JWT_SECRET 提供独立密钥");
+    }
+    if (authProperties.isDemoMode()) {
+      log.warn("演示模式已开启：password_hash 为空的账号可用演示口令 123456 登录，"
+          + "新建/重置账号未填写密码时也会使用 123456；生产环境请设置 EMP_DEMO_MODE=false");
     }
     byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
     if (bytes.length < 32) {
@@ -72,10 +81,45 @@ public class JwtService {
   }
 
   /**
+   * 媒体令牌：只用于 /files/view/** 的图片、视频、附件读取。
+   * 有效期长于访问令牌，因为 &lt;img&gt;/&lt;video&gt; 无法携带 Authorization 头，
+   * 只能依赖登录时下发的 HttpOnly Cookie。
+   */
+  public IssuedAccessToken createMediaToken(AuthUser user, String credentialFingerprint) {
+    Instant now = Instant.now();
+    Instant expiresAt = now.plusSeconds(mediaTokenSeconds);
+    String jti = UUID.randomUUID().toString();
+    String token = Jwts.builder()
+        .issuer(properties.getIssuer())
+        .subject(String.valueOf(user.id()))
+        .id(jti)
+        .claim("typ", MEDIA_TOKEN_TYPE)
+        .claim("cv", credentialFingerprint)
+        .claim("uid", user.id())
+        .claim("employeeNo", user.employeeNo())
+        .claim("name", user.name())
+        .claim("role", user.role())
+        .issuedAt(Date.from(now))
+        .expiration(Date.from(expiresAt))
+        .signWith(key)
+        .compact();
+    return new IssuedAccessToken(token, jti, mediaTokenSeconds);
+  }
+
+  /**
    * 仅接受带 jti / typ=access / 凭证指纹的访问令牌。
    * 旧版本 12 小时令牌缺少这些声明，会直接失效并要求重新登录。
    */
   public ParsedAccessToken parseAccessToken(String token) {
+    return parse(token, TOKEN_TYPE);
+  }
+
+  /** 仅接受 typ=media 的媒体令牌，防止把访问令牌与媒体令牌混用。 */
+  public ParsedAccessToken parseMediaToken(String token) {
+    return parse(token, MEDIA_TOKEN_TYPE);
+  }
+
+  private ParsedAccessToken parse(String token, String expectedType) {
     try {
       Claims claims = Jwts.parser()
           .verifyWith(key)
@@ -86,7 +130,7 @@ public class JwtService {
       String jti = claims.getId();
       String type = claims.get("typ", String.class);
       String fingerprint = claims.get("cv", String.class);
-      if (jti == null || jti.isBlank() || !TOKEN_TYPE.equals(type)
+      if (jti == null || jti.isBlank() || !expectedType.equals(type)
           || fingerprint == null || fingerprint.isBlank()) {
         throw new IllegalArgumentException("登录状态已失效，请重新登录");
       }
@@ -105,5 +149,9 @@ public class JwtService {
 
   public long getExpireSeconds() {
     return properties.getExpireMinutes() * 60;
+  }
+
+  public long getMediaTokenSeconds() {
+    return mediaTokenSeconds;
   }
 }

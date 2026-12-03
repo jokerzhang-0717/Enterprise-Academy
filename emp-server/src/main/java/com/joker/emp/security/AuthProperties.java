@@ -15,6 +15,12 @@ public class AuthProperties {
   /** 刷新令牌有效期（天）。 */
   private long refreshTokenDays = 7;
 
+  /**
+   * 媒体令牌有效期（小时）。&lt;img&gt;/&lt;video&gt; 无法带 Authorization 头，
+   * 登录后以 HttpOnly Cookie 下发，供 /files/view/** 校验。
+   */
+  private long mediaTokenHours = 12;
+
   /** 同一工号在窗口期内允许的连续登录失败次数。 */
   private int maxLoginAttempts = 5;
 

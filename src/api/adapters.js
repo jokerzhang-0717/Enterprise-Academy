@@ -163,11 +163,11 @@ const assignmentStatusToUi = (assignment) => {
   if (examStatus === 2 || examStatus === 5) return 'not_started';
   if (examStatus === 4) return 'completed';
   if (examStatus === 3) {
-
+    // 只有真正开考（存在进行中的答卷）才算"进行中"；已用完次数才算"已完成"，
+    // 其余一律是"待参加"，否则学员会看到"继续作答"却从没开考过。
     if (assignment.inProgressAttemptId != null) return 'in_progress';
-
-    if (remaining > 0) return 'in_progress';
-    return 'completed';
+    if (remaining <= 0) return 'completed';
+    return 'not_started';
   }
   return 'not_started';
 };

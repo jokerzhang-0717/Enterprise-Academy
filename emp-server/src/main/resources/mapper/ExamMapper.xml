@@ -43,7 +43,8 @@
   </select>
 
   <select id="selectPastAttempts" resultType="java.util.Map">
-    SELECT a.id AS attemptId, a.exam_id AS examId, e.title, e.code,
+    SELECT a.id AS attemptId, a.exam_id AS examId, a.attempt_no AS attemptNo,
+           e.title, e.code,
            a.status, a.started_at AS startedAt, a.submitted_at AS submittedAt,
            a.objective_score AS objectiveScore, a.subjective_score AS subjectiveScore,
            a.total_score AS totalScore, a.pass_score AS passScore, a.is_passed AS isPassed,

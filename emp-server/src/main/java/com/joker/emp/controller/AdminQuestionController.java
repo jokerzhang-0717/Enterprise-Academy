@@ -46,8 +46,9 @@ public class AdminQuestionController {
   /** 题库统计：各题型数量，供题库页顶部卡片使用（避免前端拉全量题目） */
   @GetMapping("/stats")
   public ApiResponse<Map<String, Object>> stats(
+      @RequestParam(required = false) Long examId,
       @RequestParam(defaultValue = "false") boolean standalone) {
-    return ApiResponse.ok(questionService.typeStats(standalone));
+    return ApiResponse.ok(questionService.typeStats(examId, standalone));
   }
 
   @GetMapping("/{id}")

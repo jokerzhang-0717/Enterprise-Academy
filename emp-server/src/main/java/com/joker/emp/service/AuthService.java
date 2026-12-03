@@ -235,12 +235,15 @@ public class AuthService {
         user.getRole(), user.getDepartmentId());
     String fingerprint = CredentialFingerprint.of(user.getId(), user.getPasswordHash());
     JwtService.IssuedAccessToken access = jwtService.createAccessToken(authUser, fingerprint);
+    JwtService.IssuedAccessToken media = jwtService.createMediaToken(authUser, fingerprint);
     String refreshToken = tokenStore.createRefreshToken(user.getId(), fingerprint);
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("token", access.token());
     result.put("tokenType", "Bearer");
     result.put("expiresIn", access.expiresInSeconds());
+    result.put("mediaToken", media.token());
+    result.put("mediaExpiresIn", media.expiresInSeconds());
     result.put("refreshToken", refreshToken);
     result.put("refreshExpiresIn", tokenStore.getRefreshExpireSeconds());
     result.put("user", toSafeUser(user));

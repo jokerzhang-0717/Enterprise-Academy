@@ -171,9 +171,13 @@
         <form class="modal-body" @submit.prevent="saveIssue">
           <label class="field">
             <span class="field-label">持证人</span>
-            <select v-model="form.holder" class="field-input">
+            <select v-model="form.learnerId" class="field-input">
               <option value="" disabled>请选择学员</option>
-              <option v-for="learner in learners" :key="learner.id" :value="learner.name">
+              <option
+                v-for="learner in learners"
+                :key="learner.id"
+                :value="learner.numericId ?? learner.id"
+              >
                 {{ learner.name }} ({{ learner.employeeId }} · {{ learner.department }})
               </option>
             </select>
@@ -350,7 +354,7 @@ const editingId = ref(null);
 const formError = ref('');
 const saving = ref(false);
 const form = ref({
-  holder: '', title: '', category: '', issueOrg: '', validity: '长期有效', serialNumber: '',
+  learnerId: '', holder: '', title: '', category: '', issueOrg: '', validity: '长期有效', serialNumber: '',
   description: '', privilegeText: '',
 });
 
@@ -358,7 +362,7 @@ const openIssue = () => {
   editingId.value = null;
   formError.value = '';
   form.value = {
-    holder: '', title: '', category: '', issueOrg: '企业大学教培中心', validity: '长期有效', serialNumber: '',
+    learnerId: '', holder: '', title: '', category: '', issueOrg: '企业大学教培中心', validity: '长期有效', serialNumber: '',
     description: '', privilegeText: '',
   };
   modalOpen.value = true;
@@ -368,6 +372,7 @@ const openEdit = (cert) => {
   editingId.value = cert.numericId ?? cert.id;
   formError.value = '';
   form.value = {
+    learnerId: cert.userId ?? '',
     holder: cert.holder,
     title: cert.title,
     category: categoryLabel(cert.category),
@@ -387,12 +392,15 @@ const closeModal = () => {
 };
 
 const saveIssue = async () => {
-  if (!form.value.holder) { formError.value = '请选择持证学员。'; return; }
+  if (!form.value.learnerId) { formError.value = '请选择持证学员。'; return; }
   if (!form.value.title) { formError.value = '请输入证书名称。'; return; }
   if (!form.value.category) { formError.value = '请选择证书分类。'; return; }
 
-  const learner = learners.value.find(l => l.name === form.value.holder);
-  if (!learner) { formError.value = '未找到该学员，请重新选择持证人。'; return; }
+  // 按学员 ID 定位，不再按姓名匹配：重名时按姓名找会发错人。
+  const learnerId = form.value.learnerId;
+  const learner = learners.value.find(l => (l.numericId ?? l.id) === learnerId);
+  const holderName = learner?.name || form.value.holder || '';
+  if (!holderName) { formError.value = '未找到该学员，请重新选择持证人。'; return; }
 
   saving.value = true;
   const isEdit = !!editingId.value;
@@ -402,7 +410,7 @@ const saveIssue = async () => {
 
     const payload = {
       templateId: template.id,
-      userId: learner.numericId ?? learner.id,
+      userId: learnerId,
       validityLabel: form.value.validity || '长期有效'
     };
     if (form.value.serialNumber) payload.serialNumber = form.value.serialNumber;
@@ -415,7 +423,7 @@ const saveIssue = async () => {
     }
     await loadCertificates();
     closeModal();
-    showToast(isEdit ? '证书记录已更新' : `已向 ${form.value.holder} 发放证书`, 'success');
+    showToast(isEdit ? '证书记录已更新' : `已向 ${holderName} 发放证书`, 'success');
   } catch (err) {
     formError.value = err?.message || '保存证书失败，请重试。';
   } finally {

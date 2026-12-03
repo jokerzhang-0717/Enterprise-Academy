@@ -47,7 +47,6 @@ public class WebConfig implements WebMvcConfigurer {
             "/auth/register",
             "/auth/refresh",
             "/auth/logout",
-            "/files/view/**",
             "/certificates/verify/**",
             "/error"
         );

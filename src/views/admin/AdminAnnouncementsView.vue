@@ -203,6 +203,8 @@ const saveDraft = async (publishNow = false) => {
         title: form.value.title,
         content: form.value.content
       });
+      // 编辑接口只保存标题与正文，状态要单独更新，否则"立即发布"实际仍是草稿。
+      if (publishNow) await updateAdminAnnouncementStatus(editingId.value, 2);
     } else {
       await createAdminAnnouncement({
         title: form.value.title,
@@ -213,7 +215,7 @@ const saveDraft = async (publishNow = false) => {
     }
     await loadAnnouncements();
     closeModal();
-    showToast(isEdit ? '公告已保存' : (publishNow ? '公告已发布' : '已存为草稿'), 'success');
+    showToast(publishNow ? '公告已发布' : (isEdit ? '公告已保存' : '已存为草稿'), 'success');
   } catch (err) {
     formError.value = err?.message || '保存公告失败，请重试。';
   } finally {

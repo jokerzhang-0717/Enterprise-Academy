@@ -181,8 +181,11 @@ public class ExamService {
   @Transactional
   public void remove(Long id) {
     Exam exam = requireExam(id);
+    // 题目先退回公共题库，避免试卷删除后题库里出现“孤儿题目”（既不可见也不可维护）
+    int detached = questionService.detachFromExam(id);
     examMapper.deleteById(id);
-    logService.record("exam", "删除考试 " + exam.getTitle(), "exam", id);
+    logService.record("exam", "删除考试 " + exam.getTitle()
+        + (detached > 0 ? "，退回题库题目 " + detached + " 道" : ""), "exam", id);
   }
 
   @Transactional
@@ -262,6 +265,7 @@ public class ExamService {
           .stream().map(SysUser::getId).toList();
     }
     int created = 0;
+    int reset = 0;
     for (Long userId : userIds) {
       ExamAssignment exists = assignmentMapper.selectOne(Wrappers.<ExamAssignment>lambdaQuery()
           .eq(ExamAssignment::getExamId, examId)
@@ -273,6 +277,16 @@ public class ExamService {
         exists.setDeadlineAt(request.deadlineAt() == null
             ? exists.getDeadlineAt() : request.deadlineAt());
         exists.setStatus(1);
+        // 重新指派视为重新给机会：清空已用次数，否则补考的人仍是 1/1 进不去。
+        // 但若学员有进行中的答卷，保持计数不变，避免与进行中的那次冲突。
+        long inProgress = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+            .eq(ExamAttempt::getExamId, examId)
+            .eq(ExamAttempt::getUserId, userId)
+            .eq(ExamAttempt::getStatus, 1));
+        if (inProgress == 0 && exists.getAttemptsUsed() != null && exists.getAttemptsUsed() > 0) {
+          exists.setAttemptsUsed(0);
+          reset++;
+        }
         assignmentMapper.updateById(exists);
       } else {
         ExamAssignment assignment = new ExamAssignment();
@@ -287,7 +301,8 @@ public class ExamService {
         created++;
       }
     }
-    logService.record("exam", "指派考试，新增 " + created + " 人", "exam", examId);
+    logService.record("exam", "指派考试，新增 " + created + " 人"
+        + (reset > 0 ? "，重置 " + reset + " 人考试次数" : ""), "exam", examId);
     return created;
   }
 

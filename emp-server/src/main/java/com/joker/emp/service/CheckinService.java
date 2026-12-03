@@ -114,7 +114,9 @@ public class CheckinService {
     }
     LocalTime now = LocalTime.now().truncatedTo(ChronoUnit.SECONDS);
     record.setCheckOutTime(now);
-    if (now.isBefore(LocalTime.of(18, 0))) {
+    // 只把"正常签到"降级为早退；迟到(2)、缺勤(3) 是更严重的既有判定，不能被覆盖掉。
+    Integer currentStatus = record.getStatus();
+    if (now.isBefore(LocalTime.of(18, 0)) && (currentStatus == null || currentStatus == 1)) {
       record.setStatus(4);
     }
     checkinMapper.updateById(record);
