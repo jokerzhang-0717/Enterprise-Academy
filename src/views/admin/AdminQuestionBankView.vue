@@ -295,6 +295,7 @@ import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import {
   createAdminQuestion,
   deleteAdminQuestion,
+  fetchAdminQuestion,
   fetchAdminQuestionReferences,
   fetchAdminQuestionStats,
   fetchAdminQuestionsPage,
@@ -464,22 +465,39 @@ const openAdd = () => {
   modalOpen.value = true;
 };
 
-const openEdit = (q) => {
-  editingId.value = q.numericId ?? q.id;
-  // 已发布/已有作答的题目只读查看
-  readonlyView.value = isQuestionLocked(q);
-  formError.value = '';
+const fillForm = (q) => {
   form.value = {
     examId: q.examId,
     type: q.type,
     score: q.score,
     title: q.title,
-    options: (q.options && q.options.length) ? q.options.map(o => ({ ...o })) : emptyForm().options,
+    options: (q.options && q.options.length)
+      ? q.options.map(o => ({ ...o, text: o.text || o.content || '' }))
+      : emptyForm().options,
     answer: q.answer || '',
     referenceAnswer: q.referenceAnswer || '',
     analysis: q.analysis || ''
   };
+};
+
+const openEdit = (q) => {
+  editingId.value = q.numericId ?? q.id;
+  // 已发布/已有作答的题目只读查看
+  readonlyView.value = isQuestionLocked(q);
+  formError.value = '';
+  fillForm(q);
   modalOpen.value = true;
+  // 列表行可能是缓存数据，弹窗打开后再取一次最新详情（选项/答案以服务端为准）
+  const id = editingId.value;
+  if (id != null) {
+    fetchAdminQuestion(id)
+      .then((detail) => {
+        const data = detail?.data ?? detail;
+        if (!data || editingId.value !== id || formError.value || readonlyView.value) return;
+        fillForm(data);
+      })
+      .catch(() => { /* 详情失败时沿用列表数据 */ });
+  }
 };
 
 const closeModal = () => {

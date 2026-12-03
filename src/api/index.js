@@ -253,6 +253,8 @@ export const createAdminQuestion = (payload) => http.post('/admin/questions', pa
 
 export const updateAdminQuestion = (id, payload) => http.put(`/admin/questions/${id}`, payload);
 
+export const fetchAdminQuestion = (id) => http.get(`/admin/questions/${id}`);
+
 export const deleteAdminQuestion = (id) => http.delete(`/admin/questions/${id}`);
 
 /** 该题库题被哪些考试卷面引用（返回 [{ copyId, examId, examTitle, examStatusLabel, attemptCount, syncable, questionNo, score }]）。 */
