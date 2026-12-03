@@ -130,8 +130,8 @@
                 <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入课程名称" />
               </label>
               <label class="field">
-                <span class="field-label">课程代号（存储目录名，如 java2026）</span>
-                <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="英文或数字，如 java2026" />
+                <span class="field-label">课程代号 *（MinIO 存储目录名，如 java2026）</span>
+                <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="英文、数字、下划线或短横线，如 java2026" />
               </label>
               <div class="field-row">
                 <label class="field">
@@ -275,7 +275,6 @@ import {
   updateAdminCourse,
   updateAdminCourseStatus,
   updateAdminLesson,
-  uploadFile,
   presignUploadFile,
   normalizeFileUrl,
 } from '../../api/index.js';
@@ -569,39 +568,61 @@ const probeLessonDuration = (lesson, file) => {
   probe.src = probeUrl;
 };
 
+const requireValidCourseCode = () => {
+  const raw = form.value.courseCode?.trim() || '';
+  const code = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!code) {
+    const msg = '请先填写课程代号（英文、数字、下划线或短横线，如 java2026），再上传封面或视频。';
+    formError.value = msg;
+    showToast(msg, 'error');
+    return '';
+  }
+  if (code !== raw) {
+    form.value.courseCode = code;
+  }
+  formError.value = '';
+  return code;
+};
+
 // 上传单个分集视频；silent 用于批量上传时避免逐条弹提示
 const uploadLessonVideo = async (lesson, file, { silent = false } = {}) => {
-  // 按课程内所有分集的顺序计算全局集数（从 1 开始）
-  const episode = form.value.syllabus.findIndex((ls) => ls === lesson) + 1;
-  uploadingLessons.value.add(lesson);
+  const code = requireValidCourseCode();
+  if (!code) return false;
+  // 按课程内所有分集的顺序计算全局集数（从 1 开始）；用 id 匹配避免 Vue Proxy 与原对象引用不一致导致 findIndex 返回 -1
+  const idx = form.value.syllabus.findIndex(
+    (ls) => ls === lesson || (lesson?.id != null && ls.id === lesson.id)
+  );
+  const episode = idx + 1;
+  if (episode <= 0) {
+    if (!silent) showToast('未找到对应分集，无法上传视频。', 'error');
+    return false;
+  }
+  const targetLesson = form.value.syllabus[idx];
+  uploadingLessons.value.add(targetLesson);
   let ok = false;
   try {
-    const code = form.value.courseCode?.trim();
-    const result = (code && episode)
-      ? await presignUploadFile(file, 'video', code, episode)
-      : await uploadFile(file, 'video');
-    lesson.url = normalizeFileUrl(result?.url || result?.directUrl);
+    const result = await presignUploadFile(file, 'video', code, episode);
+    targetLesson.url = normalizeFileUrl(result?.url || result?.directUrl);
     ok = true;
-    if (!silent) showToast(`已上传视频：${lesson.name}`, 'success');
+    if (!silent) showToast(`已上传视频：${targetLesson.name}`, 'success');
   } catch (error) {
     if (!silent) showToast(error?.message || '视频上传失败，请重试或换一个小文件。', 'error');
   } finally {
-    uploadingLessons.value.delete(lesson);
+    uploadingLessons.value.delete(targetLesson);
   }
-  if (ok) probeLessonDuration(lesson, file);
+  if (ok) probeLessonDuration(targetLesson, file);
   return ok;
 };
 
 const MAX_DIRECT_BYTES = 2 * 1024 * 1024 * 1024; // presign 直传 MinIO，不受后端 multipart 限制
-const MAX_MULTIPART_BYTES = 50 * 1024 * 1024; // 无课程代号时走普通上传，对齐后端 50MB 上限
 
 // 统一入口：可一次传入多个视频。firstLesson 存在时第一个文件填入该行，其余追加为新分集
 const addAndUploadFiles = async (picked, firstLesson = null) => {
+  const code = requireValidCourseCode();
+  if (!code) return;
   const files = picked.filter((file) => {
-    const useDirect = Boolean(form.value.courseCode?.trim());
-    const limit = useDirect ? MAX_DIRECT_BYTES : MAX_MULTIPART_BYTES;
-    if (file.size > limit) {
-      showToast(`「${file.name}」超过 ${useDirect ? '2GB' : '50MB'}，已跳过。`, 'error');
+    if (file.size > MAX_DIRECT_BYTES) {
+      showToast(`「${file.name}」超过 2GB，已跳过。`, 'error');
       return false;
     }
     return true;
@@ -624,8 +645,12 @@ const addAndUploadFiles = async (picked, firstLesson = null) => {
     if (!lesson.name || lesson.name === '未命名分集' || isMeaninglessName(lesson.name)) {
       lesson.name = isMeaninglessName(stem) ? '未命名分集' : stem;
     }
-    if (lesson !== firstLesson) targetLessons.push(lesson);
-    return { lesson, file };
+    let targetLesson = lesson;
+    if (lesson !== firstLesson) {
+      targetLessons.push(lesson);
+      targetLesson = targetLessons[targetLessons.length - 1];
+    }
+    return { lesson: targetLesson, file };
   });
 
   const silent = items.length > 1;
@@ -684,17 +709,16 @@ const handleCoverUpload = async (e) => {
   const file = input.files && input.files[0];
   input.value = '';
   if (!file) return;
+  const code = requireValidCourseCode();
+  if (!code) return;
   if (file.size > 5 * 1024 * 1024) {
     showToast('封面图片超过 5MB，请压缩后重试。', 'error');
     return;
   }
   uploadingCover.value = true;
   try {
-    // 有课程代号时走 presign，封面落到 video/import/<code>/cover；否则退回普通上传
-    const code = form.value.courseCode?.trim();
-    const result = code
-      ? await presignUploadFile(file, 'cover', code)
-      : await uploadFile(file, 'cover');
+    // 封面统一走 presign，落到 video/import/<code>/cover.<ext>
+    const result = await presignUploadFile(file, 'cover', code);
     // 兼容旧后端返回的绝对地址，统一存相对路径，避免局域网访问指向本机 127.0.0.1。
     const url = normalizeFileUrl(result?.url || result?.directUrl);
     // 同名 URL 会被浏览器缓存；带上内容版本让预览和列表立即显示新封面。

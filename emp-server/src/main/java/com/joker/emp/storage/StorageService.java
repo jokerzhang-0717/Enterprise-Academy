@@ -131,8 +131,9 @@ public class StorageService {
   }
 
   /** 内容寻址直传：相同文件（sha256 + size + 扩展名）只保留一份，后续上传直接复用。
-   *  课程分集传 courseCode + episode 时，落到固定路径 video/import/&lt;code&gt;/P&lt;n&gt;.mp4，
-   *  便于按课程分文件夹管理，与历史导入数据保持一致。 */
+   *  传 courseCode 时按课程分文件夹存放，与历史导入数据保持一致：
+   *  - 封面（folder=cover）：video/import/&lt;code&gt;/cover&lt;ext&gt;
+   *  - 分集（episode&gt;0）：video/import/&lt;code&gt;/P&lt;n&gt;&lt;ext&gt; */
   public Map<String, Object> presignUpload(String fileName, String folder,
                                            String sha256, Long size, String publicBaseUrl,
                                            String courseCode, Integer episode) {
@@ -140,13 +141,19 @@ public class StorageService {
     String resolvedFolder = normalizeFolder(folder);
     String normalizedSha256 = normalizeSha256(sha256);
     long fileSize = requireSize(size);
-    boolean episodePath = courseCode != null && !courseCode.isBlank()
-        && episode != null && episode > 0;
-    String objectName = episodePath
-        ? buildEpisodeObjectName(courseCode, episode, fileName)
-        : buildObjectName(fileName, normalizedSha256, fileSize, resolvedFolder);
-    // 结构化分集路径（video/import/<code>/P<n>.mp4）是可覆盖的固定路径，不做内容去重
-    boolean deduplicated = !episodePath && reuseExisting(objectName, fileSize);
+    boolean hasCourseCode = courseCode != null && !courseCode.isBlank();
+    boolean episodePath = hasCourseCode && episode != null && episode > 0;
+    boolean coverPath = hasCourseCode && !episodePath && "cover".equals(resolvedFolder);
+    String objectName;
+    if (episodePath) {
+      objectName = buildEpisodeObjectName(courseCode, episode, fileName);
+    } else if (coverPath) {
+      objectName = buildCoverObjectName(courseCode, fileName);
+    } else {
+      objectName = buildObjectName(fileName, normalizedSha256, fileSize, resolvedFolder);
+    }
+    // 结构化课程路径（video/import/<code>/cover.* 与 P<n>.*）是可覆盖的固定路径，不做内容去重
+    boolean deduplicated = !(episodePath || coverPath) && reuseExisting(objectName, fileSize);
 
     Map<String, Object> result = describe(objectName, fileName, fileSize, resolvedContentType,
         publicBaseUrl);
@@ -305,14 +312,23 @@ public class StorageService {
     return "video/import/" + sha256 + "-" + size + ext;
   }
 
-  /** 课程分集固定路径：video/import/<code>/P<n><ext>，可覆盖上传，与历史导入数据一致。 */
-  private String buildEpisodeObjectName(String courseCode, int episode, String originalName) {
+  private String sanitizeCourseCode(String courseCode) {
     String code = courseCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
     if (code.isEmpty()) {
       throw new BizException("课程代号只能包含字母、数字、下划线或短横线");
     }
-    String ext = extension(originalName);
-    return "video/import/" + code + "/P" + String.format("%03d", episode) + ext;
+    return code;
+  }
+
+  /** 课程封面固定路径：video/import/<code>/cover<ext>，可覆盖上传，与历史导入数据一致。 */
+  private String buildCoverObjectName(String courseCode, String originalName) {
+    return "video/import/" + sanitizeCourseCode(courseCode) + "/cover" + extension(originalName);
+  }
+
+  /** 课程分集固定路径：video/import/<code>/P<n><ext>，可覆盖上传，与历史导入数据一致。 */
+  private String buildEpisodeObjectName(String courseCode, int episode, String originalName) {
+    return "video/import/" + sanitizeCourseCode(courseCode)
+        + "/P" + String.format("%03d", episode) + extension(originalName);
   }
 
   /** 已存在同内容对象时直接复用；大小不一致视为对象损坏或哈希冲突，禁止覆盖共享文件。 */
