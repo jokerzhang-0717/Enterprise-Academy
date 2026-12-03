@@ -76,7 +76,7 @@
 
         <div ref="poolListRef" class="pool-list">
           <article
-            v-for="question in filteredPool"
+            v-for="question in pagedPool"
             :key="question.numericId"
             class="pool-item"
             :class="{ 'pool-item--added': isAdded(question) }"
@@ -103,6 +103,15 @@
             </button>
           </article>
           <p v-if="!filteredPool.length" class="empty-tip">没有匹配的题目，请调整题型或关键词。</p>
+        </div>
+
+        <div class="pool-pager">
+          <AdminPager
+            v-model:page="page"
+            :total="filteredPool.length"
+            :total-pages="totalPages"
+            jumpable
+          />
         </div>
 
       </section>
@@ -185,7 +194,9 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import { fetchAdminExam, fetchAdminQuestions, updateAdminExam } from '../../api/index.js';
+import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
+import AdminPager from '../../components/AdminPager.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -223,9 +234,15 @@ const filteredPool = computed(() => questions.filter((question) => {
   return matchesType && matchesKeyword;
 }));
 
-// 题库列表不再分页：整块区域内滚动，筛选项变化时回到顶部
+// 题库每页 10 道，页码固定在卡片底部；筛选或搜索后回到第 1 页
+const POOL_PAGE_SIZE = 7;
+const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, POOL_PAGE_SIZE);
 const poolListRef = ref(null);
 watch([typeFilter, keyword], () => {
+  resetPage();
+  poolListRef.value?.scrollTo({ top: 0 });
+});
+watch(page, () => {
   poolListRef.value?.scrollTo({ top: 0 });
 });
 
@@ -272,6 +289,7 @@ const load = async () => {
     );
     examQuestions.value = own;
     selectedIds.value = own.map((question) => question.numericId);
+    resetPage();
   } catch (error) {
     showToast(error?.message || '加载试卷失败，请稍后重试。', 'error');
   }
@@ -486,7 +504,7 @@ button { cursor: pointer; }
   justify-content: space-between;
   flex: none;
   gap: 12px;
-  padding: 16px 18px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--app-border);
 }
 .panel-title { font-size: 16px; font-weight: 700; color: var(--app-heading); }
@@ -502,7 +520,7 @@ button { cursor: pointer; }
   align-items: center;
   flex: none;
   gap: 10px;
-  padding: 14px 18px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--app-border);
 }
 .type-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--app-surface-2); }
@@ -527,11 +545,17 @@ button { cursor: pointer; }
 .pool-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 18px;
+  gap: 6px;
+  padding: 10px 16px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+/* 页码条钉在卡片底部，不随题目滚动 */
+.pool-pager {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--app-border);
 }
 /* 千题级别列表：视口外的卡片跳过布局与绘制 */
 .pool-item {
@@ -540,7 +564,7 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--app-border);
   border-radius: 10px;
   background: var(--app-surface-2);

@@ -15,20 +15,38 @@
         {{ p }}
       </button>
       <button class="pager-btn" :disabled="currentPage === totalPages" @click="go(currentPage + 1)">下一页</button>
+      <label v-if="jumpable" class="pager-jump">
+        跳至
+        <input
+          v-model="jumpInput"
+          type="number"
+          min="1"
+          :max="totalPages"
+          class="pager-jump-input"
+          aria-label="跳转到指定页"
+          @keyup.enter="applyJump"
+          @blur="applyJump"
+        />
+        页
+      </label>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
-  totalPages: { type: Number, default: 1 }
+  totalPages: { type: Number, default: 1 },
+  // 页码很多时（例如题库上千道）才显示「跳至第 N 页」
+  jumpable: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(['update:page']);
+
+const jumpInput = ref('');
 
 const currentPage = computed(() => {
   const max = Math.max(1, props.totalPages);
@@ -47,6 +65,13 @@ const pageNumbers = computed(() => {
 const go = (p) => {
   const next = Math.min(Math.max(1, p), Math.max(1, props.totalPages));
   if (next !== props.page) emit('update:page', next);
+};
+
+const applyJump = () => {
+  const target = Number.parseInt(jumpInput.value, 10);
+  jumpInput.value = '';
+  if (!Number.isFinite(target)) return;
+  go(target);
 };
 </script>
 
@@ -100,6 +125,41 @@ const go = (p) => {
 }
 
 .pager-btn--num { padding: 0; }
+
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--app-text-5);
+}
+
+.pager-jump-input {
+  width: 52px;
+  height: 32px;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-text-2);
+  text-align: center;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+}
+
+.pager-jump-input:focus {
+  outline: none;
+  border-color: var(--app-brand);
+  box-shadow: 0 0 0 3px var(--app-brand-wash);
+}
+
+.pager-jump-input::-webkit-outer-spin-button,
+.pager-jump-input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
 
 .pager-btn--active,
 .pager-btn--active:hover:not(:disabled) {
