@@ -74,7 +74,7 @@
           </div>
         </div>
 
-        <div ref="poolListRef" class="pool-list">
+        <div ref="poolListRef" class="pool-list" :style="poolListStyle">
           <article
             v-for="question in pagedPool"
             :key="question.numericId"
@@ -234,13 +234,15 @@ const filteredPool = computed(() => questions.filter((question) => {
   return matchesType && matchesKeyword;
 }));
 
-// 题库分页：每页条数按可视高度算，一页刚好填满，列表内部不滚动
+// 题库分页：每页条数按可视高度算，卡片高度再拉伸到刚好填满剩余空间
 const POOL_ITEM_HEIGHT = 60;
 const POOL_ITEM_GAP = 6;
 const POOL_PAGE_MIN = 3;
 const poolPageSize = ref(7);
+const poolItemHeight = ref(POOL_ITEM_HEIGHT);
 const { page, totalPages, paged: pagedPool, resetPage } = usePager(filteredPool, () => poolPageSize.value);
 const poolListRef = ref(null);
+const poolListStyle = computed(() => ({ '--pool-item-h': `${poolItemHeight.value}px` }));
 const syncPoolPageSize = () => {
   const el = poolListRef.value;
   if (!el) return;
@@ -248,11 +250,18 @@ const syncPoolPageSize = () => {
   const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
   const available = el.clientHeight - padding;
   if (available <= 0) return;
-  const next = Math.max(
+  const count = Math.max(
     POOL_PAGE_MIN,
     Math.floor((available + POOL_ITEM_GAP) / (POOL_ITEM_HEIGHT + POOL_ITEM_GAP)),
   );
-  if (next !== poolPageSize.value) poolPageSize.value = next;
+  // 余下的零头摊到每张卡片上，避免底部留一条空白
+  const height = Math.max(
+    POOL_ITEM_HEIGHT,
+    (available - (count - 1) * POOL_ITEM_GAP) / count,
+  );
+  if (count !== poolPageSize.value) poolPageSize.value = count;
+  const rounded = Math.round(height * 100) / 100;
+  if (rounded !== poolItemHeight.value) poolItemHeight.value = rounded;
 };
 watch([typeFilter, keyword], () => {
   resetPage();
@@ -331,6 +340,7 @@ const syncPageHeight = () => {
 };
 // 进场过渡动画期间元素位置还在变，多测几次取最后位置
 const heightTimers = [];
+let listObserver = null;
 onMounted(async () => {
   await nextTick();
   syncPageHeight();
@@ -338,10 +348,17 @@ onMounted(async () => {
     heightTimers.push(setTimeout(syncPageHeight, delay));
   });
   window.addEventListener('resize', syncPageHeight);
+  // 列表高度一旦变化（横幅出现、窗口缩放、字体回流）就重算，避免底部留空
+  if (poolListRef.value && typeof ResizeObserver === 'function') {
+    listObserver = new ResizeObserver(() => syncPoolPageSize());
+    listObserver.observe(poolListRef.value);
+  }
 });
 onBeforeUnmount(() => {
   heightTimers.forEach((timer) => clearTimeout(timer));
   window.removeEventListener('resize', syncPageHeight);
+  listObserver?.disconnect();
+  listObserver = null;
 });
 
 const toggleQuestion = (question) => {
@@ -582,7 +599,7 @@ button { cursor: pointer; }
   content-visibility: auto;
   contain-intrinsic-size: auto 60px;
   box-sizing: border-box;
-  height: 60px;
+  height: var(--pool-item-h, 60px);
   flex: none;
   display: flex;
   align-items: center;
