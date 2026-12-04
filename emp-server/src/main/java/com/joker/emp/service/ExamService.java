@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -781,7 +782,9 @@ public class ExamService {
         update.setId(inProgress.getId());
         update.setRemainingSeconds(remaining);
         attemptMapper.updateById(update);
+        inProgress.setRemainingSeconds(remaining);
       }
+      rotateAttemptSession(inProgress);
       return attemptPayload(inProgress, exam);
     }
     int allowed = assignment.getAttemptsAllowed() == null ? 1 : assignment.getAttemptsAllowed();
@@ -805,6 +808,7 @@ public class ExamService {
     attempt.setRemainingSeconds(remaining);
     attempt.setPassScore(exam.getPassScore());
     attempt.setWrongCount(0);
+    attempt.setSessionId(newAttemptSession());
     attemptMapper.insert(attempt);
     return attemptPayload(attempt, exam);
   }
@@ -816,6 +820,7 @@ public class ExamService {
     if (!Integer.valueOf(1).equals(attempt.getStatus())) {
       throw new BizException("答卷已提交，无法继续作答");
     }
+    assertAttemptSession(attempt, request.examSessionId());
     Exam exam = requireExam(attempt.getExamId());
     ExamAssignment assignment = findAssignment(attempt.getExamId(), userId);
     int remaining = remainingSeconds(attempt, exam, assignment);
@@ -971,8 +976,12 @@ public class ExamService {
     Long userId = com.joker.emp.security.AuthContext.userId();
     ExamAttempt attempt = requireOwnAttempt(attemptId, userId);
     if (Integer.valueOf(1).equals(attempt.getStatus())) {
-      // 仍在作答：既不给答案，也不给解析
-      return attemptDetail(attemptId, userId, false);
+      // 仍在作答：既不给答案，也不给解析。
+      // 断点续考等于重新进入考场，会话 ID 跟着换一把，旧标签页从此写不进答案。
+      String sessionId = rotateAttemptSession(attempt);
+      Map<String, Object> detail = attemptDetail(attemptId, userId, false);
+      detail.put("examSessionId", sessionId);
+      return detail;
     }
     return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
   }
@@ -1005,6 +1014,7 @@ public class ExamService {
     item.put("attemptNo", attempt.getAttemptNo());
     item.put("status", attempt.getStatus());
     item.put("startedAt", attempt.getStartedAt());
+    item.put("examSessionId", attempt.getSessionId());
     item.put("remainingSeconds",
         remainingSeconds(attempt, exam, findAssignment(attempt.getExamId(), attempt.getUserId())));
     item.put("durationMinutes", exam.getDurationMinutes());
@@ -1113,6 +1123,41 @@ public class ExamService {
       throw BizException.forbidden("无权操作该答卷");
     }
     return attempt;
+  }
+
+  /** 新会话 ID：32 位十六进制，够长到不可猜，也不占索引空间。 */
+  private String newAttemptSession() {
+    return UUID.randomUUID().toString().replace("-", "");
+  }
+
+  /**
+   * 进入考场就换一把"写答案的钥匙"：开考、断点续考、刷新页面都会走到这里。
+   * 换新之后，之前那个窗口手里的旧 ID 立刻失效——它的下一次保存会被 409 挡下，
+   * 而不是悄悄把新窗口刚改好的答案覆盖回旧值。
+   */
+  private String rotateAttemptSession(ExamAttempt attempt) {
+    String sessionId = newAttemptSession();
+    ExamAttempt update = new ExamAttempt();
+    update.setId(attempt.getId());
+    update.setSessionId(sessionId);
+    attemptMapper.updateById(update);
+    attempt.setSessionId(sessionId);
+    return sessionId;
+  }
+
+  /**
+   * 写答案必须持有当前会话 ID。
+   * 早期创建的答卷（session_id 为空）不拦，避免升级后正在进行的考试突然写不进去。
+   */
+  private void assertAttemptSession(ExamAttempt attempt, String sessionId) {
+    String current = attempt.getSessionId();
+    if (current == null || current.isBlank()) {
+      return;
+    }
+    if (!current.equals(sessionId)) {
+      throw new BizException(409,
+          "这份答卷已在其他窗口打开，这里的修改不会被保存；请关闭其他窗口后点『重新进入考场』继续");
+    }
   }
 
   private Exam requireExam(Long id) {
@@ -1281,7 +1326,9 @@ public class ExamService {
   }
 
   public record AnswerSaveRequest(@NotNull(message = "缺少题目ID") Long questionId,
-      String selectedKeys, String answerText, Boolean flagged, Integer remainingSeconds) {
+      String selectedKeys, String answerText, Boolean flagged, Integer remainingSeconds,
+      // 这个窗口进入考场时拿到的会话 ID，用来确认自己是当前唯一在作答的窗口
+      String examSessionId) {
   }
 
   /** 自动抽题请求：按题型数量从公共题库随机抽题，空/0 表示该题型不抽。 */

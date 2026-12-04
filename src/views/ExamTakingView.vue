@@ -174,7 +174,16 @@
           </div>
         </div>
 
-        <div v-if="saveError" class="exam-save-error">{{ saveError }}</div>
+        <div v-if="sessionLost" class="exam-session-lost">
+          <span class="exam-session-lost__text">
+            {{ saveError || '这份答卷已在其他窗口打开，这里的修改不会被保存。' }}
+          </span>
+          <button type="button" class="exam-session-lost__btn" @click="reclaimSession">
+            重新进入考场
+          </button>
+        </div>
+
+        <div v-if="saveError && !sessionLost" class="exam-save-error">{{ saveError }}</div>
 
         <div class="exam-secure">
           <div class="exam-secure__left">
@@ -345,6 +354,10 @@ const flags = ref({});
 const loading = ref(true);
 const pageError = ref('');
 const saveError = ref('');
+// 服务端说"这份答卷已在别的窗口打开"：停掉保存，提示考生重新进入考场夺回会话
+const sessionLost = ref(false);
+// 本窗口的作答会话 ID：进入考场时由服务端发放，写答案时回传
+const examSessionId = ref('');
 const submitting = ref(false);
 const secondsLeft = ref(0);
 const currentQuestionIdx = ref(1);
@@ -378,6 +391,8 @@ const idxByQuestionId = computed(() => {
 
 const applySession = (paper, session) => {
   attemptId.value = session.attemptId;
+  examSessionId.value = session.examSessionId || '';
+  sessionLost.value = false;
   questions.value = [...(paper.questions || [])].sort((a, b) =>
     (questionTypeOrder[a.type] ?? Number.MAX_SAFE_INTEGER)
       - (questionTypeOrder[b.type] ?? Number.MAX_SAFE_INTEGER)
@@ -544,6 +559,8 @@ let saveChain = Promise.resolve();
 const sendAnswer = async (qNum) => {
   const question = questions.value[qNum - 1];
   if (!attemptId.value || !question) return;
+  // 会话已被别的窗口接管：不再发请求，等考生点「重新进入考场」
+  if (sessionLost.value) return;
   const state = answers.value[qNum] || { selected: [], text: '' };
   try {
     const result = await saveExamAnswer(attemptId.value, {
@@ -552,12 +569,22 @@ const sendAnswer = async (qNum) => {
       answerText: state.text || null,
       flagged: Boolean(flags.value[qNum]),
       remainingSeconds: secondsLeft.value,
+      examSessionId: examSessionId.value || null,
     });
     if (result?.remainingSeconds != null) setRemaining(result.remainingSeconds);
     saveError.value = '';
   } catch (error) {
     saveError.value = error?.message || '答案保存失败，请检查网络后重试';
+    if (error?.status === 409) sessionLost.value = true;
   }
+};
+
+// 夺回作答会话：重新拉一次续考数据，服务端会发一把新的会话 ID
+const reclaimSession = async () => {
+  if (submitting.value) return;
+  sessionLost.value = false;
+  saveError.value = '';
+  await loadSession();
 };
 
 const persist = (qNum, patch) => {
@@ -965,6 +992,38 @@ const showRulesHint = () => {
   color: var(--app-rose-fg);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* 答卷被别的窗口接管：黄色警示条 + 一键重新进入考场 */
+.exam-session-lost {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--app-amber-line, var(--app-border));
+  border-radius: 12px;
+  background: var(--app-amber-bg);
+  color: var(--app-amber-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.exam-session-lost__text {
+  line-height: 1.5;
+}
+.exam-session-lost__btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.exam-session-lost__btn:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .exam-qmeta {

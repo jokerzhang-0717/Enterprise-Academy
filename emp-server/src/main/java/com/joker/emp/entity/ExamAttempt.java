@@ -35,6 +35,12 @@ public class ExamAttempt {
   /** 作答中用于断点续考 */
   private Integer remainingSeconds;
 
+  /**
+   * 作答会话 ID：每次进入考场（开考 / 断点续考）都会换一个新的，
+   * 只有持有最新会话 ID 的窗口能写答案。用来挡住同一份答卷被两个窗口同时写。
+   */
+  private String sessionId;
+
   private BigDecimal objectiveScore;
 
   private BigDecimal subjectiveScore;

@@ -286,6 +286,7 @@ CREATE TABLE exam_attempt (
   started_at       DATETIME        NULL COMMENT '开始作答时间',
   submitted_at     DATETIME        NULL COMMENT '交卷时间，未交卷为 NULL',
   remaining_seconds INT UNSIGNED   NULL COMMENT '作答中用于断点续考',
+  session_id       VARCHAR(64)     NULL COMMENT '作答会话ID：只有持有它的窗口能写答案',
   objective_score  DECIMAL(5,1)    NULL COMMENT '客观题得分',
   subjective_score DECIMAL(5,1)    NULL COMMENT '主观题得分',
   total_score      DECIMAL(5,1)    NULL COMMENT '总得分',
