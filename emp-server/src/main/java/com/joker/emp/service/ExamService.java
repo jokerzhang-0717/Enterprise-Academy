@@ -871,6 +871,52 @@ public class ExamService {
   public Map<String, Object> submit(Long attemptId) {
     Long userId = com.joker.emp.security.AuthContext.userId();
     ExamAttempt attempt = requireOwnAttempt(attemptId, userId);
+    submitAttempt(attempt);
+    // 交卷后不立即下发答案，避免同场次多人考试时答案外传；
+    // 待考试结束（end_at 已过或状态为已结束）后学员才能看到解析
+    return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
+  }
+
+  /**
+   * 超时自动交卷：定时任务按考生已经保存的答案强制交卷（与手动交卷同一套判分逻辑）。
+   *
+   * <p>不补这一步的话，考生关掉浏览器、不点「提交试卷」，答卷会永远停在「作答中」：
+   * 他不能重开（允许次数已经算过），管理员也评不了分，列表里留一条永远处理不掉的记录。
+   */
+  @Transactional
+  public boolean autoSubmit(Long attemptId) {
+    ExamAttempt attempt = attemptMapper.selectById(attemptId);
+    if (attempt == null || !Integer.valueOf(1).equals(attempt.getStatus())) {
+      return false;
+    }
+    submitAttempt(attempt);
+    logService.record("exam", "答卷 #" + attemptId + " 超时自动交卷", "attempt", attemptId);
+    return true;
+  }
+
+  /** 已经过了交卷时间、却仍然停在「作答中」的答卷（给定时任务扫描用）。 */
+  public List<Long> expiredAttemptIds(int limit) {
+    List<ExamAttempt> running = attemptMapper.selectList(Wrappers.<ExamAttempt>lambdaQuery()
+        .eq(ExamAttempt::getStatus, 1)
+        .orderByAsc(ExamAttempt::getId)
+        .last("LIMIT " + Math.max(1, limit)));
+    List<Long> expired = new ArrayList<>();
+    for (ExamAttempt attempt : running) {
+      Exam exam = examMapper.selectByIdIncludingDeleted(attempt.getExamId());
+      if (exam == null) {
+        continue;
+      }
+      ExamAssignment assignment = findAssignment(attempt.getExamId(), attempt.getUserId());
+      if (remainingSeconds(attempt, exam, assignment) <= 0) {
+        expired.add(attempt.getId());
+      }
+    }
+    return expired;
+  }
+
+  /** 手动交卷与超时自动交卷共用的判分 + 落库逻辑。 */
+  private void submitAttempt(ExamAttempt attempt) {
+    Long attemptId = attempt.getId();
     if (!Integer.valueOf(1).equals(attempt.getStatus())) {
       throw new BizException("该答卷已提交");
     }
@@ -950,7 +996,7 @@ public class ExamService {
 
     ExamAssignment assignment = assignmentMapper.selectOne(Wrappers.<ExamAssignment>lambdaQuery()
         .eq(ExamAssignment::getExamId, attempt.getExamId())
-        .eq(ExamAssignment::getUserId, userId)
+        .eq(ExamAssignment::getUserId, attempt.getUserId())
         .last("LIMIT 1"));
     if (assignment != null) {
       assignment.setAttemptsUsed((assignment.getAttemptsUsed() == null
@@ -958,9 +1004,6 @@ public class ExamService {
       assignment.setStatus(2);
       assignmentMapper.updateById(assignment);
     }
-    // 交卷后不立即下发答案，避免同场次多人考试时答案外传；
-    // 待考试结束（end_at 已过或状态为已结束）后学员才能看到解析
-    return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
   }
 
   /** 及格分兜底：答卷快照里没有分值时取考试配置；考试已被删除/未配置时回落到 60 分。 */

@@ -3,8 +3,11 @@ package com.joker;
 import java.util.TimeZone;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
+// 超时答卷要由定时任务兜底自动交卷，否则关掉浏览器不交卷的答卷会永远停在「作答中」
+@EnableScheduling
 public class EmpServerApplication {
 
     /**
