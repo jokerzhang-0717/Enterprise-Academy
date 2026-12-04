@@ -58,7 +58,10 @@
         >
           <div class="answer-card__head">
             <span class="answer-card__no">{{ entry.answer.questionNo || entry.index + 1 }}</span>
-            <span class="answer-card__title">{{ entry.answer.title || `第 ${entry.index + 1} 题` }}</span>
+            <span class="answer-card__title">
+            <CodeText v-if="entry.answer.title" :text="entry.answer.title" />
+            <template v-else>第 {{ entry.index + 1 }} 题</template>
+          </span>
             <span :class="['answer-state', `answer-state--${answerState(entry.answer)}`]">
               {{ answerStateLabel(entry.answer) }}
             </span>
@@ -114,6 +117,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft } from 'lucide-vue-next';
 import { fetchAttempt } from '../api/index.js';
 import { formatDateTime } from '../api/adapters.js';
+import CodeText from '../components/CodeText.vue';
 
 const route = useRoute();
 const router = useRouter();

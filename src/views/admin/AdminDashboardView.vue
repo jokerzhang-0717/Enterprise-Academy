@@ -359,7 +359,6 @@ const activityIcon = (type) => activityIconMap[type] || activityIconMap.default;
   --reveal-distance: 12px;
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
 button { font-family: inherit; cursor: pointer; }
 
 .admin-dashboard {
@@ -391,11 +390,6 @@ button { font-family: inherit; cursor: pointer; }
   line-height: 1.3;
 }
 
-.page-sub {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--app-text-4);
-}
 
 .head-actions {
   display: flex;
@@ -523,24 +517,9 @@ button { font-family: inherit; cursor: pointer; }
   transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
 }
 
-.btn:active { transform: translateY(1px); }
 
-.btn-icon { width: 15px; height: 15px; }
 
-.btn--primary {
-  background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep));
-  color: var(--app-brand-on);
-  border-color: var(--app-brand-deep);
-  box-shadow: 0 2px 6px var(--app-brand-glow);
-}
-.btn--primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); }
 
-.btn--ghost {
-  background: var(--app-surface);
-  color: var(--app-text-2);
-  border-color: var(--app-text-6);
-}
-.btn--ghost:hover { border-color: var(--app-brand); color: var(--app-brand-ink); }
 
 .stat-grid {
   display: grid;

@@ -1,7 +1,7 @@
 <template>
-  <aside class="sidebar">
+  <aside :class="['sidebar', { 'sidebar--collapsed': collapsed }]">
 
-    <div class="brand-header" @click="$emit('select-view', 'home')">
+    <div class="brand-header" :title="collapsed ? '云舒艺境 · ENTERPRISE ACADEMY' : undefined" @click="$emit('select-view', 'home')">
       <div class="brand-logo">
         <School class="sidebar-icon sidebar-brand-icon" />
       </div>
@@ -17,6 +17,7 @@
         :key="item.id"
         :class="['nav-item', isItemActive(item.id) ? 'nav-item--active' : '']"
         :title="item.label"
+        :aria-current="isItemActive(item.id) ? 'page' : undefined"
         @click="$emit('select-view', item.id)"
       >
         <div class="nav-item-left">
@@ -38,8 +39,15 @@
             <div class="user-card-title">{{ user?.title || '暂无职位信息' }}</div>
           </div>
         </div>
-        <button class="logout-btn" @click.stop="$emit('logout')" title="退出登录">
-          <SwitchButton class="sidebar-icon sidebar-logout-icon" />
+        <button
+          class="logout-btn sidebar-collapse-btn"
+          :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
+          :aria-expanded="!collapsed"
+          :title="collapsed ? '展开侧边栏' : '收起侧边栏，只保留图标'"
+          @click.stop="$emit('toggle-collapse')"
+        >
+          <PanelLeftOpen v-if="collapsed" class="sidebar-icon sidebar-collapse-icon" />
+          <PanelLeftClose v-else class="sidebar-icon sidebar-collapse-icon" />
         </button>
       </div>
     </div>
@@ -57,12 +65,13 @@ import {
   Bell,
   Medal,
   User,
-  School,
-  SwitchButton
+  School
 } from '@element-plus/icons-vue';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next';
 
 const props = defineProps({
   currentView:         { type: String,  default: 'home' },
+  collapsed:           { type: Boolean, default: false },
   user: {
     type: Object,
     default: () => ({
@@ -73,7 +82,7 @@ const props = defineProps({
   }
 });
 
-defineEmits(['select-view', 'logout']);
+defineEmits(['select-view', 'toggle-collapse']);
 
 const navItems = [
   { id: 'home',         label: '首页',           icon: House },
@@ -126,6 +135,10 @@ button {
   user-select: none;
   z-index: 20;
   overflow: hidden;
+  contain: layout paint;
+  --rail-motion: 0.24s;
+  --rail-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width var(--rail-motion) var(--rail-ease);
 }
 
 .brand-header {
@@ -135,7 +148,10 @@ button {
   padding: 20px;
   border-bottom: 1px solid var(--app-surface-3);
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition:
+    opacity 0.15s,
+    padding var(--rail-motion) var(--rail-ease),
+    gap var(--rail-motion) var(--rail-ease);
 }
 
 .brand-header:hover {
@@ -152,6 +168,10 @@ button {
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   flex-shrink: 0;
+  transition:
+    width var(--rail-motion) var(--rail-ease),
+    height var(--rail-motion) var(--rail-ease),
+    border-radius var(--rail-motion) var(--rail-ease);
 }
 
 .sidebar-icon {
@@ -178,6 +198,16 @@ button {
   height: 18px;
 }
 
+.brand-text {
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    opacity 0.14s ease,
+    max-width var(--rail-motion) var(--rail-ease);
+}
+
 .brand-name {
   font-size: 16px;
   font-weight: 700;
@@ -201,6 +231,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  transition: padding var(--rail-motion) var(--rail-ease);
 }
 
 .nav-item {
@@ -215,7 +246,10 @@ button {
   background: transparent;
   border: none;
   border-radius: 8px;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    padding var(--rail-motion) var(--rail-ease);
   text-align: left;
 }
 
@@ -240,12 +274,17 @@ button {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  transition: gap var(--rail-motion) var(--rail-ease);
 }
 
 .nav-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 160px;
+  transition:
+    opacity 0.14s ease,
+    max-width var(--rail-motion) var(--rail-ease);
 }
 
 .nav-badge {
@@ -276,6 +315,7 @@ button {
   padding: 12px;
   background: var(--app-blue-25b);
   border-top: 1px solid var(--app-border);
+  transition: padding var(--rail-motion) var(--rail-ease);
 }
 
 .user-card {
@@ -287,7 +327,10 @@ button {
   border: 1px solid var(--app-blue-line-110);
   border-radius: 16px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    padding var(--rail-motion) var(--rail-ease),
+    gap var(--rail-motion) var(--rail-ease);
 }
 
 .user-card:hover {
@@ -314,6 +357,9 @@ button {
   color: var(--app-on-accent-solid);
   flex-shrink: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition:
+    width var(--rail-motion) var(--rail-ease),
+    height var(--rail-motion) var(--rail-ease);
 }
 
 .user-card-img {
@@ -324,6 +370,13 @@ button {
 
 .user-card-text {
   min-width: 0;
+  max-width: 160px;
+  max-height: 46px;
+  overflow: hidden;
+  transition:
+    opacity 0.14s ease,
+    max-width var(--rail-motion) var(--rail-ease),
+    max-height var(--rail-motion) var(--rail-ease);
 }
 
 .user-card-name {
@@ -365,34 +418,98 @@ button {
   background: var(--app-wash-hover);
 }
 
-@media (max-width: 820px) {
-  .sidebar {
-    width: 64px;
-    height: 100%;
+/* 折叠开关就占用户卡片右侧原来放退出按钮的位置（退出仍在顶栏头像菜单里） */
+.sidebar-collapse-btn:hover {
+  color: var(--app-text);
+  background: var(--app-wash-hover);
+}
+
+.sidebar-collapse-btn:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.sidebar-collapse-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+  opacity: 0.82;
+  transition: opacity 0.15s;
+}
+
+.sidebar-collapse-btn:hover .sidebar-collapse-icon,
+.sidebar-collapse-btn:focus-visible .sidebar-collapse-icon {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar :deep(*) {
+    transition: none !important;
   }
-  .brand-header {
-    justify-content: center;
-    padding: 14px 6px;
-  }
-  .brand-text,
-  .nav-label,
-  .user-card-text { display: none; }
-  .nav-menu {
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 6px;
-  }
-  .nav-item {
-    justify-content: center;
-    padding: 12px 0;
-  }
-  .nav-item-left { gap: 0; }
-  .sidebar-footer { padding: 6px; }
-  .user-card {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 4px;
-  }
-  .logout-btn { margin-left: 0; }
+}
+
+/* 折叠态：只留 76px 图标列。文字靠收窄淡出而不是 display:none，避免点击瞬间跳变 */
+.sidebar--collapsed {
+  width: 76px;
+}
+
+.sidebar--collapsed .brand-header {
+  padding: 16px 8px 16px 12px;
+  gap: 0;
+}
+
+/* 和管理端对齐：折叠后 logo 收到 36px，别把 76px 的栏顶满 */
+.sidebar--collapsed .brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.sidebar--collapsed .brand-text,
+.sidebar--collapsed .nav-label,
+.sidebar--collapsed .user-card-text {
+  opacity: 0;
+  max-width: 0;
+  pointer-events: none;
+}
+
+/* 竖排时这行字看不见但仍占高度，会把折叠按钮顶下去，折叠态连高度一起收到 0 */
+.sidebar--collapsed .user-card-text {
+  max-height: 0;
+  margin-left: 0;
+}
+
+.sidebar--collapsed .nav-menu {
+  padding: 12px 8px;
+}
+
+.sidebar--collapsed .nav-item {
+  padding: 11px 0 11px 22px;
+}
+
+.sidebar--collapsed .nav-item-left {
+  gap: 0;
+}
+
+.sidebar--collapsed .sidebar-footer {
+  padding: 8px;
+}
+
+.sidebar--collapsed .user-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.sidebar--collapsed .user-card-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.sidebar--collapsed .logout-btn {
+  margin-left: 0;
 }
 </style>

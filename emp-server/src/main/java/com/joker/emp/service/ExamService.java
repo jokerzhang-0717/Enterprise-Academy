@@ -77,14 +77,16 @@ public class ExamService {
       Long id = (long) Numbers.toInt(row.get("id"), 0);
       Exam exam = examMapper.selectById(id);
       if (exam != null) {
+        autoAdvanceStatus(exam);
         item.put("organizer", exam.getOrganizer());
         item.put("startAt", exam.getStartAt());
         item.put("endAt", exam.getEndAt());
         item.put("durationMinutes", exam.getDurationMinutes());
         item.put("totalScore", exam.getTotalScore());
       }
-      item.put("statusCode", row.get("status"));
-      item.put("status", statusText(row.get("status")));
+      Object statusCode = exam != null ? exam.getStatus() : row.get("status");
+      item.put("statusCode", statusCode);
+      item.put("status", statusText(statusCode));
       records.add(item);
     }
     return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), records);
@@ -92,6 +94,8 @@ public class ExamService {
 
   public Map<String, Object> detail(Long id) {
     Exam exam = requireExam(id);
+    // 详情页也要按时间窗推进状态，否则发布后刷新还写着「未开始」。
+    autoAdvanceStatus(exam);
     Map<String, Object> item = toExamItem(exam);
     item.put("questions", questionService.list(id, null, null, false));
     item.put("assignments", assignmentMapper.selectAllByExam(id).size());
@@ -145,7 +149,8 @@ public class ExamService {
       questionService.replaceExamQuestions(id, request.questionIds());
     }
     apply(exam, request);
-    if (request.status() != null) exam.setStatus(request.status());
+    // 发布时间窗已经开始的考试，直接落到「进行中」，不要停在「未开始」让学员干等。
+    if (request.status() != null) exam.setStatus(resolvePublishStatus(exam, request.status()));
     if (request.durationMinutes() != null) exam.setDurationMinutes(request.durationMinutes());
     // 已发布卷的满分由题目自动合计，防止通过「只提交 totalScore」把 100 分改成任意值
     // （那样及格分 60 就不再是 60% 的语义）。
@@ -170,10 +175,10 @@ public class ExamService {
       }
     }
     if (request.status() != null) {
-      validateStatus(id, request.status());
+      validateStatus(id, exam.getStatus());
     }
     examMapper.updateById(exam);
-    if (request.status() != null && isPublished(request.status())) {
+    if (isPublished(exam.getStatus())) {
       assignToActiveLearners(id);
     }
     logService.record("exam", "更新考试 " + exam.getTitle(), "exam", id);
@@ -256,15 +261,41 @@ public class ExamService {
   public void updateStatus(Long id, Integer status) {
     Exam exam = requireExam(id);
     assertStatusTransition(exam, status);
-    validateStatus(id, status);
+    Integer target = resolvePublishStatus(exam, status);
+    validateStatus(id, target);
     Exam update = new Exam();
     update.setId(id);
-    update.setStatus(status);
+    update.setStatus(target);
     examMapper.updateById(update);
-    if (isPublished(status)) {
+    if (isPublished(target)) {
       assignToActiveLearners(id);
     }
-    logService.record("exam", statusText(status) + "考试 " + exam.getTitle(), "exam", id);
+    logService.record("exam", statusText(target) + "考试 " + exam.getTitle(), "exam", id);
+  }
+
+  /**
+   * 发布（状态 2）时按时间窗决定真实状态：
+   * 窗口已经开始且没过期 → 直接「进行中」(3)，只有还没到 startAt 才停在「未开始」(2)；
+   * 窗口早就过期 → 拒绝发布，免得发出去显示「未开始」却永远进不去。
+   */
+  private Integer resolvePublishStatus(Exam exam, Integer target) {
+    if (!Integer.valueOf(2).equals(target)) {
+      return target;
+    }
+    LocalDateTime now = LocalDateTime.now();
+    if (exam.getEndAt() != null && now.isAfter(exam.getEndAt())) {
+      throw new BizException("考试时间窗已于 " + formatTime(exam.getEndAt())
+          + " 结束，请先修改考试时间再发布");
+    }
+    if (exam.getStartAt() == null || !now.isBefore(exam.getStartAt())) {
+      return 3;
+    }
+    return 2;
+  }
+
+  private String formatTime(LocalDateTime time) {
+    return time == null ? "-"
+        : java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(time);
   }
 
   /**
@@ -627,16 +658,25 @@ public class ExamService {
     return attemptDetail(attemptId, null, true);
   }
 
+  /**
+   * 状态由时间窗自动推导，手动状态只用来「提前结束」(4) 或「撤回」(1)：
+   * <ul>
+   *   <li>2 且已到 start_at → 3 进行中</li>
+   *   <li>2 或 3 且已过 end_at → 4 已结束</li>
+   * </ul>
+   */
   private Integer autoAdvanceStatus(Exam exam) {
     Integer status = exam.getStatus();
-    if (!Integer.valueOf(2).equals(status)) {
+    if (status == null
+        || (!Integer.valueOf(2).equals(status) && !Integer.valueOf(3).equals(status))) {
       return status;
     }
     LocalDateTime now = LocalDateTime.now();
     Integer next = null;
     if (exam.getEndAt() != null && now.isAfter(exam.getEndAt())) {
       next = 4;
-    } else if (exam.getStartAt() == null || !now.isBefore(exam.getStartAt())) {
+    } else if (Integer.valueOf(2).equals(status)
+        && (exam.getStartAt() == null || !now.isBefore(exam.getStartAt()))) {
       next = 3;
     }
     if (next != null) {

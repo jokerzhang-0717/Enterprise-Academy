@@ -1,9 +1,10 @@
-import { createApp } from 'vue';
+﻿import { createApp } from 'vue';
 import App from './App.vue';
 import router from './router/index.js';
 import revealDirective, { revealRowsDirective } from './composables/scrollReveal.js';
 import countUpDirective from './composables/countUp.js';
 import './index.css';
+import './styles/admin-shell.css';
 
 const app = createApp(App);
 app.use(router);

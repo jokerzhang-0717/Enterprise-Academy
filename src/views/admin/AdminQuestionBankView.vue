@@ -142,8 +142,35 @@
             <span class="field-hint">单选 2 · 多选 4 · 判断 2 · 应用题 8</span>
           </label>
           <label class="field">
-            <span class="field-label">题干</span>
-            <textarea v-model.trim="form.title" rows="3" class="field-input field-textarea" placeholder="请输入题目内容"></textarea>
+            <span class="field-label-row">
+              <span class="field-label">题干</span>
+              <span v-if="stemHasCode" class="stem-switch">
+                <button
+                  type="button"
+                  class="stem-switch__btn"
+                  :class="{ 'is-active': stemMode === 'preview' }"
+                  @click="stemMode = 'preview'"
+                >代码预览</button>
+                <button
+                  type="button"
+                  class="stem-switch__btn"
+                  :class="{ 'is-active': stemMode === 'edit' }"
+                  @click="stemMode = 'edit'"
+                >编辑原文</button>
+              </span>
+            </span>
+            <textarea
+              v-if="!stemHasCode || stemMode === 'edit'"
+              v-model.trim="form.title"
+              rows="3"
+              class="field-input field-textarea"
+              :class="{ 'field-textarea--code': stemHasCode }"
+              placeholder="请输入题目内容，含代码时可用 ``` 包起来，或直接整行粘贴代码"
+            ></textarea>
+            <CodeText v-else class="stem-preview" :text="form.title" />
+            <span v-if="stemHasCode" class="field-hint">
+              {{ stemMode === 'preview' ? '当前按代码块显示（等宽、着色、保留缩进）；需要改内容点「编辑原文」' : '检测到代码：切到「代码预览」看最终显示效果' }}
+            </span>
           </label>
           <template v-if="needOptions">
             <div v-for="opt in form.options" :key="opt.key" class="field">
@@ -309,6 +336,8 @@ import { useConfirm } from '../../composables/useConfirm.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import CodeText from '../../components/CodeText.vue';
+import { looksLikeCode } from '../../utils/codeText.js';
 
 const { show: showToast } = useToast();
 
@@ -467,6 +496,9 @@ const emptyForm = () => ({
   analysis: ''
 });
 const form = ref(emptyForm());
+const stemHasCode = computed(() => looksLikeCode(form.value.title));
+// 题干含代码时默认看预览，避免「输入框 + 预览」上下重复（打开弹窗时决定，之后跟随用户切换）
+const stemMode = ref('edit');
 
 const needOptions = computed(() => form.value.type !== 'application');
 
@@ -476,6 +508,7 @@ const openAdd = () => {
   // 看过锁定题后必须复位，否则"新增题目"会继承只读状态、填不了任何内容
   readonlyView.value = false;
   form.value = emptyForm();
+  stemMode.value = 'edit';
   modalOpen.value = true;
 };
 
@@ -500,6 +533,7 @@ const openEdit = (q) => {
   readonlyView.value = isQuestionLocked(q);
   formError.value = '';
   fillForm(q);
+  stemMode.value = looksLikeCode(form.value.title) ? 'preview' : 'edit';
   modalOpen.value = true;
   // 列表行可能是缓存数据，弹窗打开后再取一次最新详情（选项/答案以服务端为准）
   const id = editingId.value;
@@ -509,6 +543,7 @@ const openEdit = (q) => {
         const data = detail?.data ?? detail;
         if (!data || editingId.value !== id || formError.value || readonlyView.value) return;
         fillForm(data);
+        stemMode.value = looksLikeCode(form.value.title) ? 'preview' : 'edit';
       })
       .catch(() => { /* 详情失败时沿用列表数据 */ });
   }
@@ -622,7 +657,9 @@ const removeQ = (q) => {
       { label: '所属考试', value: exam ? exam.title : q.examId },
       { label: '正确答案', value: q.answer }
     ],
-    tip: '删除后该题目及其选项将从题库和相关考试中移除，此操作不可恢复。',
+    tip: `从题库移除该题（逻辑删除，不可恢复）${Number(q.referenceCount || 0) > 0
+      ? `；已被 ${q.referenceCount} 张卷引用，卷面里的副本不受影响，但之后无法再从题库同步`
+      : ''}。`,
     confirmText: '确认删除',
     action: async () => {
       try {
@@ -867,9 +904,7 @@ const confirmImport = async () => {
 
 <style scoped>
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
 button, input, select, textarea { font-family: inherit; }
-button { cursor: pointer; }
 
 .admin-bank {
   display: flex;
@@ -878,48 +913,10 @@ button { cursor: pointer; }
   min-height: 100%;
 }
 
-.page-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--app-heading);
-  letter-spacing: -0.02em;
-}
 
-.page-sub {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--app-text-4);
-}
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  transition: background 0.15s, border-color 0.15s, transform 0.15s;
-}
-.btn:active { transform: translateY(1px); }
-.btn-icon { width: 15px; height: 15px; }
 
-.btn--primary {
-  background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep));
-  color: var(--app-brand-on);
-  border-color: var(--app-brand-deep);
-  box-shadow: 0 2px 6px var(--app-brand-glow);
-}
-.btn--primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); }
 
 .page-head-actions {
   display: flex;
@@ -938,12 +935,6 @@ button { cursor: pointer; }
   border-color: var(--app-blue-line);
 }
 
-.btn--ghost {
-  background: var(--app-surface);
-  color: var(--app-text-2);
-  border-color: var(--app-text-6);
-}
-.btn--ghost:hover { border-color: var(--app-brand); color: var(--app-brand-ink); }
 
 .stat-strip {
   display: grid;
@@ -1018,36 +1009,6 @@ button { cursor: pointer; }
   border-color: var(--app-accent-strong);
   box-shadow: 0 0 0 3px var(--app-accent-a12);
 }
-
-.search-icon {
-  position: relative;
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.search-icon::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--app-text-4);
-  border-radius: 50%;
-}
-.search-icon::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 6px;
-  height: 2px;
-  background: var(--app-text-4);
-  border-radius: 1px;
-  transform: rotate(45deg);
-  transform-origin: right center;
-}
-
 .search-input {
   flex: 1;
   min-width: 0;
@@ -1188,21 +1149,7 @@ button { cursor: pointer; }
   flex-shrink: 0;
 }
 
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--app-text-3);
-  background: var(--app-surface-2);
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.icon-btn svg { width: 14px; height: 14px; }
 .icon-btn:hover { background: var(--app-accent-soft); color: var(--app-accent-deep); border-color: var(--app-accent-border); }
-.icon-btn--danger:hover { background: var(--app-rose-bg); color: var(--app-rose-fg); border-color: var(--app-rose-line); }
 .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .icon-btn:disabled:hover {
   color: var(--app-text-3);
@@ -1220,17 +1167,6 @@ button { cursor: pointer; }
   color: #b23b3b;
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: var(--app-scrim);
-  backdrop-filter: blur(2px);
-}
 
 .modal {
   width: 100%;
@@ -1243,39 +1179,7 @@ button { cursor: pointer; }
   animation: modal-in 0.22s ease-out;
 }
 
-@keyframes modal-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
 
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--app-border-soft);
-}
-
-.modal-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--app-heading);
-}
-
-.modal-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  color: var(--app-text-4);
-  background: transparent;
-  border: none;
-  border-radius: 8px;
-  transition: background 0.15s, color 0.15s;
-}
-.modal-close svg { width: 16px; height: 16px; }
-.modal-close:hover { background: var(--app-surface-3); color: var(--app-heading); }
 
 .modal-body {
   display: flex;
@@ -1303,17 +1207,7 @@ button { cursor: pointer; }
   border-radius: 8px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.field-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--app-text-3);
-}
 
 .field-hint {
   color: var(--app-text-5);
@@ -1321,21 +1215,6 @@ button { cursor: pointer; }
   line-height: 1.5;
 }
 
-.field-input {
-  width: 100%;
-  padding: 10px 12px;
-  font-size: 13px;
-  color: var(--app-text);
-  background: var(--app-surface-2);
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.field-input:focus {
-  border-color: var(--app-accent-strong);
-  box-shadow: 0 0 0 3px var(--app-accent-a12);
-}
 
 .field-textarea {
   resize: vertical;
@@ -1343,19 +1222,50 @@ button { cursor: pointer; }
   line-height: 1.6;
 }
 
+/* 题干里出现代码时自动切等宽字体，缩进看得见 */
+.field-textarea--code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.stem-preview {
+  padding: 12px 14px;
+  border: 1px dashed var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface-2);
+}
+
+.stem-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--app-surface-3, rgba(15, 27, 42, 0.06));
+}
+
+.stem-switch__btn {
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--app-text-4);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.stem-switch__btn.is-active {
+  color: var(--app-text);
+  background: var(--app-surface);
+  box-shadow: 0 1px 2px rgba(15, 27, 42, 0.12);
+}
+
 .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 
-.form-error {
-  font-size: 12px;
-  color: var(--app-rose-fg);
-}
 
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
-}
 
 .modal--import {
   max-width: 600px;

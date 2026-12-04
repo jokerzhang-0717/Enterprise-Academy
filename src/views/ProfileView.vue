@@ -434,6 +434,48 @@ const submitPasswordChange = async () => {
   }
 }
 
+/* 管理端超宽屏：放开单列上限，基本资料与修改密码并排，避免输入框被拉成超长条 */
+@media (min-width: 1280px) {
+  .profile-page--admin {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  .profile-page--admin > .profile-crumb,
+  .profile-page--admin > .profile-hero {
+    grid-column: 1 / -1;
+  }
+  .profile-page--admin > form.profile-card {
+    grid-column: 1;
+  }
+  .profile-page--admin > section.profile-card--password {
+    grid-column: 2;
+    align-self: start;
+  }
+
+  /* 学员端同样两栏，但保留一个可读上限，避免 1920 屏幕上单列被拉太长 */
+  .profile-page--user {
+    max-width: 96rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  .profile-page--user > .profile-crumb,
+  .profile-page--user > .profile-hero {
+    grid-column: 1 / -1;
+  }
+  .profile-page--user > form.profile-card {
+    grid-column: 1;
+  }
+  .profile-page--user > section.profile-card--password {
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
 .profile-icon {
   width: 1rem;
   height: 1rem;

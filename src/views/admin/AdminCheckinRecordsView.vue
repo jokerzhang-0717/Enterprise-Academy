@@ -402,7 +402,6 @@ const saveRecord = async () => {
 
 <style scoped>
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
 
 .admin-checkin {
   display: flex;
@@ -411,26 +410,8 @@ const saveRecord = async () => {
   min-height: 100%;
 }
 
-.page-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--app-heading);
-  letter-spacing: -0.02em;
-}
 
-.page-sub {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--app-text-4);
-}
 
 .overview-strip {
   display: grid;
@@ -438,31 +419,11 @@ const saveRecord = async () => {
   gap: 12px;
 }
 
-.overview-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 14px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-}
 
-.overview-value {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--app-heading);
-  font-variant-numeric: tabular-nums;
-}
 .overview-value--green { color: var(--app-emerald-fg); }
 .overview-value--gold  { color: var(--app-amber-fg); }
 .overview-value--red   { color: var(--app-rose-fg); }
 
-.overview-label {
-  font-size: 12px;
-  color: var(--app-text-4);
-}
 
 .filter-toolbar {
   display: grid;
@@ -479,33 +440,13 @@ const saveRecord = async () => {
   width: 100%; min-width: 0; height: 40px; color: var(--app-text-2);
   background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 10px;
 }
-.filter-date { padding-right: 10px; }
-.filter-select { padding: 0 34px 0 12px; font-size: 13px; outline: none; cursor: pointer; }
-.filter-select:focus, .filter-search:focus-within {
+.filter-date { padding-right: 10px; }.filter-select:focus, .filter-search:focus-within {
   border-color: var(--app-accent-strong); box-shadow: 0 0 0 3px var(--app-accent-a12);
-}
-.filter-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
-.search-icon { position: relative; width: 14px; height: 14px; flex: 0 0 14px; }
-.search-icon::before {
-  position: absolute; top: 0; left: 0; width: 9px; height: 9px;
-  border: 2px solid var(--app-text-4); border-radius: 50%; content: '';
-}
-.search-icon::after {
-  position: absolute; right: 0; bottom: 0; width: 6px; height: 2px;
-  background: var(--app-text-4); border-radius: 1px; content: '';
-  transform: rotate(45deg); transform-origin: right center;
-}
-.filter-search-input {
+}.filter-search-input {
   flex: 1; min-width: 0; height: 100%; font-size: 13px; color: var(--app-text);
   background: transparent; border: 0; outline: 0;
 }
-.filter-search-input::placeholder { color: var(--app-text-5); }
-.filter-clear {
-  display: inline-flex; flex: 0 0 24px; align-items: center; justify-content: center;
-  width: 24px; height: 24px; padding: 0; color: var(--app-text-4);
-  background: transparent; border: 0; border-radius: 50%;
-}
-.filter-clear:hover { color: var(--app-text-2); background: var(--app-chip); }
+.filter-search-input::placeholder { color: var(--app-text-5); }.filter-clear:hover { color: var(--app-text-2); background: var(--app-chip); }
 .filter-clear svg { width: 14px; height: 14px; }
 .filter-count {
   justify-self: end; padding: 7px 11px; font-size: 12px; font-weight: 600;
@@ -513,30 +454,8 @@ const saveRecord = async () => {
   border-radius: 999px; white-space: nowrap;
 }
 
-.table-wrap {
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  overflow-x: auto;
-}
 
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
 
-.data-table thead th {
-  padding: 12px 14px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--app-text-4);
-  text-align: left;
-  background: var(--app-surface-2);
-  border-bottom: 1px solid var(--app-border);
-  white-space: nowrap;
-}
 
 .data-table tbody td {
   padding: 12px 14px;
@@ -544,11 +463,6 @@ const saveRecord = async () => {
   border-bottom: 1px solid var(--app-border-soft);
 }
 
-.data-table tbody tr:last-child td { border-bottom: none; }
-.data-table tbody tr { cursor: pointer; }
-.data-table tbody td { transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
-.data-table tbody tr:hover td { background: var(--app-accent-soft); }
-.data-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--app-accent); }
 .data-table tbody tr:hover td,
 .data-table tbody tr:hover .cell-name,
 .data-table tbody tr:hover .cell-meta,
@@ -557,7 +471,6 @@ const saveRecord = async () => {
   color: var(--app-accent-deep);
 }
 
-.cell-muted { color: var(--app-text-4); }
 .empty-cell { padding: 28px 0; color: var(--app-text-5); text-align: center; }
 
 .mono-cell {
@@ -571,24 +484,7 @@ const saveRecord = async () => {
   align-items: center;
   gap: 10px;
   min-width: 150px;
-}
-
-.cell-avatar {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--app-accent-deep);
-  background: var(--app-accent-soft);
-  border-radius: 50%;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-.cell-avatar img {
+}.cell-avatar img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -607,20 +503,7 @@ const saveRecord = async () => {
   font-size: 11px;
   color: var(--app-text-5);
   white-space: nowrap;
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 56px;
-  padding: 3px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 9999px;
-  white-space: nowrap;
-}
-.status-pill--normal  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+}.status-pill--normal  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .status-pill--late    { color: var(--app-amber-fg); background: var(--app-amber-bg); }
 .status-pill--early   { color: var(--app-amber-fg); background: var(--app-amber-bg); }
 .status-pill--missing { color: var(--app-rose-fg); background: var(--app-rose-bg); }

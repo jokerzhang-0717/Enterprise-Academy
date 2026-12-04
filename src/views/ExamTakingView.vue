@@ -39,7 +39,7 @@
       </div>
     </header>
 
-    <div class="exam-layout">
+    <div class="exam-layout" :class="{ 'exam-layout--solo': pageError }">
 
       <div class="exam-main">
         <div v-if="pageError" class="exam-panel exam-state">
@@ -82,9 +82,9 @@
             </button>
           </div>
 
-          <h3 class="exam-question__title">
-            Q{{ currentQuestionIdx }}. {{ currentQuestion.title }}
-          </h3>
+          <div class="exam-question__title">
+            <CodeText class="exam-question__stem" :text="`Q${currentQuestionIdx}. ${currentQuestion.title}`" />
+          </div>
 
           <div v-if="currentQuestion.type === 'application'" class="exam-answer">
             <label :for="`answer-${currentQuestionIdx}`" class="exam-answer__label">
@@ -331,6 +331,7 @@ import {
 } from '../api/index.js';
 import { useConfirm } from '../composables/useConfirm.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import CodeText from '../components/CodeText.vue';
 
 const props = defineProps({
   examId: {
@@ -926,6 +927,8 @@ const showRulesHint = () => {
 @media (min-width: 1200px) {
   .exam-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
 }
+/* 加载失败/加载中没有右侧答题卡时，别留一条空列 */
+.exam-layout.exam-layout--solo { grid-template-columns: minmax(0, 1fr); }
 .exam-main {
   display: flex;
   min-width: 0;
@@ -967,6 +970,13 @@ const showRulesHint = () => {
   gap: 12px;
   padding: 48px 24px;
   text-align: center;
+}
+/* 单列状态下把这枚状态卡片收窄居中，别拉成一整条空面板 */
+.exam-layout--solo .exam-state {
+  align-self: center;
+  width: 100%;
+  max-width: 560px;
+  min-height: 240px;
 }
 .exam-state__title {
   margin: 0;
@@ -1094,6 +1104,16 @@ const showRulesHint = () => {
 }
 @media (min-width: 768px) {
   .exam-question__title { font-size: 16px; }
+}
+
+/* 题干里的代码块跟随正文，但不继承标题的字重与字号 */
+.exam-question__stem {
+  font-weight: 400;
+}
+.exam-question__stem :deep(.code-block) {
+  margin: 8px 0;
+  font-weight: 400;
+  text-align: left;
 }
 
 .exam-answer {

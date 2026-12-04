@@ -255,7 +255,7 @@
             <span class="score-chip">{{ preview.score }} 分</span>
             <span v-if="isAdded(preview)" class="preview-flag">已在本卷</span>
           </div>
-          <p class="preview-title">{{ preview.title }}</p>
+          <CodeText class="preview-title" :text="preview.title" />
           <ul v-if="(preview.options || []).length" class="preview-options">
             <li
               v-for="option in preview.options"
@@ -298,6 +298,7 @@ import { fetchAdminExam, fetchAdminQuestions, updateAdminExam, autoAssembleAdmin
 import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
+import CodeText from '../../components/CodeText.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -632,9 +633,7 @@ const goBack = () => router.push({ name: 'admin-exams' });
 </script>
 
 <style scoped>
-* { margin: 0; padding: 0; box-sizing: border-box; }
 button, input { font-family: inherit; }
-button { cursor: pointer; }
 
 .paper-page {
   display: flex;
@@ -654,16 +653,7 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.status-pill {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+}.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }
 .status-pill--scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
 .status-pill--running { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .status-pill--ended { color: var(--app-text-3); background: var(--app-surface-2); }
@@ -755,9 +745,7 @@ button { cursor: pointer; }
 }
 .type-tab:hover { color: var(--app-heading); }
 .type-tab--active { color: var(--app-accent-deep); background: var(--app-surface); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
-.search-box { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); }
-.search-icon { width: 15px; height: 15px; color: var(--app-text-4); flex: none; }
-.search-input { width: 100%; height: 34px; border: none; outline: none; background: transparent; color: var(--app-text); font-size: 13px; }
+.search-box { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); }.search-input { width: 100%; height: 34px; border: none; outline: none; background: transparent; color: var(--app-text); font-size: 13px; }
 .random-box { display: flex; align-items: center; gap: 8px; }
 .random-input { width: 62px; height: 34px; padding: 0 8px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); color: var(--app-text); font-size: 13px; text-align: center; }
 .btn--sm { padding: 7px 12px; font-size: 12px; }

@@ -17,15 +17,17 @@
         v-if="isAdmin && !examLocked"
         :current-view="currentView"
         :user="currentUser"
+        :collapsed="sidebarCollapsed"
         @select-view="handleNavigate"
-        @logout="handleLogout"
+        @toggle-collapse="toggleSidebar"
       />
       <Sidebar
         v-else-if="!examLocked"
         :current-view="currentView"
         :user="currentUser"
+        :collapsed="sidebarCollapsed"
         @select-view="handleNavigate"
-        @logout="handleLogout"
+        @toggle-collapse="toggleSidebar"
       />
 
       <div class="app-workspace">
@@ -49,6 +51,7 @@
           class="app-viewport"
           :class="{
             'app-viewport--admin': isAdmin && currentView !== 'admin-profile',
+            'app-viewport--admin-wide': isAdmin,
             'app-viewport--user': !isAdmin,
             'app-viewport--exam': examLocked,
           }"
@@ -238,7 +241,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import Sidebar from './components/Sidebar.vue';
@@ -320,6 +323,36 @@ const onViewEntered = applyPendingScroll;
 
 const mainContent = ref(null);
 const theme = ref('cyan');
+
+// 侧边栏折叠为图标态：手动选择记进 localStorage；窗口窄于 820px 时强制折叠（自动，不影响已存的选择）
+const SIDEBAR_KEY = 'emp_sidebar_collapsed';
+const readSidebarPref = () => {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const sidebarFoldedByUser = ref(readSidebarPref());
+const narrowViewport = ref(false);
+const sidebarCollapsed = computed(() => sidebarFoldedByUser.value || narrowViewport.value);
+const toggleSidebar = () => {
+  sidebarFoldedByUser.value = !sidebarFoldedByUser.value;
+  try {
+    localStorage.setItem(SIDEBAR_KEY, sidebarFoldedByUser.value ? '1' : '0');
+  } catch {
+    // 隐私模式下写不进去，本次会话仍然生效
+  }
+};
+const narrowQuery = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(max-width: 1080px)')
+  : null;
+const syncNarrowViewport = (event) => {
+  narrowViewport.value = Boolean(event.matches);
+};
+if (narrowQuery) {
+  narrowViewport.value = narrowQuery.matches;
+}
 const { isCheckedIn } = useAttendance();
 const selectedMessageId = ref('');
 const messages = useMessages();
@@ -732,6 +765,8 @@ const handlePasswordChanged = () => {
 };
 
 onMounted(async () => {
+  if (narrowQuery) narrowQuery.addEventListener('change', syncNarrowViewport);
+
   setUnauthorizedHandler(() => {
     clearLocalSession();
     // 用户自己点的退出（哪怕令牌已过期触发 401）不提示失败
@@ -742,6 +777,10 @@ onMounted(async () => {
   // 停在强制改密页时刷新页面：除了改密相关接口后端一律 403，
   // 这里不要拉业务数据，否则会被当成登录失效踢回登录页
   if (getToken() && !showForcePasswordChange.value) await bootstrapData();
+});
+
+onBeforeUnmount(() => {
+  if (narrowQuery) narrowQuery.removeEventListener('change', syncNarrowViewport);
 });
 
 const handleUpdateUser = (updatedUser) => {
@@ -1308,6 +1347,13 @@ textarea {
   padding: 0;
 }
 
+/* 管理端全宽：宽屏下内容撑满工作区，与顶栏左右对齐，不再留居中留白 */
+#app .app-viewport--admin-wide {
+  max-width: none;
+  padding-left: clamp(12px, 1.4vw, 28px);
+  padding-right: clamp(12px, 1.4vw, 28px);
+}
+
 #app .app-viewport--admin {
   display: flex;
   flex-direction: column;
@@ -1563,41 +1609,6 @@ textarea {
     background: var(--app-border-strong, #cbd5e1);
     border-radius: 999px;
   }
-  #app .admin-sidebar {
-    width: 76px;
-  }
-  #app .admin-sidebar .brand-header {
-    justify-content: center;
-    padding: 16px 8px;
-  }
-  #app .admin-sidebar .brand-text,
-  #app .admin-sidebar .nav-label,
-  #app .admin-sidebar .nav-section-label,
-  #app .admin-sidebar .admin-card-text {
-    display: none;
-  }
-  #app .admin-sidebar .nav-menu {
-    padding: 12px 8px;
-  }
-  #app .admin-sidebar .nav-item {
-    justify-content: center;
-    padding: 11px 0;
-    border-left-width: 0;
-  }
-  #app .admin-sidebar .nav-item-left {
-    gap: 0;
-  }
-  #app .admin-sidebar .sidebar-footer {
-    padding: 8px;
-  }
-  #app .admin-sidebar .admin-card {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 6px;
-  }
-  #app .admin-sidebar .logout-btn {
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 820px) {
@@ -1692,75 +1703,6 @@ textarea {
   flex: 1 0 auto;
   flex-direction: column;
   min-height: 100%;
-}
-
-@media (max-width: 1080px) and (min-width: 821px) {
-  #app .app-body--user .sidebar {
-    width: 76px;
-  }
-  #app .app-body--user .brand-header {
-    justify-content: center;
-    padding: 16px 8px;
-  }
-  #app .app-body--user .brand-text,
-  #app .app-body--user .nav-label,
-  #app .app-body--user .user-card-text {
-    display: none;
-  }
-  #app .app-body--user .nav-menu {
-    padding: 12px 8px;
-  }
-  #app .app-body--user .nav-item {
-    justify-content: center;
-    padding: 11px 0;
-  }
-  #app .app-body--user .nav-item-left {
-    gap: 0;
-  }
-  #app .app-body--user .sidebar-footer {
-    padding: 8px;
-  }
-  #app .app-body--user .user-card {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 6px;
-  }
-  #app .app-body--user .logout-btn {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 820px) {
-  #app .app-body--user .sidebar {
-    width: 64px;
-    height: 100%;
-  }
-  #app .app-body--user .brand-header {
-    justify-content: center;
-    padding: 14px 6px;
-  }
-  #app .app-body--user .brand-text,
-  #app .app-body--user .nav-label,
-  #app .app-body--user .user-card-text {
-    display: none;
-  }
-  #app .app-body--user .nav-menu {
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 6px;
-  }
-  #app .app-body--user .nav-item {
-    justify-content: center;
-    padding: 12px 0;
-  }
-  #app .app-body--user .nav-item-left { gap: 0; }
-  #app .app-body--user .sidebar-footer { padding: 6px; }
-  #app .app-body--user .user-card {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 4px;
-  }
-  #app .app-body--user .logout-btn { margin-left: 0; }
 }
 
 @media (max-width: 560px) {
