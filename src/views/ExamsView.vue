@@ -81,6 +81,11 @@
         </div>
       </div>
 
+      <div v-if="loadFailed" class="exm-error" role="alert">
+        <span>考试安排加载失败，请检查网络后重试。</span>
+        <button type="button" class="exm-error__retry" @click="loadData">重新加载</button>
+      </div>
+
       <div class="exm-cards" v-reveal-rows>
         <article
           v-for="exam in filteredExams"
@@ -98,6 +103,9 @@
             <div class="exm-card__tags">
               <span v-if="exam.status === 'in_progress'" class="exm-badge exm-badge--live">
                 {{ exam.attemptsUsed > 0 ? '可重新作答' : '考试进行中 · 可进入作答' }}
+              </span>
+              <span v-else-if="exam.status === 'available'" class="exm-badge exm-badge--live">
+                考试进行中 · 可开始作答
               </span>
               <span v-else-if="exam.status === 'not_started'" class="exm-badge exm-badge--wait">
                 未开始 · 请稍后
@@ -121,7 +129,7 @@
           <div class="exm-card__actions">
 
             <button
-              v-if="exam.status === 'in_progress'"
+              v-if="exam.status === 'in_progress' || exam.status === 'available'"
               type="button"
               class="exm-btn exm-btn--primary"
               @click.stop="$emit('start-exam', exam)"
@@ -246,8 +254,10 @@ const metrics = ref({ pendingCount: 0, inProgressCount: 0, finishedCount: 0, avg
 const certificateCount = ref(0);
 
 const filterTab = ref('all');
+const loadFailed = ref(false);
 
-onMounted(async () => {
+async function loadData() {
+  loadFailed.value = false;
   const [examsData, certificates] = await Promise.all([
     fetchExams().catch(() => null),
     fetchMyCertificates().catch(() => []),
@@ -256,13 +266,18 @@ onMounted(async () => {
     exams.value = examsData.assignments || [];
     pastExams.value = examsData.past || [];
     metrics.value = examsData.metrics || metrics.value;
+  } else {
+    // 网络/服务异常时不能表现成"没有考试安排"，否则学员会以为真的没安排。
+    loadFailed.value = true;
   }
   certificateCount.value = (certificates || []).length;
-});
+}
+
+onMounted(loadData);
 
 const examsInTab = (tab) => exams.value.filter(exam => {
-  if (tab === 'in_progress') return exam.status === 'in_progress';
-  if (tab === 'not_started') return exam.status === 'not_started' || exam.status === 'completed';
+  if (tab === 'in_progress') return exam.status === 'in_progress' || exam.status === 'available';
+  if (tab === 'not_started') return exam.status === 'not_started';
   return true;
 });
 
@@ -493,6 +508,32 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.exm-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 88, 88, 0.35);
+  background: rgba(226, 88, 88, 0.08);
+  color: #b23b3b;
+  font-size: 13px;
+}
+.exm-error__retry {
+  flex: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(226, 88, 88, 0.5);
+  background: #fff;
+  color: #b23b3b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.exm-error__retry:hover {
+  background: rgba(226, 88, 88, 0.12);
 }
 .exm-card {
   display: flex;

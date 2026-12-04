@@ -53,7 +53,7 @@
       </div>
     </section>
 
-    <form class="profile-card" novalidate @submit.prevent="saveProfile">
+    <form class="profile-card" @submit.prevent="saveProfile">
 
       <input ref="avatarInput" type="file" accept="image/*" class="profile-hidden" @change="handleAvatarChange" />
       <p v-if="avatarError" role="alert" class="profile-alert profile-alert--error">{{ avatarError }}</p>
@@ -98,8 +98,9 @@
           <small>工号由企业统一分配，不可修改</small>
         </label>
         <label class="profile-field">
-          <span>所属部门 <b>*</b></span>
-          <input v-model.trim="form.department" required maxlength="50" autocomplete="organization" placeholder="请输入所属部门" />
+          <span>所属部门</span>
+          <input :value="user.department" disabled />
+          <small>部门由管理员在组织架构中调整，个人资料里不可修改</small>
         </label>
         <label class="profile-field">
           <span>职位名称 <b>*</b></span>

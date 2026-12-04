@@ -71,10 +71,13 @@ public class AdminUserController {
   }
 
   @PostMapping("/{id}/reset-password")
-  public ApiResponse<Void> resetPassword(@PathVariable Long id,
+  public ApiResponse<Map<String, Object>> resetPassword(@PathVariable Long id,
       @Valid @RequestBody(required = false) ResetPasswordRequest request) {
-    userService.resetPassword(id, request == null ? null : request.newPassword());
-    return ApiResponse.ok();
+    String tempPassword = userService.resetPassword(id, request == null ? null : request.newPassword());
+    // 明文只在这次响应里出现一次，管理员转达员工后对方登录即被要求改密。
+    return ApiResponse.ok(Map.of(
+        "tempPassword", tempPassword,
+        "mustChangePassword", true));
   }
 
   public record UserSaveRequest(

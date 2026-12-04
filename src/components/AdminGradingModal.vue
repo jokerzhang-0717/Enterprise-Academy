@@ -133,9 +133,21 @@ const isSubjective = (type) => Number(type) === 4 || type === 'application' || t
 
 const subjectiveRows = ref([]);
 const rowKey = (row) => (row.id != null ? `a-${row.id}` : `q-${row.questionId}`);
+// type="number" 的 min/max 只是浏览器提示，不在 form 里根本不拦输入；
+// 这里把所有得分钳进 [0, 本题满分]，避免合计超过卷面分、或出现负分。
+const clampScore = (value, max) => {
+  const numeric = Number(value);
+  const limit = Number(max);
+  if (!Number.isFinite(numeric)) return 0;
+  if (!Number.isFinite(limit) || limit <= 0) return 0;
+  return Math.min(Math.max(0, numeric), limit);
+};
 const objectiveScore = computed(() => Number(selected.value?.objectiveScore || 0));
 const subjectiveTotal = computed(() =>
-  subjectiveRows.value.reduce((sum, row) => sum + Number(scores.value[rowKey(row)] || 0), 0),
+  subjectiveRows.value.reduce(
+    (sum, row) => sum + clampScore(scores.value[rowKey(row)], row.score),
+    0,
+  ),
 );
 const grandTotal = computed(() => Number((objectiveScore.value + subjectiveTotal.value).toFixed(1)));
 
@@ -152,17 +164,24 @@ const loadAttempts = async () => {
   }
 };
 
+let selectToken = 0;
+
 const selectAttempt = async (item) => {
+  // 每次切换考生都领一个令牌：慢返回的旧请求不再覆盖当前考生的答案与评分行，
+  // 否则会把按 A 的作答打的分提交到 B 的答卷上。
+  const token = ++selectToken;
   selected.value = item;
   detail.value = null;
   subjectiveRows.value = [];
   gradeError.value = '';
+  scores.value = {};
   detailLoading.value = true;
   try {
     const [data, questions] = await Promise.all([
       fetchAdminExamAttempt(item.id),
       fetchAdminQuestions(examId.value),
     ]);
+    if (token !== selectToken) return;
     detail.value = data;
 
     const answerByQuestion = new Map();
@@ -191,9 +210,10 @@ const selectAttempt = async (item) => {
     }
     scores.value = initial;
   } catch (loadError) {
+    if (token !== selectToken) return;
     gradeError.value = loadError?.message || '答卷加载失败';
   } finally {
-    detailLoading.value = false;
+    if (token === selectToken) detailLoading.value = false;
   }
 };
 
@@ -204,16 +224,33 @@ const fillFull = () => {
 };
 
 const submitGrade = async () => {
-  if (!selected.value || saving.value) return;
+  if (!selected.value || saving.value || detailLoading.value) return;
+  // 提交前再校验一次：评分行必须属于当前选中的答卷，避免串卷。
+  const attemptId = selected.value.id;
+  if (detail.value && detail.value.id != null && detail.value.id !== attemptId) {
+    gradeError.value = '答卷数据已变化，请重新选择考生后再提交';
+    return;
+  }
+  // 逐题检查：超出满分或负数直接拦下，别把 999 分提交上去污染成绩与平均分。
+  const payload = [];
+  for (const row of subjectiveRows.value) {
+    const raw = scores.value[rowKey(row)];
+    const max = Number(row.score || 0);
+    const value = Number(raw);
+    const hasValue = raw !== '' && raw !== null && raw !== undefined;
+    if (hasValue && Number.isFinite(value) && (value < 0 || value > max)) {
+      gradeError.value = `第 ${row.questionNo || ''} 题的得分必须在 0 到 ${max} 分之间`;
+      return;
+    }
+    payload.push({
+      ...(row.id != null ? { answerId: row.id } : { questionId: row.questionId }),
+      scoreGained: clampScore(raw, max),
+    });
+  }
   saving.value = true;
   gradeError.value = '';
   try {
-    await gradeAdminExamAttempt(selected.value.id, {
-      answers: subjectiveRows.value.map((row) => ({
-        ...(row.id != null ? { answerId: row.id } : { questionId: row.questionId }),
-        scoreGained: Number(scores.value[rowKey(row)] || 0),
-      })),
-    });
+    await gradeAdminExamAttempt(attemptId, { answers: payload });
     showToast('评分已提交，学员可查看最终成绩', 'success');
     selected.value = null;
     detail.value = null;

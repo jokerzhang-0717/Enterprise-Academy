@@ -53,16 +53,21 @@ emp:
     refresh-token-days: ${AUTH_REFRESH_TOKEN_DAYS:7}
     # 媒体令牌有效期（小时）：/files/view/** 的图片与视频走 HttpOnly Cookie 鉴权
     media-token-hours: ${EMP_MEDIA_TOKEN_HOURS:12}
+    # 登录失败限流：主闸门是「工号 + 来源 IP」这一对，别人拿你的工号故意输错也锁不到你
     max-login-attempts: ${AUTH_MAX_LOGIN_ATTEMPTS:5}
-    max-login-ip-attempts: ${AUTH_MAX_LOGIN_IP_ATTEMPTS:30}
+    # 单个出口 IP 的失败上限，多人共用 NAT 时留余量
+    max-login-ip-attempts: ${AUTH_MAX_LOGIN_IP_ATTEMPTS:60}
+    # 同一工号跨 IP 的失败上限（兜住换 IP 猜同一账号），阈值放宽以免被用来骚扰
+    max-login-account-attempts: ${AUTH_MAX_LOGIN_ACCOUNT_ATTEMPTS:30}
     login-window-minutes: ${AUTH_LOGIN_WINDOW_MINUTES:15}
     max-register-attempts: ${AUTH_MAX_REGISTER_ATTEMPTS:5}
     register-window-minutes: ${AUTH_REGISTER_WINDOW_MINUTES:60}
     # 仅在可信反向代理之后才信任 X-Forwarded-For / X-Real-IP，避免伪造 IP 绕过限流
     trust-forwarded-headers: ${AUTH_TRUST_FORWARDED_HEADERS:false}
-    # 演示模式允许 password_hash 为空的种子账号用 123456 登录、新建/重置账号默认 123456；
-    # 本地默认开启便于联调（启动时会打印 WARN），生产必须显式设为 false
-    demo-mode: ${EMP_DEMO_MODE:true}
+    # 演示模式只影响演示数据集与启动日志提示，不参与任何口令校验：
+    # 口令为空的账号一律无法登录，新建/重置账号固定生成一次性随机口令并强制首次登录改密。
+    # 默认关闭；仅在本机演示数据环境里显式设 EMP_DEMO_MODE=true
+    demo-mode: ${EMP_DEMO_MODE:false}
   minio:
     endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
     access-key: ${MINIO_ACCESS_KEY:zhang}

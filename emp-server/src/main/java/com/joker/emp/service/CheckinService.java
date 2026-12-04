@@ -91,6 +91,13 @@ public class CheckinService {
       exists.setStatus(now.isAfter(LocalTime.of(9, 0)) ? 2 : 1);
       checkinMapper.insert(exists);
     } else {
+      // 管理员已经给出结论的记录（迟到/缺勤/早退）不能被学员自己"补签到"覆盖掉，
+      // 否则考勤统计会被人随手改掉；要改只能由管理员在处理补录里改。
+      Integer existingStatus = exists.getStatus();
+      if (existingStatus != null && existingStatus != 1) {
+        throw new BizException("今日考勤已被标记为" + statusText(existingStatus)
+            + "，请联系管理员处理后再签到");
+      }
       exists.setCheckInTime(now);
       exists.setStatus(now.isAfter(LocalTime.of(9, 0)) ? 2 : 1);
       checkinMapper.updateById(exists);
@@ -146,6 +153,7 @@ public class CheckinService {
     record.setCheckOutTime(request.checkOutTime());
     record.setStatus(request.status() == null
         ? (request.checkInTime() == null ? 3 : 1) : request.status());
+    validateRecord(record);
     checkinMapper.insert(record);
     logService.record("user", "补录签到记录", "checkin", record.getId());
     return toItem(record);
@@ -168,9 +176,25 @@ public class CheckinService {
     if (request.checkInTime() != null) record.setCheckInTime(parseTime(request.checkInTime()));
     if (request.checkOutTime() != null) record.setCheckOutTime(parseTime(request.checkOutTime()));
     if (request.status() != null) record.setStatus(request.status());
+    validateRecord(record);
     checkinMapper.updateById(record);
     logService.record("user", "更新签到记录", "checkin", id);
     return toItem(record);
+  }
+
+  private void validateRecord(CheckinRecord record) {
+    Integer status = record.getStatus();
+    if (status == null || status < 1 || status > 4) {
+      throw new BizException("考勤状态只能是 1 正常 / 2 迟到 / 3 缺勤 / 4 早退");
+    }
+    if (record.getCheckinDate() != null && record.getCheckinDate().isAfter(LocalDate.now())) {
+      throw new BizException("签到日期不能晚于今天");
+    }
+    LocalTime in = record.getCheckInTime();
+    LocalTime out = record.getCheckOutTime();
+    if (in != null && out != null && out.isBefore(in)) {
+      throw new BizException("签退时间不能早于签到时间");
+    }
   }
 
   private LocalTime parseTime(String value) {

@@ -24,9 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-  /** 种子账号 password_hash 为空串时使用演示口令。 */
-  public static final String DEMO_PASSWORD = "123456";
-
   private final SysUserMapper userMapper;
   private final DepartmentMapper departmentMapper;
   private final PasswordEncoder passwordEncoder;
@@ -61,7 +58,7 @@ public class AuthService {
       throw BizException.forbidden("账号已被停用，请联系管理员");
     }
 
-    rateLimiter.resetLoginFailures(employeeNo);
+    rateLimiter.resetLoginFailures(employeeNo, ip);
     touch(user);
     return issueSession(user);
   }
@@ -86,19 +83,33 @@ public class AuthService {
     if (!fingerprint.equals(session.credentialFingerprint())) {
       throw BizException.unauthorized("登录状态已失效，请重新登录");
     }
+    // 一次性的临时口令不给续期：否则只要手里有刷新令牌，就能把"必须改密"无限延长，
+    // 一次性口令等于永久凭证。用户改完密码再重新登录即可。
+    if (Integer.valueOf(1).equals(user.getMustChangePassword())) {
+      throw BizException.unauthorized("请先修改初始密码，再继续使用系统");
+    }
 
     touch(user);
     return issueSession(user);
   }
 
-  /** 登出：吊销刷新令牌，并把当前访问令牌写入黑名单直到自然过期。 */
-  public void logout(String accessToken, String refreshToken) {
+  /** 登出：吊销刷新令牌与媒体令牌，并把当前访问令牌写入黑名单直到自然过期。 */
+  public void logout(String accessToken, String refreshToken, String mediaToken) {
     tokenStore.revokeRefreshToken(refreshToken);
+    blacklist(mediaToken);
     if (accessToken == null || accessToken.isBlank()) {
       return;
     }
+    blacklist(accessToken);
+  }
+
+  /** 把令牌 jti 拉黑到它自然过期为止；令牌无效/已过期就无需拉黑。 */
+  private void blacklist(String token) {
+    if (token == null || token.isBlank()) {
+      return;
+    }
     try {
-      JwtService.ParsedAccessToken parsed = jwtService.parseAccessToken(accessToken);
+      JwtService.ParsedAccessToken parsed = jwtService.parseAnyToken(token);
       long remaining = parsed.expiresAt().getEpochSecond() - Instant.now().getEpochSecond();
       tokenStore.blacklistAccessToken(parsed.jti(), Math.max(1, remaining));
     } catch (IllegalArgumentException ignored) {
@@ -173,8 +184,13 @@ public class AuthService {
     return toSafeUser(user);
   }
 
+  /**
+   * 修改自己的密码。初始/重置口令属于一次性口令，改密成功即清掉 must_change_password，
+   * 并直接换发一套新令牌（旧令牌的凭证指纹已失效，刷新也会被拒），
+   * 前端拿返回的会话继续用，不必再走一次登录。
+   */
   @Transactional
-  public void changePassword(String oldPassword, String newPassword) {
+  public Map<String, Object> changePassword(String oldPassword, String newPassword) {
     AuthUser current = AuthContext.require();
     SysUser user = userMapper.selectById(current.id());
     if (user == null) {
@@ -186,10 +202,23 @@ public class AuthService {
     if (newPassword == null || newPassword.length() < 6) {
       throw new BizException("新密码至少需要 6 位");
     }
-    SysUser update = new SysUser();
-    update.setId(user.getId());
-    update.setPasswordHash(passwordEncoder.encode(newPassword));
-    userMapper.updateById(update);
+    if (newPassword.equals(oldPassword)) {
+      throw new BizException("新密码不能与原密码相同");
+    }
+    String encoded = passwordEncoder.encode(newPassword);
+    // 读-校验-写之间隔着 BCrypt 计算，管理员若在这期间重置了口令，这里必须失败而不是覆盖：
+    // 带原哈希做条件更新（CAS），影响 0 行说明凭据已被别人改过。
+    int updated = userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+        .eq(SysUser::getId, user.getId())
+        .eq(SysUser::getPasswordHash, user.getPasswordHash())
+        .set(SysUser::getPasswordHash, encoded)
+        .set(SysUser::getMustChangePassword, 0));
+    if (updated == 0) {
+      throw new BizException(409, "密码刚被其他操作修改，请重新登录后再试");
+    }
+    user.setPasswordHash(encoded);
+    user.setMustChangePassword(0);
+    return issueSession(user);
   }
 
   public boolean matches(SysUser user, String rawPassword) {
@@ -198,8 +227,9 @@ public class AuthService {
     }
     String hash = user.getPasswordHash();
     if (hash == null || hash.isBlank()) {
-      // 仅演示模式允许种子账号使用空哈希 + 演示口令登录，生产环境必须关闭。
-      return !authProperties.isDemoMode() || !DEMO_PASSWORD.equals(rawPassword);
+      // 空口令哈希一律视为不可登录：历史导入或手工建号若留下空哈希，
+      // 不能靠"演示口令"兜底，否则等于开了一道不需要凭证的后门。
+      return true;
     }
     return !passwordEncoder.matches(rawPassword, hash);
   }
@@ -224,6 +254,7 @@ public class AuthService {
     result.put("email", user.getEmail());
     result.put("role", user.getRole());
     result.put("accountStatus", user.getAccountStatus());
+    result.put("mustChangePassword", Integer.valueOf(1).equals(user.getMustChangePassword()));
     result.put("lastActiveAt", user.getLastActiveAt());
     result.put("onboardingCompleted", user.getOnboardingCompletedAt() != null);
     result.put("onboardingCompletedAt", user.getOnboardingCompletedAt());
@@ -250,8 +281,15 @@ public class AuthService {
     return result;
   }
 
+  /**
+   * 只写活跃时间这一列。整行回写会把登录过程中读到的旧快照（口令哈希、强制改密标记）
+   * 盖回去：管理员在这几十毫秒里重置了口令，也会被登录请求静默撤销。
+   */
   private void touch(SysUser user) {
-    user.setLastActiveAt(LocalDateTime.now());
-    userMapper.updateById(user);
+    LocalDateTime now = LocalDateTime.now();
+    user.setLastActiveAt(now);
+    userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+        .eq(SysUser::getId, user.getId())
+        .set(SysUser::getLastActiveAt, now));
   }
 }

@@ -144,7 +144,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { ArrowLeft, FileCheck2, Clock } from 'lucide-vue-next';
-import { fetchExamPaper } from '../api/index.js';
+import { fetchExamPaper, fetchExams } from '../api/index.js';
 
 const props = defineProps({
   examId: { type: [String, Number], default: '' },
@@ -157,12 +157,30 @@ defineEmits(['back', 'start-exam', 'view-result']);
 const paper = ref(null);
 const loading = ref(true);
 const loadError = ref('');
+// 刷新页面 / 从成绩页进来时拿不到父组件传的 assignment，这里自己补一次，
+// 否则状态是空的，"开始考试"按钮会被当成可用。
+const remoteAssignment = ref(null);
 
 const loadDetail = async () => {
   loading.value = true;
   loadError.value = '';
   try {
-    paper.value = await fetchExamPaper(props.examId);
+    const [paperData, examList] = await Promise.all([
+      fetchExamPaper(props.examId),
+      props.assignment ? Promise.resolve(null) : fetchExams().catch(() => null),
+    ]);
+    paper.value = paperData;
+    if (!props.assignment && examList) {
+      // fetchExams() 返回 { ...data, assignments, metrics, past }，
+      // 指派列表在 assignments 里（以前读 items/records，永远为空，
+      // 于是刷新后的详情页把一场已开放的考试渲染成"暂未开放"）。
+      const items = Array.isArray(examList)
+        ? examList
+        : (examList.assignments || examList.items || examList.records || []);
+      remoteAssignment.value = items.find(
+        (item) => String(item.id ?? item.examId ?? '') === String(props.examId),
+      ) || null;
+    }
   } catch (error) {
     loadError.value = error?.message || '考核详情加载失败，请稍后重试';
   } finally {
@@ -174,7 +192,7 @@ onMounted(loadDetail);
 
 const exam = computed(() => {
   const p = paper.value || {};
-  const a = props.assignment || {};
+  const a = props.assignment || remoteAssignment.value || {};
   const questions = p.questions || [];
   return {
     ...a,
@@ -197,6 +215,7 @@ const exam = computed(() => {
 const statusText = computed(() => {
   const map = {
     in_progress: '进行中 · 可作答',
+    available: '进行中 · 可开始作答',
     not_started: '未开始',
     completed: '已完成',
   };
@@ -205,16 +224,15 @@ const statusText = computed(() => {
 
 const statusClass = computed(() => {
   const status = exam.value.status;
-  if (status === 'in_progress') return 'exd-badge--live';
+  if (status === 'in_progress' || status === 'available') return 'exd-badge--live';
   if (status === 'completed') return 'exd-badge--done';
   return 'exd-badge--wait';
 });
 
-const canStart = computed(() => {
-  const status = exam.value.status;
-  if (status === 'not_started' || status === 'completed') return false;
-  return true;
-});
+// 只有"窗口已开放且还有次数"或"已有进行中答卷"才允许进入考场；
+// 状态未知（拿到不到指派信息）时一律不给进，交给后端兜底提示。
+const canStart = computed(() =>
+  exam.value.status === 'available' || exam.value.status === 'in_progress');
 
 const startLabel = computed(() =>
   Number(exam.value.attemptsUsed) > 0 ? '重新作答' : '开始考试');

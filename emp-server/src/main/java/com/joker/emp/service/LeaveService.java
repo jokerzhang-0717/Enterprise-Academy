@@ -17,11 +17,18 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LeaveService {
+
+  /** 流水号撞唯一键后的重试上限。 */
+  private static final int FLOW_NO_MAX_RETRY = 5;
+  /** 命名锁名里的日期格式（按天分批，锁粒度足够小）。 */
+  private static final DateTimeFormatter FLOW_NO_LOCK_DATE =
+      DateTimeFormatter.ofPattern("yyyyMMdd");
 
   private final LeaveRequestMapper leaveMapper;
   private final OperationLogService logService;
@@ -87,7 +94,6 @@ public class LeaveService {
     }
     LeaveRequest leave = new LeaveRequest();
     leave.setUserId(AuthContext.userId());
-    leave.setFlowNo(nextFlowNo());
     leave.setLeaveType(request.leaveType());
     LocalDate start = request.startDate();
     LocalDate end = request.endDate() == null ? start : request.endDate();
@@ -97,9 +103,39 @@ public class LeaveService {
     leave.setReason(request.reason());
     leave.setStatus(1);
     leave.setSubmittedAt(LocalDateTime.now());
-    leaveMapper.insert(leave);
+    insertWithFlowNo(leave);
     logService.record("approve", "提交请假申请 " + leave.getFlowNo(), "leave", leave.getId());
     return detail(leave.getId());
+  }
+
+  /**
+   * 取号是"读最大号 +1"，两个人同时提交会算出同一个号，撞 uk_leave_flow_no；
+   * 而普通行锁在这张表上会 gap lock 互锁，直接抛出 "Deadlock found"（实测 6 并发 3 条 500）。
+   * 所以用 MySQL 命名锁把"取号 + 插入"这一段串起来：锁名按日期分,不阻塞别的业务，
+   * 拿不到锁就返回友好提示，唯一键依旧兜底防重复。
+   */
+  private void insertWithFlowNo(LeaveRequest leave) {
+    String lockName = "leave_flow_no:" + LocalDate.now().format(FLOW_NO_LOCK_DATE);
+    Integer locked = leaveMapper.acquireNamedLock(lockName);
+    if (locked == null || locked != 1) {
+      throw new BizException(409, "请假提交人数较多，请稍后重试");
+    }
+    try {
+      for (int attempt = 1; ; attempt++) {
+        leave.setFlowNo(nextFlowNo());
+        try {
+          leaveMapper.insert(leave);
+          return;
+        } catch (DuplicateKeyException exception) {
+          leave.setId(null);
+          if (attempt >= FLOW_NO_MAX_RETRY) {
+            throw new BizException(409, "请假单号生成冲突，请稍后重新提交");
+          }
+        }
+      }
+    } finally {
+      leaveMapper.releaseNamedLock(lockName);
+    }
   }
 
   @Transactional
@@ -153,6 +189,10 @@ public class LeaveService {
     if (!Integer.valueOf(1).equals(leave.getStatus())) {
       throw new BizException("该申请已处理");
     }
+    if (AuthContext.userId().equals(leave.getUserId())) {
+      // 审批留痕要经得起审计：自己提的假自己批，approverId 与 userId 相同等于没审批。
+      throw BizException.forbidden("不能审批自己提交的请假申请");
+    }
     leave.setStatus(status);
     leave.setApproverId(AuthContext.userId());
     leave.setApprovedAt(LocalDateTime.now());
@@ -201,12 +241,21 @@ public class LeaveService {
     if (days.compareTo(BigDecimal.valueOf(span)) > 0) {
       throw new BizException("请假天数不能超过所选日期范围");
     }
+    // leave_days 是 decimal(4,1)：1.25 会被 MySQL 静默四舍五入成 1.3，
+    // 学员看到的申请天数与审批人算的不一致，这里直接按 1 位小数拒绝。
+    if (days.stripTrailingZeros().scale() > 1) {
+      throw new BizException("请假天数最多保留 1 位小数（如 1.5 天）");
+    }
+    // decimal(4,1) 上限是 999.9，超过就落库失败
+    if (days.compareTo(BigDecimal.valueOf(999.9)) > 0) {
+      throw new BizException("请假天数不能超过 999.9 天");
+    }
     return days;
   }
 
   private String nextFlowNo() {
     String date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-    String latest = leaveMapper.selectLatestFlowNo(date);
+    String latest = leaveMapper.selectLatestFlowNoForUpdate(date);
     int next = 1;
     if (latest != null) {
       int dash = latest.lastIndexOf('-');

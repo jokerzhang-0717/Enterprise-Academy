@@ -23,7 +23,7 @@ public class SysUser {
   /** 工号，登录账号 */
   private String employeeNo;
 
-  /** 口令散列；演示种子为空串（空串时默认口令为 123456） */
+  /** 口令散列（BCrypt）；为空串表示该账号没有可用口令，任何密码都登不进来 */
   @JsonIgnore
   private String passwordHash;
 
@@ -50,6 +50,9 @@ public class SysUser {
 
   /** 1 正常 2 禁用 */
   private Integer accountStatus;
+
+  /** 1 表示下次登录必须先改密（初始口令/管理员重置后的临时口令） */
+  private Integer mustChangePassword;
 
   /** 最近活跃时间 */
   private LocalDateTime lastActiveAt;

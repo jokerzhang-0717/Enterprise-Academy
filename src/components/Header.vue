@@ -60,7 +60,7 @@
       >
 
         <span :class="['icon-check', isCheckedIn ? 'icon-check--blue' : 'icon-check--white']">✓</span>
-        <span class="checkin-label">{{ isCheckedIn ? '今日培训已签到' : '立即打卡签到' }}</span>
+        <span class="checkin-label">{{ isCheckedIn ? '今日培训已签到' : '去考勤页签到' }}</span>
       </button>
 
       <button
@@ -110,12 +110,12 @@
 
           <div class="avatar">
             <img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" class="avatar-img" />
-            <span v-else>{{ user.name.charAt(0) }}</span>
+            <span v-else>{{ (user.name || '?').charAt(0) }}</span>
           </div>
 
           <div class="user-info">
             <div class="user-name">
-              {{ user.name }}
+              {{ user.name || '未命名用户' }}
               <span v-if="isAdmin" class="admin-tag">管理端</span>
 
               <span class="icon-arrow-down"></span>

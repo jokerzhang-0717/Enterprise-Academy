@@ -63,7 +63,7 @@
           <Close />
         </button>
       </div>
-      <span class="toolbar-result">{{ filteredQuestions.length }} 道题</span>
+      <span class="toolbar-result">{{ totalQuestions }} 道题</span>
     </div>
 
     <div class="question-list">
@@ -109,13 +109,15 @@
           ><Delete /></button>
         </div>
       </article>
-      <p v-if="!filteredQuestions.length" class="empty-tip">没有匹配的题目,点击右上角「新增题目」添加。</p>
+      <p v-if="pageError" class="empty-tip empty-tip--error">{{ pageError }}</p>
+      <p v-else-if="!filteredQuestions.length" class="empty-tip">没有匹配的题目,点击右上角「新增题目」添加。</p>
     </div>
 
     <AdminPager
       v-model:page="page"
-      :total="filteredQuestions.length"
+      :total="totalQuestions"
       :total-pages="totalPages"
+      :jumpable="totalPages > 5"
     />
 
     <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
@@ -393,11 +395,13 @@ const page = ref(1);
 const totalQuestions = ref(0);
 const pagedQuestions = ref([]);
 const loadingPage = ref(false);
+const pageError = ref('');
 const totalPages = computed(() => Math.max(1, Math.ceil(totalQuestions.value / PAGE_SIZE)));
 const filteredQuestions = computed(() => pagedQuestions.value);
 
 const reloadPage = async () => {
   loadingPage.value = true;
+  pageError.value = '';
   try {
     const scope = examFilter.value === PUBLIC_SCOPE
       ? { standalone: true }
@@ -412,17 +416,25 @@ const reloadPage = async () => {
     totalQuestions.value = result.total;
     pagedQuestions.value = result.records;
     stats.value = await fetchAdminQuestionStats(scope).catch(() => stats.value);
-  } catch {
+  } catch (error) {
     pagedQuestions.value = [];
     totalQuestions.value = 0;
+    // 静默清空会表现成"题库是空的"，必须让管理员知道是加载失败。
+    pageError.value = error?.message || '题库加载失败，请重试';
+    showToast(pageError.value, 'error');
   } finally {
     loadingPage.value = false;
   }
 };
 
 const resetPage = () => {
-  page.value = 1;
-  reloadPage();
+  // 换筛选条件时回到第 1 页；页码真的变了就交给 page 的 watch 去刷新，
+  // 否则（原本就在第 1 页）自己刷——两条路径只发一次请求。
+  if (page.value === 1) {
+    reloadPage();
+  } else {
+    page.value = 1;
+  }
 };
 watch([typeFilter, keyword, examFilter], resetPage);
 watch(page, () => reloadPage());
@@ -461,6 +473,8 @@ const needOptions = computed(() => form.value.type !== 'application');
 const openAdd = () => {
   editingId.value = null;
   formError.value = '';
+  // 看过锁定题后必须复位，否则"新增题目"会继承只读状态、填不了任何内容
+  readonlyView.value = false;
   form.value = emptyForm();
   modalOpen.value = true;
 };
@@ -503,6 +517,7 @@ const openEdit = (q) => {
 const closeModal = () => {
   modalOpen.value = false;
   formError.value = '';
+  readonlyView.value = false;
 };
 
 const switchType = () => {
@@ -584,7 +599,7 @@ const saveQ = async () => {
       await createAdminQuestion(payload);
     }
     await loadQuestions();
-    await loadExams();
+    await Promise.all([reloadPage(), loadExams()]);
     closeModal();
   } catch (err) {
     formError.value = err?.message || '保存题目失败，请重试。';
@@ -613,6 +628,7 @@ const removeQ = (q) => {
       try {
         await deleteAdminQuestion(q.numericId ?? q.id);
         await loadQuestions();
+        await reloadPage();
         showToast('题目已删除', 'success');
       } catch (err) {
         showToast(err?.message || '删除题目失败', 'error');
@@ -837,6 +853,7 @@ const confirmImport = async () => {
   }
   await loadQuestions();
   importing.value = false;
+  await reloadPage();
 
   const done = parsedList.value.length - failures.length;
   if (failures.length) {
@@ -1198,6 +1215,9 @@ button { cursor: pointer; }
   text-align: center;
   font-size: 13px;
   color: var(--app-text-5);
+}
+.empty-tip--error {
+  color: #b23b3b;
 }
 
 .modal-backdrop {

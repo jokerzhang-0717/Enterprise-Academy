@@ -25,7 +25,7 @@
         <span class="overview-label">已撤销</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value">8</span>
+        <span class="overview-value">{{ monthlyIssuedCount }}</span>
         <span class="overview-label">本月新增</span>
       </div>
     </div>
@@ -174,9 +174,10 @@
             <select v-model="form.learnerId" class="field-input">
               <option value="" disabled>请选择学员</option>
               <option
-                v-for="learner in learners"
+                v-for="learner in learnerOptions"
                 :key="learner.id"
                 :value="learner.numericId ?? learner.id"
+                :disabled="learner.disabled"
               >
                 {{ learner.name }} ({{ learner.employeeId }} · {{ learner.department }})
               </option>
@@ -274,10 +275,32 @@ const certificates = computed(() => adminStore.certificates);
 const categoryLabel = (category) => category || '未分类';
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
-const learners = computed(() => adminStore.users);
+// 发证对象只能是"在册学员"：管理员自己、停用账号都不该出现在「请选择学员」里。
+const learners = computed(() => (adminStore.users || [])
+  .filter((user) => user.role === 'learner' && user.status === 'active'));
+
+// 编辑历史证书时，持证人可能已经停用、不在候选列表里：补一条禁用选项，
+// 否则下拉显示空白，表单却仍带着旧 userId 保存，容易把证书改到"看不见的人"身上。
+const learnerOptions = computed(() => {
+  const list = learners.value;
+  const current = form.value.learnerId;
+  if (!current || list.some((user) => (user.numericId ?? user.id) === current)) {
+    return list;
+  }
+  return [...list, {
+    id: `legacy-${current}`,
+    numericId: current,
+    name: `${form.value.holder || '原持证人'}（已停用或不在列表）`,
+    employeeId: '—',
+    department: '',
+    disabled: true,
+  }];
+});
 
 const templates = ref([]);
 onMounted(async () => {
+  // 证书列表是登录快照，别的标签页改了数据这里看不到，进页面先拉一次。
+  loadCertificates().catch(() => {});
   templates.value = await fetchAdminCertificateTemplates().catch(() => []) || [];
 });
 const availableCategories = computed(() => [...new Set([
@@ -338,6 +361,20 @@ watch([statusFilter, issuerFilter, keyword], resetPage);
 const issuedCount = computed(() => certificates.value.filter(c => c.status === 'issued').length);
 const pendingCount = computed(() => certificates.value.filter(c => c.status === 'pending').length);
 const revokedCount = computed(() => certificates.value.filter(c => c.status === 'revoked').length);
+
+/*
+  原来这里写死 8：概览上的「本月新增」既不随数据变化，也和下面的表格对不上。
+  现在按 issueDate 落在当月来算（只统计已发放/待发放，撤销的不算"新增"）。
+*/
+const monthlyIssuedCount = computed(() => {
+  const now = new Date();
+  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return certificates.value.filter((c) => {
+    if (c.status === 'revoked') return false;
+    const issueDate = String(c.issueDate || '');
+    return issueDate.startsWith(monthPrefix);
+  }).length;
+});
 
 const statusLabelMap = {
   issued: '已发放',

@@ -39,8 +39,8 @@ public class JwtService {
           "emp.jwt.secret 仍是仓库内置的示例密钥，任何人都能伪造令牌；请改用 EMP_JWT_SECRET 提供独立密钥");
     }
     if (authProperties.isDemoMode()) {
-      log.warn("演示模式已开启：password_hash 为空的账号可用演示口令 123456 登录，"
-          + "新建/重置账号未填写密码时也会使用 123456；生产环境请设置 EMP_DEMO_MODE=false");
+      log.warn("演示模式已开启：当前按演示数据环境运行（不影响口令校验，口令为空的账号一律无法登录，"
+          + "新建/重置账号固定生成一次性随机口令并强制首次登录改密）；真实部署请去掉 EMP_DEMO_MODE=true");
     }
     byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
     if (bytes.length < 32) {
@@ -117,6 +117,15 @@ public class JwtService {
   /** 仅接受 typ=media 的媒体令牌，防止把访问令牌与媒体令牌混用。 */
   public ParsedAccessToken parseMediaToken(String token) {
     return parse(token, MEDIA_TOKEN_TYPE);
+  }
+
+  /** 登出时用：不关心令牌类型，只要能解出 jti 就能把它拉黑。 */
+  public ParsedAccessToken parseAnyToken(String token) {
+    try {
+      return parse(token, TOKEN_TYPE);
+    } catch (IllegalArgumentException ex) {
+      return parse(token, MEDIA_TOKEN_TYPE);
+    }
   }
 
   private ParsedAccessToken parse(String token, String expectedType) {

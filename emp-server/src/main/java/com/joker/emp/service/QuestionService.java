@@ -26,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class QuestionService {
 
+  /** 单页最大条数：与 MybatisPlusConfig 的 maxLimit 保持一致，避免一次拉全库。 */
+  private static final int MAX_PAGE_SIZE = 200;
+
   private final ExamQuestionMapper questionMapper;
   private final QuestionOptionMapper optionMapper;
   private final ExamMapper examMapper;
@@ -64,12 +67,16 @@ public class QuestionService {
         .orderByAsc(ExamQuestion::getQuestionNo)
         .orderByAsc(ExamQuestion::getId);
 
-    boolean paged = page != null && size != null && page > 0 && size > 0;
+    // 只要显式传了 page / size 就按分页处理；非法值（0、负数）取默认值，
+    // 否则会退化成“返回全量”，一次请求就可能把整个题库拉出来。
+    boolean paged = page != null || size != null;
+    int pageNo = page == null || page < 1 ? 1 : page;
+    int pageSize = size == null || size < 1 ? 10 : Math.min(size, MAX_PAGE_SIZE);
     List<ExamQuestion> questions;
     long total;
     if (paged) {
       var mp = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<ExamQuestion>(
-          page, size);
+          pageNo, pageSize);
       var result = questionMapper.selectPage(mp, wrapper);
       questions = result.getRecords();
       total = result.getTotal();
@@ -90,7 +97,7 @@ public class QuestionService {
           return item;
         })
         .toList();
-    return new PageResult(total, paged ? page : 1, paged ? size : (int) total, records);
+    return new PageResult(total, paged ? pageNo : 1, paged ? pageSize : (int) total, records);
   }
 
   public record PageResult(long total, int page, int size, List<Map<String, Object>> records) {
@@ -168,12 +175,21 @@ public class QuestionService {
     if (examChanged && requestedExamId != null) {
       assertExamEditable(requestedExamId);
     }
+    if (examChanged && requestedExamId == null) {
+      assertRetractable(id, previousExamId);
+    }
     apply(question, request);
     questionMapper.updateById(question);
     if (request.options() != null) {
       saveOptions(id, request.options());
     }
     if (examChanged) {
+      if (requestedExamId == null) {
+        // updateById 默认忽略 null 字段，撤题（examId=0）必须显式置空，否则接口成功但题目还挂在卷上。
+        questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
+            .eq(ExamQuestion::getId, id)
+            .set(ExamQuestion::getExamId, null));
+      }
       refreshExamSnapshot(previousExamId);
     }
     refreshExamSnapshot(question.getExamId());
@@ -186,11 +202,19 @@ public class QuestionService {
     ExamQuestion question = requireQuestion(id);
     Long examId = question.getExamId();
     assertSourceExamEditable(examId);
-    optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
-        .eq(QuestionOption::getQuestionId, id));
+    // 题目是逻辑删除，选项保留：题目被恢复（退题回题库、从备份找回）时题干与选项仍然配套，
+    // 否则会留下"有题干没选项"的坏数据。物理删除副本时才需要连选项一起删（见 detachFromExam）。
     questionMapper.deleteById(id);
     refreshExamSnapshot(examId);
     logService.record("exam", "删除题目：" + truncate(question.getTitle()), "question", id);
+  }
+
+  /**
+   * 撤题（examId=0）前置校验：已发布（或已有作答）的试卷锁定，撤题会在 update() 里被拦下；
+   * 草稿卷允许撤题后暂时不足 100 分，发布时会再检查，所以这里不再硬拦。
+   */
+  private void assertRetractable(Long questionId, Long examId) {
+    // 保留方法以便将来扩展（例如提醒草稿卷当前总分），当前无需拦截。
   }
 
   @Transactional
@@ -211,9 +235,11 @@ public class QuestionService {
     BigDecimal selectedTotalScore = selected.stream()
         .map(question -> question.getScore() == null ? BigDecimal.ZERO : question.getScore())
         .reduce(BigDecimal.ZERO, BigDecimal::add);
-    if (selectedTotalScore.compareTo(BigDecimal.valueOf(100)) != 0) {
-      throw new BizException("试卷总分必须恰好为 100 分，当前为 "
-          + selectedTotalScore.stripTrailingZeros().toPlainString() + " 分");
+    // 组卷不再强制"必须恰好 100 分"：草稿卷可以先存半成品，
+    // 真正卡住的是"发布"这一步（ExamService.validateStatus），那里会要求 100 分 + 有题目。
+    if (selectedTotalScore.compareTo(BigDecimal.valueOf(100)) > 0) {
+      throw new BizException("试卷总分不能超过 100 分，当前为 "
+          + selectedTotalScore.stripTrailingZeros().toPlainString() + " 分，请减少题目");
     }
 
     List<ExamQuestion> current = questionsOf(examId);
@@ -249,13 +275,95 @@ public class QuestionService {
 
     for (ExamQuestion oldQuestion : current) {
       if (!retainedIds.contains(oldQuestion.getId())) {
-        optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
-            .eq(QuestionOption::getQuestionId, oldQuestion.getId()));
+        // 被替换下来的题目只逻辑删除，选项保留：日后若要恢复这道题，题干与选项仍然配套。
         questionMapper.deleteById(oldQuestion.getId());
       }
     }
     // 组卷完成后回写考试满分，避免 exam.total_score 与题目分值合计不一致
     refreshExamSnapshot(examId);
+  }
+
+  /**
+   * 自动抽题组卷：从公共题库按题型数量随机抽题。
+   * <ul>
+   *   <li>指定了各题型数量时按数量抽；没指定的题型不抽。</li>
+   *   <li>抽完若总分不足目标分（默认 100），继续随机补客观题（分值不会超过剩余额度）。</li>
+   *   <li>凑不满目标分不算失败：草稿卷允许总分不足，发布前会再拦一次。</li>
+   * </ul>
+   */
+  @Transactional
+  public Map<String, Object> autoAssemble(Long examId, int singles, int multiples, int judges,
+      int essays, int targetScore) {
+    if (examId == null) {
+      throw new BizException("请先保存考试再抽题");
+    }
+    assertExamEditable(examId);
+    int target = targetScore <= 0 ? 100 : Math.min(targetScore, 100);
+    if (singles < 0 || multiples < 0 || judges < 0 || essays < 0) {
+      throw new BizException("抽题数量不能为负数");
+    }
+    List<ExamQuestion> pool = new ArrayList<>(questionMapper.selectList(
+        Wrappers.<ExamQuestion>lambdaQuery().isNull(ExamQuestion::getExamId)));
+    if (pool.isEmpty()) {
+      throw new BizException("公共题库里还没有题目，请先在「题库管理」新增题目");
+    }
+    Map<Integer, java.util.Deque<ExamQuestion>> byType = new LinkedHashMap<>();
+    java.util.Collections.shuffle(pool);
+    for (ExamQuestion question : pool) {
+      byType.computeIfAbsent(question.getType() == null ? 1 : question.getType(),
+          key -> new java.util.ArrayDeque<>()).addLast(question);
+    }
+
+    List<ExamQuestion> picked = new ArrayList<>();
+    BigDecimal total = BigDecimal.ZERO;
+    int[][] demand = {{1, singles}, {2, multiples}, {3, judges}, {4, essays}};
+    for (int[] item : demand) {
+      java.util.Deque<ExamQuestion> queue = byType.get(item[0]);
+      int need = item[1];
+      while (need-- > 0 && queue != null && !queue.isEmpty()) {
+        ExamQuestion question = queue.pollFirst();
+        picked.add(question);
+        total = total.add(scoreOf(question));
+      }
+    }
+    if (total.compareTo(BigDecimal.valueOf(target)) > 0) {
+      throw new BizException("所选题型题目合计 " + total.stripTrailingZeros().toPlainString()
+          + " 分，已超过目标 " + target + " 分，请减少数量");
+    }
+    // 不足目标分：继续从剩余客观题里补，优先挑分值大但不超过剩余额度的，抽满更稳。
+    List<ExamQuestion> rest = new ArrayList<>();
+    for (java.util.Deque<ExamQuestion> queue : byType.values()) {
+      rest.addAll(queue);
+    }
+    rest.sort((a, b) -> scoreOf(b).compareTo(scoreOf(a)));
+    for (ExamQuestion question : rest) {
+      BigDecimal remaining = BigDecimal.valueOf(target).subtract(total);
+      if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+        break;
+      }
+      BigDecimal score = scoreOf(question);
+      if (score.compareTo(BigDecimal.ZERO) > 0 && score.compareTo(remaining) <= 0) {
+        picked.add(question);
+        total = total.add(score);
+      }
+    }
+    if (picked.isEmpty()) {
+      throw new BizException("按当前题型数量没有抽到任何题目，请填写要抽取的数量");
+    }
+
+    replaceExamQuestions(examId, picked.stream().map(ExamQuestion::getId).toList());
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("questionCount", picked.size());
+    result.put("totalScore", total);
+    result.put("targetScore", target);
+    result.put("isFullScore", total.compareTo(BigDecimal.valueOf(100)) == 0);
+    result.put("shortage", BigDecimal.valueOf(100).subtract(total).max(BigDecimal.ZERO));
+    return result;
+  }
+
+  private BigDecimal scoreOf(ExamQuestion question) {
+    return question.getScore() == null ? BigDecimal.ZERO : question.getScore();
   }
 
   private void assertExamEditable(Long examId) {
@@ -316,8 +424,7 @@ public class QuestionService {
           : publicFingerprints.contains(
               fingerprint(question, currentOptions.getOrDefault(question.getId(), List.of())));
       if (duplicated) {
-        optionMapper.delete(Wrappers.<QuestionOption>lambdaQuery()
-            .eq(QuestionOption::getQuestionId, question.getId()));
+        // 题库里已有同一道题，这份副本只逻辑删除；选项一并保留，避免留下"有题干没选项"的坏数据。
         questionMapper.deleteById(question.getId());
         continue;
       }
@@ -493,9 +600,20 @@ public class QuestionService {
     BigDecimal totalScore = questions.stream()
         .map(question -> question.getScore() == null ? BigDecimal.ZERO : question.getScore())
         .reduce(BigDecimal.ZERO, BigDecimal::add);
-    // 题库侧改题/删题同样必须维持满分 100，避免静默破坏试卷约束
-    if (totalScore.compareTo(BigDecimal.valueOf(100)) != 0) {
+    /*
+      只有"已发布/已结束"的试卷才要求恰好 100 分（此时改动会直接改到考生看到的卷面）；
+      草稿卷允许暂时不足 100 分，方便边建边调，发布时 ExamService 会再校验一次。
+    */
+    boolean locked = Integer.valueOf(2).equals(exam.getStatus())
+        || Integer.valueOf(3).equals(exam.getStatus())
+        || attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+            .eq(ExamAttempt::getExamId, examId)) > 0;
+    if (locked && totalScore.compareTo(BigDecimal.valueOf(100)) != 0) {
       throw new BizException("试卷总分必须恰好为 100 分，当前为 "
+          + totalScore.stripTrailingZeros().toPlainString() + " 分");
+    }
+    if (totalScore.compareTo(BigDecimal.valueOf(100)) > 0) {
+      throw new BizException("试卷总分不能超过 100 分，当前为 "
           + totalScore.stripTrailingZeros().toPlainString() + " 分");
     }
     Exam update = new Exam();

@@ -226,6 +226,13 @@
       :user-name="currentUser?.name || ''"
       @completed="handleOnboardingCompleted"
     />
+
+    <ForcePasswordChange
+      v-if="showForcePasswordChange"
+      :user-name="currentUser?.name || ''"
+      @changed="handleForcePasswordChange"
+      @logout="handleLogout"
+    />
   </div>
   </Transition>
 </template>
@@ -240,6 +247,7 @@ import Header from './components/Header.vue';
 import ToastStack from './components/ToastStack.vue';
 import CertificateModal from './components/CertificateModal.vue';
 import OnboardingGate from './components/OnboardingGate.vue';
+import ForcePasswordChange from './components/ForcePasswordChange.vue';
 
 import HomeView from './views/HomeView.vue';
 import CoursesView from './views/CoursesView.vue';
@@ -369,9 +377,11 @@ watch(
       nextView = 'exam-taking';
     }
     // 路由没带考试 ID（刷新或直达 /exams/taking）时，从 sessionStorage 恢复，
-    // 否则试卷请求会拼成 /api/exams//paper 而 404
-    if (nextView === 'exam-taking' && !route.params.examId && !route.query.examId) {
-      selectedExamId.value = readStoredExamId();
+    // 否则试卷请求会拼成 /api/exams//paper 而 404。
+    // 注意：恢复值必须留到下面统一赋值时再用，否则会被空路由参数覆盖掉。
+    let nextExamId = String(route.params.examId || route.query.examId || '');
+    if (nextView === 'exam-taking' && !nextExamId) {
+      nextExamId = readStoredExamId();
     }
     const viewGroup = (name) => (name === 'exam-result' ? 'exams' : name);
     const leavingView = currentView.value;
@@ -383,7 +393,7 @@ watch(
     currentView.value = nextView;
     selectedCourseId.value = String(route.params.courseId || '');
     selectedMessageId.value = String(route.params.messageId || '');
-    selectedExamId.value = String(route.params.examId || route.query.examId || '');
+    selectedExamId.value = nextExamId;
     searchTargetId.value = String(route.query.searchTargetId || '');
     if (viewChanged && !searchTargetId.value) {
       const detailToParent = {
@@ -602,8 +612,16 @@ const handleOpenMessage = (messageId) => {
 const isAdmin = computed(() => currentUser.value?.role === 'admin');
 
 const showOnboardingGate = computed(() =>
-  currentUser.value?.role === 'learner' && currentUser.value?.onboardingCompleted !== true
+  currentUser.value?.role === 'learner'
+  && currentUser.value?.onboardingCompleted !== true
+  && !showForcePasswordChange.value
 );
+
+/**
+ * 管理员下发的一次性口令：首登必须先改密，改完才放行其它页面。
+ * 这里用"全屏遮罩"而不是路由跳转，避免用户绕过地址栏直接进别的页面。
+ */
+const showForcePasswordChange = computed(() => currentUser.value?.mustChangePassword === true);
 
 const loadSearchData = async () => {
   if (isAdmin.value) return;
@@ -657,6 +675,23 @@ const handleLoginSuccess = (payload) => {
     ? requestedPath
     : locationForView(landingView(user));
   router.replace(destination);
+  // 一次性口令还没改：后端会拦掉除改密/个人信息外的接口，
+  // 这时候去拉首页数据只会满屏 403，等改密完成再引导一次。
+  if (!user.mustChangePassword) bootstrapData();
+};
+
+const handleForcePasswordChange = (session) => {
+  if (session?.token) {
+    setToken(session.token);
+    setRefreshToken(session.refreshToken || '');
+  }
+  currentUser.value = {
+    ...currentUser.value,
+    ...(session?.user || {}),
+    mustChangePassword: false,
+  };
+  setStoredUser(currentUser.value);
+  showToast('密码已更新，请牢记新密码', 'success');
   bootstrapData();
 };
 
@@ -694,7 +729,9 @@ onMounted(async () => {
     router.replace({ name: 'login' });
   });
 
-  if (getToken()) await bootstrapData();
+  // 停在强制改密页时刷新页面：除了改密相关接口后端一律 403，
+  // 这里不要拉业务数据，否则会被当成登录失效踢回登录页
+  if (getToken() && !showForcePasswordChange.value) await bootstrapData();
 });
 
 const handleUpdateUser = (updatedUser) => {
@@ -708,13 +745,25 @@ const handleOnboardingCompleted = (patch) => {
   showToast('入职手册已阅读完成，欢迎开始学习！', 'success');
 };
 
-const handleOpenCertificate = (certId) => {
-  const found = searchCertificates.value.find((certificate) => certificate.id === String(certId));
-  if (!found) {
-    showToast('没有找到这张已发放的证书。', 'error');
+const handleOpenCertificate = async (certId) => {
+  const key = String(certId);
+  const cached = searchCertificates.value.find((certificate) => certificate.id === key);
+  if (cached) {
+    selectedCert.value = cached;
     return;
   }
-  selectedCert.value = found;
+  // 搜索快照是登录时抓的：管理员新发的证书不会在里面，凭 id 现拉一次再预览。
+  try {
+    const fresh = await fetchMyCertificates();
+    const found = (fresh || []).find((certificate) => String(certificate.id) === key);
+    if (found) {
+      selectedCert.value = found;
+      return;
+    }
+  } catch {
+    /* 拉取失败按"找不到"提示 */
+  }
+  showToast('没有找到这张已发放的证书。', 'error');
 };
 
 const handleViewExam = (exam) => {

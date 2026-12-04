@@ -46,9 +46,9 @@
 
 | 层级 | 技术 |
 | --- | --- |
-| 前端 | Vue 3.5、Vue Router 4.6、Vite 8、原生 CSS（手写工具类）、Element Plus Icons、Lucide Vue |
-| 后端 | Spring Boot 3.0、MyBatis-Plus 3.5、JWT（JJWT 0.12）、BCrypt |
-| 数据库 | MySQL 8.0（InnoDB / utf8mb4） |
+| 前端 | Vue 3.5、Vue Router 4.6、Vite 8、Element Plus 、Lucide Vue |
+| 后端 | Spring Boot 3.0、MyBatis-Plus 3.5、JWT、BCrypt |
+| 数据库 | MySQL 8.0 |
 | 缓存 / 会话 | Redis（API 读缓存、学习计时会话） |
 | 文件存储 | MinIO（S3 兼容对象存储） |
 | 构建 | npm / Vite、Maven |
@@ -261,10 +261,11 @@ Authorization: Bearer <token>
 | `EMP_JWT_EXPIRE_MINUTES` | `15` | 访问令牌有效期（分钟） |
 | `EMP_MEDIA_TOKEN_HOURS` | `12` | 媒体令牌有效期（小时）：登录后以 HttpOnly Cookie 下发，供 `/files/view/**` 的图片、视频、附件鉴权 |
 | `EMP_ALLOWED_ORIGINS` | 空（仅本机 3000/5173） | 允许跨域的前端地址，逗号分隔；生产按实际域名配置 |
-| `EMP_DEMO_MODE` | `true` | 本地默认开启以便直接启动；生产必须显式设为 `false`，并配合独立的 `EMP_JWT_SECRET` |
+| `EMP_DEMO_MODE` | `false` | 演示数据环境标记，默认关闭；不参与口令校验（空的 `password_hash` 一律无法登录，新建/重置账号发一次性随机口令并强制首登改密），开启后只多打一条启动 WARN |
 | `AUTH_REFRESH_TOKEN_DAYS` | `7` | 刷新令牌有效期（天） |
-| `AUTH_MAX_LOGIN_ATTEMPTS` | `5` | 同一工号在窗口期内允许的登录失败次数 |
-| `AUTH_MAX_LOGIN_IP_ATTEMPTS` | `30` | 同一 IP 在窗口期内允许的登录失败次数 |
+| `AUTH_MAX_LOGIN_ATTEMPTS` | `5` | 同一「工号 + 来源 IP」在窗口期内允许的登录失败次数（主闸门，别人拿你的工号输错不会锁住你） |
+| `AUTH_MAX_LOGIN_IP_ATTEMPTS` | `60` | 同一 IP 在窗口期内允许的登录失败次数（多人共用出口 IP 时留余量） |
+| `AUTH_MAX_LOGIN_ACCOUNT_ATTEMPTS` | `30` | 同一工号跨 IP 的登录失败次数上限（兜住换 IP 猜同一账号） |
 | `AUTH_LOGIN_WINDOW_MINUTES` | `15` | 登录失败计数窗口（分钟） |
 | `AUTH_MAX_REGISTER_ATTEMPTS` | `5` | 同一 IP 在窗口期内允许的注册次数 |
 | `AUTH_REGISTER_WINDOW_MINUTES` | `60` | 注册限流窗口（分钟） |
@@ -414,7 +415,7 @@ mvn test
 
 上线前至少完成以下加固：
 
-- [ ] 保持 `EMP_DEMO_MODE=false`；种子账号已写入 BCrypt 哈希，关闭后仍可用 `123456` 登录，但上线后必须逐个改密。
+- [ ] 保持 `EMP_DEMO_MODE=false`（现在也是默认值）；种子账号已写入 BCrypt 哈希，仍可用 `123456` 登录，上线后必须逐个改密 —— 管理员在「学员名单」重置密码时会生成一次性口令，对方首登必须改成自己的密码。
 - [ ] 通过环境变量覆盖 `EMP_JWT_SECRET`（随机 ≥32 字节，必填）、`MYSQL_PASSWORD`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`。缺少 `EMP_JWT_SECRET` 或仍用旧示例密钥都会直接启动失败。
 - [ ] 保持 `MINIO_PUBLIC_READ=false`；`/files/view/**` 已改为需要登录态（浏览器走登录下发的 HttpOnly 媒体 Cookie，接口调用走 Bearer），敏感文件仍建议改用短时预签名 URL，不要把 MinIO 控制台暴露到公网。
 - [ ] 确认前端与后端同源或经由同域反向代理（`/api` 反代到后端），否则 `<img>/<video>` 不会带上媒体 Cookie。

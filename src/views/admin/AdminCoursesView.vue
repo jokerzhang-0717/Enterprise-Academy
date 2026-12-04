@@ -237,7 +237,7 @@
           <p v-if="formError" class="form-error">{{ formError }}</p>
           <div class="modal-actions">
             <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建课程') }}</button>
+            <button type="submit" class="btn btn--primary" :disabled="saving || loadingDetail">{{ loadingDetail ? '目录加载中…' : (saving ? '保存中…' : (editingId ? '保存修改' : '创建课程')) }}</button>
           </div>
         </form>
       </div>
@@ -370,6 +370,8 @@ const form = ref({
 });
 
 let savedSyllabus = [];
+// 目录加载的请求令牌：只认最后一次打开的课程，避免旧响应覆盖当前表单。
+let editToken = 0;
 
 const lessonCount = computed(() => form.value.syllabus.length);
 
@@ -400,6 +402,8 @@ const resolveCategoryId = async (label) => {
 const toEditorLessons = (lessons = []) => lessons.map(ls => ({ ...ls }));
 
 const openCreate = () => {
+  editToken += 1;
+  loadingDetail.value = false;
   editingId.value = null;
   formError.value = '';
   savedSyllabus = [];
@@ -412,6 +416,10 @@ const openCreate = () => {
 };
 
 const openEdit = async (course) => {
+  // 领一个令牌：连点两门课的「编辑」时，先发出去的那次请求可能后回来。
+  // 旧响应若无条件写 form.syllabus，就会把 A 课的分集带到 B 课的保存里，
+  // 结果按 B 的 id 去改 A 的 lessonId、还会删掉 B 自己的分集。
+  const token = ++editToken;
   editingId.value = course.id;
   formError.value = '';
   savedSyllabus = [];
@@ -430,17 +438,22 @@ const openEdit = async (course) => {
   loadingDetail.value = true;
   try {
     const detail = await fetchAdminCourse(course.numericId ?? course.id);
+    if (token !== editToken || editingId.value !== course.id) return;
     const lessons = toEditorLessons(detail?.syllabus);
     form.value.syllabus = lessons;
     savedSyllabus = toEditorLessons(detail?.syllabus);
   } catch (error) {
+    if (token !== editToken) return;
     formError.value = error?.message || '课程目录加载失败，请稍后重试。';
   } finally {
-    loadingDetail.value = false;
+    if (token === editToken) loadingDetail.value = false;
   }
 };
 
 const closeModal = () => {
+  editToken += 1;
+  editingId.value = null;
+  loadingDetail.value = false;
   modalOpen.value = false;
   formError.value = '';
 };
@@ -475,6 +488,8 @@ const syncSyllabus = async (courseId, lessons) => {
 };
 
 const saveCourse = async () => {
+  // 目录还没读完就保存，会把空的 syllabus 当成"删除全部分集"同步到后端。
+  if (loadingDetail.value) { formError.value = '课程目录还在加载，请稍候再保存。'; return; }
   if (!form.value.title) { formError.value = '请输入课程名称。'; return; }
   if (!form.value.instructorName) { formError.value = '请输入讲师姓名。'; return; }
   if (!form.value.categoryLabel) { formError.value = '请选择或输入课程分类。'; return; }

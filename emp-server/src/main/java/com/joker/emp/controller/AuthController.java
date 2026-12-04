@@ -4,6 +4,7 @@ import com.joker.emp.common.ApiResponse;
 import com.joker.emp.security.AuthProperties;
 import com.joker.emp.security.MediaSession;
 import com.joker.emp.service.AuthService;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -71,9 +72,15 @@ public class AuthController {
   }
 
   @PutMapping("/password")
-  public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-    authService.changePassword(request.oldPassword(), request.newPassword());
-    return ApiResponse.ok();
+  public ApiResponse<Map<String, Object>> changePassword(
+      @Valid @RequestBody ChangePasswordRequest request,
+      HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+    // 改密会换发新令牌（旧令牌的凭证指纹失效），媒体 Cookie 一并刷新，
+    // 前端直接拿返回的会话继续用，不需要重新登录。
+    Map<String, Object> session = authService.changePassword(request.oldPassword(),
+        request.newPassword());
+    writeMediaCookie(session, servletRequest, servletResponse);
+    return ApiResponse.ok(session);
   }
 
   /** 无需访问令牌即可调用；同时吊销访问令牌与刷新令牌。 */
@@ -82,15 +89,31 @@ public class AuthController {
       @Valid @RequestBody(required = false) LogoutRequest request,
       HttpServletResponse servletResponse) {
     authService.logout(bearerToken(servletRequest),
-        request == null ? null : request.refreshToken());
+        request == null ? null : request.refreshToken(), readMediaCookie(servletRequest));
     clearMediaCookie(servletResponse);
     return ApiResponse.ok();
+  }
+
+  /** 读取浏览器回传的媒体令牌 Cookie（登出时用，需要拉黑它的 jti）。 */
+  private String readMediaCookie(HttpServletRequest request) {
+    Cookie[] cookies = request.getCookies();
+    if (cookies == null) {
+      return null;
+    }
+    for (Cookie cookie : cookies) {
+      if (MediaSession.COOKIE_NAME.equals(cookie.getName())) {
+        return cookie.getValue();
+      }
+    }
+    return null;
   }
 
   /** 登录/刷新成功后下发媒体令牌 Cookie，供 <img>/<video> 这类无自定义头的请求鉴权。 */
   private void writeMediaCookie(Map<String, Object> session, HttpServletRequest request,
       HttpServletResponse response) {
-    Object mediaToken = session.get("mediaToken");
+    // 媒体令牌只走 HttpOnly Cookie：同时留在响应体里就等于把它交给 JS，
+    // XSS 一旦发生就能凭空拿到一个 12 小时可读媒体的凭证。
+    Object mediaToken = session.remove("mediaToken");
     if (!(mediaToken instanceof String token) || token.isBlank()) {
       return;
     }

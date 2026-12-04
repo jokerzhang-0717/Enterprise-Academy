@@ -9,6 +9,19 @@
           {{ stateLabel }}
         </span>
       </div>
+      <button
+        v-if="!locked"
+        type="button"
+        class="btn btn--ghost btn--sm auto-btn"
+        @click="openAuto"
+      >
+        <Refresh class="btn-icon" /> 自动抽题
+      </button>
+    </div>
+
+    <div v-if="loadError" class="load-error">
+      <span class="load-error__text">{{ loadError }}</span>
+      <button type="button" class="btn btn--ghost btn--sm" @click="load">重新加载</button>
     </div>
 
     <div v-if="locked && exam" class="lock-banner">
@@ -139,7 +152,9 @@
               :style="{ width: `${Math.min(100, selectedTotal)}%` }"
             ></div>
           </div>
-          <p class="score-tip">及格分固定 60 分，试卷满分需恰好 100 分才能保存</p>
+          <p class="score-tip">
+            及格分固定 60 分；草稿可以先存不足 100 分，发布前必须恰好凑满 100 分
+          </p>
         </div>
 
         <div class="selected-list">
@@ -172,7 +187,7 @@
           <button
             type="button"
             class="btn btn--primary btn--block"
-            :disabled="locked || saving || selectedTotal !== 100"
+            :disabled="locked || saving || selectedTotal > 100"
             @click="savePaper"
           >
             {{ saving ? '保存中…' : (locked ? '试卷已锁定' : '保存组卷') }}
@@ -180,6 +195,51 @@
           <button type="button" class="btn btn--ghost btn--block" @click="goBack">返回考试管理</button>
         </div>
       </aside>
+    </div>
+
+    <!-- 自动抽题：按题型数量从公共题库随机组卷，抽完自动保存 -->
+    <div v-if="autoOpen" class="modal-backdrop" @click.self="autoOpen = false">
+      <div class="modal modal--auto">
+        <div class="modal-head">
+          <h2 class="modal-title">自动抽题</h2>
+          <button type="button" class="modal-close" @click="autoOpen = false"><Close /></button>
+        </div>
+        <div class="modal-body">
+          <p class="auto-note">
+            从公共题库随机抽题，会替换当前卷面的全部题目；抽满 100 分自动停止，不足时按题型分值补齐。
+          </p>
+          <div class="auto-grid">
+            <label v-for="field in autoFields" :key="field.key" class="auto-field">
+              <span class="auto-label">{{ field.label }}</span>
+              <input
+                v-model.number="autoForm[field.key]"
+                type="number"
+                min="0"
+                class="auto-input"
+                :aria-label="field.label"
+              />
+              <span class="auto-hint">{{ field.hint }}</span>
+            </label>
+          </div>
+          <p class="auto-summary">
+            预计 {{ autoEstimate.count }} 道 · 合计 {{ autoEstimate.score }} 分
+            <span v-if="autoEstimate.score > 100" class="auto-warn">超出 100 分，请减少数量</span>
+            <span v-else-if="autoEstimate.score < 100" class="auto-warn">
+              不足 100 分时会自动补客观题
+            </span>
+          </p>
+          <p v-if="autoError" class="form-error">{{ autoError }}</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" @click="autoOpen = false">取消</button>
+          <button
+            type="button"
+            class="btn btn--primary"
+            :disabled="autoRunning || autoEstimate.count === 0 || autoEstimate.score > 100"
+            @click="runAuto"
+          >{{ autoRunning ? '抽题中…' : '开始抽题' }}</button>
+        </div>
+      </div>
     </div>
 
     <!-- 点题目卡片查看完整题干、选项、答案与解析 -->
@@ -234,7 +294,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router';
 import { Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
-import { fetchAdminExam, fetchAdminQuestions, updateAdminExam } from '../../api/index.js';
+import { fetchAdminExam, fetchAdminQuestions, updateAdminExam, autoAssembleAdminExam } from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
@@ -251,6 +311,7 @@ const typeFilter = ref('');
 const keyword = ref('');
 const randomCount = ref(5);
 const validationMsg = ref('');
+const loadError = ref('');
 
 const questions = adminStore.questions; // 选题池：只有公共题库（standalone）
 const examQuestions = ref([]);          // 当前试卷已有的题目（卷面副本，带 sourceId）
@@ -347,6 +408,7 @@ const optionPreview = (question) =>
 const load = async () => {
   if (!examId.value) return;
   validationMsg.value = '';
+  loadError.value = '';
   try {
     const [, , detail, ownQuestions] = await Promise.all([
       loadExams(),
@@ -366,7 +428,10 @@ const load = async () => {
     // 锁定横幅出现后列表变矮，重新换算每页条数
     nextTick(syncPoolPageSize);
   } catch (error) {
-    showToast(error?.message || '加载试卷失败，请稍后重试。', 'error');
+    // 提示条只活 3 秒，加载失败后页面剩个全禁用的空壳容易让人以为"题全丢了"，
+    // 所以在页面里留一条常驻错误 + 重试按钮。
+    loadError.value = error?.message || '加载试卷失败，请稍后重试。';
+    showToast(loadError.value, 'error');
   }
 };
 onMounted(load);
@@ -478,8 +543,8 @@ const addRandom = () => {
 
 const savePaper = async () => {
   if (locked.value || saving.value) return;
-  if (selectedTotal.value !== 100) {
-    validationMsg.value = `当前总分 ${selectedTotal.value} 分，需恰好 100 分才能保存。`;
+  if (selectedTotal.value > 100) {
+    validationMsg.value = `当前总分 ${selectedTotal.value} 分，试卷总分不能超过 100 分。`;
     return;
   }
   saving.value = true;
@@ -487,14 +552,79 @@ const savePaper = async () => {
   try {
     // 统一提交来源题 id：后端按题库题复制卷面快照，避免“副本的副本”
     const questionIds = selectedQuestions.value.map((question) => sourceKeyOf(question));
-    await updateAdminExam(examId.value, { questionIds, totalScore: 100 });
+    await updateAdminExam(examId.value, { questionIds, totalScore: selectedTotal.value });
     await Promise.all([loadExams(), loadQuestions()]);
-    showToast('试卷组卷已保存', 'success');
+    showToast(
+      selectedTotal.value === 100 ? '试卷组卷已保存' : `试卷组卷已保存（当前 ${selectedTotal.value} 分，发布前需补齐 100 分）`,
+      'success',
+    );
     router.push({ name: 'admin-exams' });
   } catch (error) {
     validationMsg.value = error?.message || '保存失败，请稍后重试。';
   } finally {
     saving.value = false;
+  }
+};
+
+// 自动抽题：按题型数量抽，后端负责补满 100 分并替换卷面
+const autoOpen = ref(false);
+const autoRunning = ref(false);
+const autoError = ref('');
+const autoForm = ref({ singleCount: 20, multipleCount: 5, judgeCount: 12, essayCount: 2 });
+const autoFields = [
+  { key: 'singleCount', label: '单选题', hint: '2 分/题' },
+  { key: 'multipleCount', label: '多选题', hint: '4 分/题' },
+  { key: 'judgeCount', label: '判断题', hint: '2 分/题' },
+  { key: 'essayCount', label: '问答题', hint: '8 分/题' },
+];
+const scoreOfType = (type) => {
+  // questions 是 adminStore.questions（响应式数组，不是 ref）
+  const pool = Array.isArray(questions) ? questions : [];
+  const scores = pool.filter((question) => question.type === type)
+    .map((question) => Number(question.score || 0));
+  if (!scores.length) return 0;
+  // 同题型分值基本一致，取众数即可，避免平均值把预估算歪
+  const counts = new Map();
+  scores.forEach((score) => counts.set(score, (counts.get(score) || 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+};
+const autoEstimate = computed(() => {
+  const map = { singleCount: 'single', multipleCount: 'multiple', judgeCount: 'judgment', essayCount: 'application' };
+  let count = 0;
+  let score = 0;
+  Object.entries(map).forEach(([key, type]) => {
+    const amount = Math.max(0, Number(autoForm.value[key]) || 0);
+    count += amount;
+    score += amount * scoreOfType(type);
+  });
+  return { count, score: Number(score.toFixed(2)) };
+});
+const openAuto = () => {
+  autoError.value = '';
+  autoOpen.value = true;
+};
+const runAuto = async () => {
+  if (autoRunning.value) return;
+  autoRunning.value = true;
+  autoError.value = '';
+  try {
+    const result = await autoAssembleAdminExam(examId.value, {
+      ...autoForm.value,
+      targetScore: 100,
+    });
+    autoOpen.value = false;
+    await Promise.all([loadExams(), loadQuestions()]);
+    await load();
+    showToast(
+      result?.isFullScore
+        ? `已抽取 ${result.questionCount} 道题，共 100 分，记得点「保存组卷」`
+        : `已抽取 ${result.questionCount} 道题，共 ${Number(result.totalScore)} 分，还差 ${Number(result.shortage)} 分`,
+      result?.isFullScore ? 'success' : 'info',
+    );
+  } catch (error) {
+    autoError.value = error?.message || '自动抽题失败，请稍后重试。';
+  } finally {
+    autoRunning.value = false;
   }
 };
 
@@ -514,7 +644,7 @@ button { cursor: pointer; }
   overflow: hidden;
 }
 
-.paper-head { display: flex; flex-direction: column; gap: 6px; }
+.paper-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .paper-head-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .page-title { font-size: 22px; font-weight: 700; color: var(--app-heading); letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
 .page-sub {
@@ -537,6 +667,27 @@ button { cursor: pointer; }
 .status-pill--scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
 .status-pill--running { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .status-pill--ended { color: var(--app-text-3); background: var(--app-surface-2); }
+
+.load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 10px 14px;
+  border: 1px solid var(--app-danger-bg, #fee2e2);
+  border-left: 3px solid var(--app-danger-fg, #b91c1c);
+  border-radius: 8px;
+  background: var(--app-danger-bg, #fee2e2);
+  color: var(--app-danger-fg, #b91c1c);
+  font-size: 13px;
+}
+
+.load-error__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .lock-banner {
   padding: 12px 16px;
@@ -759,6 +910,46 @@ button { cursor: pointer; }
   padding: 14px 20px;
   border-top: 1px solid var(--app-border);
 }
+.modal--auto { width: min(460px, 100%); }
+.auto-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--app-text-3);
+}
+.auto-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.auto-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface-2);
+}
+.auto-label { font-size: 12px; font-weight: 600; color: var(--app-heading); }
+.auto-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font-size: 13px;
+}
+.auto-hint { font-size: 11px; color: var(--app-text-4); }
+.auto-summary {
+  font-size: 12px;
+  color: var(--app-text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.auto-warn { color: var(--app-warn-fg, #b45309); }
 .preview-meta { display: flex; align-items: center; gap: 8px; }
 .preview-flag { font-size: 11px; font-weight: 600; color: var(--app-emerald-fg); }
 .preview-title { font-size: 14px; line-height: 1.7; color: var(--app-text); }

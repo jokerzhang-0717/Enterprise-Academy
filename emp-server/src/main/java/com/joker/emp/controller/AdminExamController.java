@@ -5,6 +5,7 @@ import com.joker.emp.common.PageResult;
 import com.joker.emp.security.AdminOnly;
 import com.joker.emp.service.ExamService;
 import com.joker.emp.service.ExamService.AssignRequest;
+import com.joker.emp.service.ExamService.AutoAssembleRequest;
 import com.joker.emp.service.ExamService.ExamSaveRequest;
 import com.joker.emp.service.ExamService.GradeRequest;
 import jakarta.validation.Valid;
@@ -67,6 +68,13 @@ public class AdminExamController {
       @Valid @RequestBody StatusRequest request) {
     examService.updateStatus(id, request.status());
     return ApiResponse.ok();
+  }
+
+  /** 自动抽题：按题型数量从公共题库随机组卷，返回本次抽到的题数与总分。 */
+  @PostMapping("/exams/{id}/auto-assemble")
+  public ApiResponse<Map<String, Object>> autoAssemble(@PathVariable Long id,
+      @RequestBody(required = false) AutoAssembleRequest request) {
+    return ApiResponse.ok(examService.autoAssemble(id, request));
   }
 
   @GetMapping("/exams/{id}/assignments")

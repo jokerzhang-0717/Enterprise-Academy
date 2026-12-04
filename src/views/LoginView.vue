@@ -210,6 +210,7 @@
           </div>
 
           <div class="fade-in pt-[2px]" style="--d:.4s">
+            <p v-if="loginErrors.form" class="login-error login-error--form">{{ loginErrors.form }}</p>
             <button type="submit" class="submit-btn">
               <span>立即登录并开启学习</span>
               <ArrowRight class="h-[15px] w-[15px] transition-transform duration-300 group-hover:translate-x-1" />
@@ -300,7 +301,8 @@ const stats = [
   { label: 'Defence', value: '金融级' }
 ];
 
-const employeeId = ref('YS-2024098');
+// 不预填真实学号：原来默认填的是演示库里的 YS-2024098，等于把可用账号摊在登录页上。
+const employeeId = ref('');
 const password = ref('');
 const showPassword = ref(false);
 
@@ -406,8 +408,13 @@ const handleSubmit = async () => {
       employeeId: result.user?.employeeId || employeeId.value,
     });
   } catch (error) {
-    loginErrors.value = { password: error?.message || '登录失败，请稍后重试。' };
-    showToast(error?.message || '登录失败，请稍后重试。', 'error');
+    // 只有"凭证不对"才算密码错误；网络断了（status=0）、服务 5xx、限流 429 都不能
+    // 把提示挂到密码框上，否则用户会反复改密码。
+    const status = Number(error?.status ?? error?.code);
+    const credentialError = status === 400 || status === 401 || status === 403;
+    const message = error?.message || '登录失败，请稍后重试。';
+    loginErrors.value = credentialError ? { password: message } : { form: message };
+    showToast(message, 'error');
   } finally {
     submitting.value = false;
   }
@@ -603,6 +610,16 @@ const handleRegister = async () => {
   font-size: 10px;
   line-height: 1.5;
   color: #C2417C;
+}
+.login-error--form {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: #B23B3B;
+  background: rgba(226, 88, 88, 0.1);
+  border: 1px solid rgba(226, 88, 88, 0.3);
 }
 .input-icon {
   height: 15px; width: 15px; flex: none;

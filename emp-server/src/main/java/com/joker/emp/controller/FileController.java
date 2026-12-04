@@ -4,6 +4,7 @@ import com.joker.emp.common.ApiResponse;
 import com.joker.emp.common.BizException;
 import com.joker.emp.security.AdminOnly;
 import com.joker.emp.security.AuthContext;
+import com.joker.emp.service.MediaAccessService;
 import com.joker.emp.storage.StorageService;
 import io.minio.StatObjectResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,25 +34,32 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/files")
 public class FileController {
 
-  private static final Set<String> ADMIN_FOLDERS = Set.of("video", "cover", "courseware");
+  /** 普通学员只能往头像目录上传；其余目录（含自定义目录名）一律要求管理员。 */
+  private static final Set<String> LEARNER_FOLDERS = Set.of("avatar");
   /** 服务端转发上传只面向头像、图片、PDF 等小文件；大文件请走预签名直传。 */
   private static final long MAX_UPLOAD_BYTES = 50L * 1024 * 1024;
 
   private final StorageService storageService;
+  private final MediaAccessService mediaAccessService;
 
-  public FileController(StorageService storageService) {
+  public FileController(StorageService storageService, MediaAccessService mediaAccessService) {
     this.storageService = storageService;
+    this.mediaAccessService = mediaAccessService;
   }
 
   /** 小文件（头像、图片、PDF）服务端转发上传。 */
   @PostMapping("/upload")
   public ApiResponse<Map<String, Object>> upload(
       HttpServletRequest request,
-      @RequestParam("file") MultipartFile file,
+      @RequestParam(value = "file", required = false) MultipartFile file,
       @RequestParam(value = "folder", required = false) String folder) {
-    if (folder != null && ADMIN_FOLDERS.contains(folder.trim().toLowerCase())
-        && !AuthContext.require().isAdmin()) {
-      throw BizException.forbidden("需要管理员权限");
+    String normalizedFolder = folder == null ? "" : folder.trim().toLowerCase();
+    if (!AuthContext.require().isAdmin()) {
+      // 原来只拦 video/cover/courseware 三个目录，学员随便换个目录名就能往桶里写文件；
+      // 现在改成白名单：学员只能传头像，其它目录只有管理员能写。
+      if (!LEARNER_FOLDERS.contains(normalizedFolder)) {
+        throw BizException.forbidden("只有管理员可以上传到该目录");
+      }
     }
     if (file == null || file.isEmpty()) {
       throw new BizException("请选择要上传的文件");
@@ -91,7 +99,9 @@ public class FileController {
 
   /**
    * 稳定访问地址：/api/files/view/{objectName}，支持视频播放器的 Range 分段读取。
-   * 该路径在鉴权白名单中，便于 <img>/<video>/<a download> 直接访问。
+   * 该路径需要登录：浏览器直接发起的 &lt;img&gt;/&lt;video&gt;/&lt;a download&gt; 请求带不上
+   * Authorization 头，所以登录时会额外下发 HttpOnly 的媒体 Cookie（见 MediaSession），
+   * 由 AuthInterceptor 在无 Bearer 时按媒体 Cookie 放行。
    */
   @GetMapping("/view/**")
   public ResponseEntity<InputStreamResource> view(HttpServletRequest request) {
@@ -99,6 +109,8 @@ public class FileController {
     String prefix = request.getContextPath() + "/files/view/";
     String raw = uri.startsWith(prefix) ? uri.substring(prefix.length()) : uri;
     String objectName = URLDecoder.decode(raw, StandardCharsets.UTF_8);
+    // 登录只是第一层；课程视频还要校验归属（是否报名、课程是否在架），见 MediaAccessService。
+    mediaAccessService.assertReadable(objectName);
 
     StatObjectResponse stat = storageService.stat(objectName);
     String contentType = storageService.resolveContentType(objectName);

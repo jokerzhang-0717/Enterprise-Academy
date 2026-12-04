@@ -196,7 +196,10 @@ onMounted(async () => {
       || Number(stored?.totalScore || 0)
       || answers.reduce((sum, a) => sum + Number(a.questionScore || a.score || 0), 0)
       || 0;
-    merged.totalQuestions = Number(stored?.totalQuestions || 0) || answers.length;
+    // 总题数优先取服务端卷面题数，避免冷启动时把"已答题数"当成"总题数"
+    merged.totalQuestions = Number(stored?.totalQuestions || 0)
+      || Number(detail?.questionCount || 0)
+      || answers.length;
     merged.answeredCount = Number(stored?.answeredCount ?? answers.length);
     apply(merged);
   } catch (error) {
@@ -223,12 +226,13 @@ onMounted(async () => {
         const now = Date.now();
         const expired = (endAt && now > endAt.getTime())
           || (deadlineAt && now > deadlineAt.getTime());
-        examRetryAllowed.value = assignment.status === 'in_progress' && !expired;
+        examRetryAllowed.value = (assignment.status === 'in_progress' || assignment.status === 'available') && !expired;
       } else {
         examRetryAllowed.value = false;
       }
     } catch {
-
+      // 取不到指派信息时保持"未知"（examRetryAllowed 仍为 null），
+      // 由按钮兜底放行，真不能考时后端会给出明确原因，比直接藏掉按钮更利于排查。
     }
   }
 });

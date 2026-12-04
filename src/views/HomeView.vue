@@ -26,13 +26,13 @@
         </div>
       </button>
 
-      <button class="quick-card" @click="$emit('navigate', 'exams')">
+      <button class="quick-card" @click="retryExamLoad(), $emit('navigate', 'exams')">
         <div class="quick-card-icon icon-blue">
           <FileCheck2 class="quick-icon" />
         </div>
         <div class="quick-card-text">
           <div class="quick-card-title">在线考核测评</div>
-          <div class="quick-card-sub">{{ examSub }}</div>
+          <div class="quick-card-sub" :class="{ 'quick-card-sub--error': examLoadError }">{{ examSub }}</div>
         </div>
       </button>
 
@@ -46,13 +46,13 @@
         </div>
       </button>
 
-      <button class="quick-card" @click="$emit('navigate', 'certificates')">
+      <button class="quick-card" @click="retryCertificateLoad(), $emit('navigate', 'certificates')">
         <div class="quick-card-icon icon-purple">
           <Award class="quick-icon" />
         </div>
         <div class="quick-card-text">
           <div class="quick-card-title">荣誉资质证书</div>
-          <div class="quick-card-sub">{{ certificateSub }}</div>
+          <div class="quick-card-sub" :class="{ 'quick-card-sub--error': certificateLoadError }">{{ certificateSub }}</div>
         </div>
       </button>
 
@@ -588,8 +588,10 @@ const courseSub = computed(() => {
 });
 
 const examSub = computed(() => {
+  if (examLoadError.value) return '考核数据加载失败，点此重试';
   if (!examAssignments.value) return '考核数据加载中…';
-  const runningCount = examAssignments.value.filter((exam) => exam.status === 'in_progress').length;
+  const runningCount = examAssignments.value
+    .filter((exam) => exam.status === 'in_progress' || exam.status === 'available').length;
   const pendingCount = examAssignments.value.filter((exam) => exam.status !== 'completed').length;
   if (runningCount) return `${runningCount} 场进行中考核`;
   return pendingCount ? `${pendingCount} 场考核待完成` : '暂无待完成考核';
@@ -603,26 +605,51 @@ const attendanceSub = computed(() => {
   return pendingLeaveCount.value ? `未签到 · ${pendingLeaveCount.value} 条审批中` : '未签到 · 无待审批请假';
 });
 
-const certificateSub = computed(() =>
-  certificateCount.value === null ? '证书数据加载中…' : `已获 ${certificateCount.value} 项专业认证`);
+const certificateSub = computed(() => {
+  if (certificateLoadError.value) return '证书数据加载失败，点此重试';
+  return certificateCount.value === null ? '证书数据加载中…' : `已获 ${certificateCount.value} 项专业认证`;
+});
+
+// 加载失败不能一直停在"加载中…"：给卡片一个明确的失败态，并且点一下就能重试。
+const examLoadError = ref('');
+const certificateLoadError = ref('');
+
+const loadExamAssignments = async () => {
+  try {
+    const result = await fetchExams();
+    examAssignments.value = result.assignments || [];
+    examLoadError.value = '';
+  } catch (error) {
+    if (error?.status === 401) return;
+    examLoadError.value = error?.message || '考核数据加载失败。';
+    showToast(examLoadError.value, 'error');
+  }
+};
+
+const loadCertificates = async () => {
+  try {
+    const list = await fetchMyCertificates();
+    certificateCount.value = list.length;
+    certificateLoadError.value = '';
+  } catch (error) {
+    if (error?.status === 401) return;
+    certificateLoadError.value = error?.message || '证书数据加载失败。';
+    showToast(certificateLoadError.value, 'error');
+  }
+};
+
+const retryExamLoad = () => {
+  if (examLoadError.value) loadExamAssignments();
+};
+
+const retryCertificateLoad = () => {
+  if (certificateLoadError.value) loadCertificates();
+};
 
 onMounted(async () => {
   scheduleBlink();
   typeQuote(quotes[0]);
-  const [examsResult, certificatesResult] = await Promise.allSettled([
-    fetchExams(),
-    fetchMyCertificates(),
-  ]);
-  if (examsResult.status === 'fulfilled') {
-    examAssignments.value = examsResult.value.assignments || [];
-  } else if (examsResult.reason?.status !== 401) {
-    showToast(examsResult.reason?.message || '考核数据加载失败。', 'error');
-  }
-  if (certificatesResult.status === 'fulfilled') {
-    certificateCount.value = certificatesResult.value.length;
-  } else if (certificatesResult.reason?.status !== 401) {
-    showToast(certificatesResult.reason?.message || '证书数据加载失败。', 'error');
-  }
+  await Promise.all([loadExamAssignments(), loadCertificates()]);
 });
 
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead).length);
@@ -847,6 +874,10 @@ watch(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 加载失败时用警示色提示"点一下能重试"，别让卡片一直停在"加载中…" */
+.quick-card-sub--error {
+  color: var(--app-danger, #d9534f);
 }
 
 .main-grid {

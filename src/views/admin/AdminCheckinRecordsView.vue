@@ -232,7 +232,9 @@ const learners = computed(() =>
   adminStore.users.filter(user => user.role === 'learner' && user.status === 'active'));
 
 const checkinRecords = computed(() => {
-  if (recordsLoadError.value || loadingRecords.value) return [];
+  // 切日期时不要清空整表：清空会让表格和「正常/未签到」指标一起闪成 0，
+  // 加载态交给上方的 loading 文案，旧数据先留在屏幕上。
+  if (recordsLoadError.value) return [];
   const recordsByUser = new Map(dayRecords.value.map(record => [String(record.userId), record]));
   const learnerIds = new Set(learners.value.map(user => String(user.numericId ?? user.id)));
   const roster = learners.value.map((user) => {
@@ -259,17 +261,24 @@ const checkinRecords = computed(() => {
 });
 const learnerCount = computed(() => learners.value.length);
 
+// 连续切日期时请求会并发，先发的可能后回来；只接受最后一次发起的响应，
+// 否则表格里会混着"当前日期的未签到行 + 另一天的签到时间"，统计数也跟着错。
+let dayRecordsToken = 0;
+
 const refreshDayRecords = async () => {
+  const token = ++dayRecordsToken;
   loadingRecords.value = true;
   recordsLoadError.value = '';
   try {
     const page = await fetchAdminCheckins({ date: dateFilter.value });
+    if (token !== dayRecordsToken) return;
     dayRecords.value = page?.records || [];
   } catch (error) {
+    if (token !== dayRecordsToken) return;
     dayRecords.value = [];
     recordsLoadError.value = error?.message || '签到数据加载失败，请稍后重试。';
   } finally {
-    loadingRecords.value = false;
+    if (token === dayRecordsToken) loadingRecords.value = false;
   }
 };
 

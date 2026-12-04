@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -36,8 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ExamService {
 
-  /** 所有考试及格分统一固定为 60，管理端不再提供设置项。 */
   private static final BigDecimal PASS_SCORE_FIXED = BigDecimal.valueOf(60);
+  /** 考试结束后的交卷宽限：只为了让「最后几秒断线」的人还能交卷，过期不放行。 */
+  private static final long LATE_SUBMIT_GRACE_MINUTES = 30;
 
   private final ExamMapper examMapper;
   private final ExamAssignmentMapper assignmentMapper;
@@ -116,7 +118,6 @@ public class ExamService {
     exam.setStatus(request.status() == null ? 1 : request.status());
     exam.setDurationMinutes(request.durationMinutes() == null ? 60 : request.durationMinutes());
     exam.setTotalScore(request.totalScore() == null ? BigDecimal.valueOf(100) : request.totalScore());
-    // 及格分系统固定为 60，管理端不再设置；validateSave 已拒绝其它取值
     exam.setPassScore(PASS_SCORE_FIXED);
     exam.setCreatedBy(com.joker.emp.security.AuthContext.userId());
     examMapper.insert(exam);
@@ -130,12 +131,14 @@ public class ExamService {
   @Transactional
   public Map<String, Object> update(Long id, ExamSaveRequest request) {
     Exam exam = requireExam(id);
-    // 整表保存必须做必填校验；仅改状态/组卷的局部更新沿用库内已有字段，避免历史数据无法编辑
     if (isExamSaveRequest(request)) {
       validateSave(request, id);
     } else if (request.passScore() != null
         && request.passScore().compareTo(PASS_SCORE_FIXED) != 0) {
       throw new BizException("及格分固定为 60 分，不支持自定义");
+    }
+    if (request.status() != null) {
+      assertStatusTransition(exam, request.status());
     }
     if (request.questionIds() != null) {
       questionService.replaceExamQuestions(id, request.questionIds());
@@ -143,12 +146,25 @@ public class ExamService {
     apply(exam, request);
     if (request.status() != null) exam.setStatus(request.status());
     if (request.durationMinutes() != null) exam.setDurationMinutes(request.durationMinutes());
-    if (request.totalScore() != null) exam.setTotalScore(request.totalScore());
-    // 及格分系统固定为 60，管理端不再设置；validateSave 已拒绝其它取值
+    // 已发布卷的满分由题目自动合计，防止通过「只提交 totalScore」把 100 分改成任意值
+    // （那样及格分 60 就不再是 60% 的语义）。
+    if (request.totalScore() != null) {
+      if (isPublished(exam.getStatus())) {
+        // 前端编辑表单会原样回传当前满分，等于当前值就忽略，改了才拒绝。
+        if (request.totalScore().compareTo(exam.getTotalScore() == null
+            ? BigDecimal.ZERO : exam.getTotalScore()) != 0) {
+          throw new BizException("已发布试卷的满分由题目自动合计，不能手动修改；请到「组卷」调整题目");
+        }
+      } else {
+        exam.setTotalScore(request.totalScore());
+      }
+    }
     exam.setPassScore(PASS_SCORE_FIXED);
     if (request.questionIds() != null) {
       exam.setTotalScore(totalQuestionScore(id));
-      if (exam.getPassScore() != null && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
+      // 及格分固定 60：草稿卷允许总分暂时低于 60（发布时会强制 100 分），只在已发布状态严格校验。
+      if (isPublished(exam.getStatus()) && exam.getPassScore() != null
+          && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
         throw new BizException("及格分不能超过试卷总分");
       }
     }
@@ -166,7 +182,9 @@ public class ExamService {
   private void updateQuestionSet(Exam exam, List<Long> questionIds) {
     questionService.replaceExamQuestions(exam.getId(), questionIds);
     exam.setTotalScore(totalQuestionScore(exam.getId()));
-    if (exam.getPassScore() != null && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
+    // 草稿卷可以先不足 60 分，发布时 validateStatus 会要求恰好 100 分
+    if (isPublished(exam.getStatus()) && exam.getPassScore() != null
+        && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
       throw new BizException("及格分不能超过试卷总分");
     }
     examMapper.updateById(exam);
@@ -181,17 +199,49 @@ public class ExamService {
   @Transactional
   public void remove(Long id) {
     Exam exam = requireExam(id);
-    // 题目先退回公共题库，避免试卷删除后题库里出现“孤儿题目”（既不可见也不可维护）
     int detached = questionService.detachFromExam(id);
+    // uk_exam_code 不随软删释放：编号不腾出来，以后建同编号的考试只会得到
+    // 「数据约束校验失败」，看不出原因。
+    Exam release = new Exam();
+    release.setId(id);
+    release.setCode(releaseExamCode(exam.getCode(), id));
+    examMapper.updateById(release);
     examMapper.deleteById(id);
     logService.record("exam", "删除考试 " + exam.getTitle()
         + (detached > 0 ? "，退回题库题目 " + detached + " 道" : ""), "exam", id);
   }
 
+  /** 释放软删行的考试编号：「原编号#d{id}」，列宽 64。 */
+  private String releaseExamCode(String code, Long id) {
+    if (code == null || code.isBlank()) {
+      return "DELETED-" + id;
+    }
+    String suffix = "#d" + id;
+    int max = 64;
+    return code.length() + suffix.length() <= max
+        ? code + suffix : code.substring(0, max - suffix.length()) + suffix;
+  }
+
+  @Transactional
+  public Map<String, Object> autoAssemble(Long id, AutoAssembleRequest request) {
+    requireExam(id);
+    AutoAssembleRequest safe = request == null ? new AutoAssembleRequest(null, null, null, null, null)
+        : request;
+    return questionService.autoAssemble(id,
+        valueOrZero(safe.singleCount()), valueOrZero(safe.multipleCount()),
+        valueOrZero(safe.judgeCount()), valueOrZero(safe.essayCount()),
+        safe.targetScore() == null ? 100 : safe.targetScore());
+  }
+
+  private int valueOrZero(Integer value) {
+    return value == null ? 0 : Math.max(value, 0);
+  }
+
   @Transactional
   public void updateStatus(Long id, Integer status) {
-    validateStatus(id, status);
     Exam exam = requireExam(id);
+    assertStatusTransition(exam, status);
+    validateStatus(id, status);
     Exam update = new Exam();
     update.setId(id);
     update.setStatus(status);
@@ -200,6 +250,25 @@ public class ExamService {
       assignToActiveLearners(id);
     }
     logService.record("exam", statusText(status) + "考试 " + exam.getTitle(), "exam", id);
+  }
+
+  /**
+   * 状态机约束：已有答卷的考试不能退回草稿。
+   * 之前 已发布 → 草稿 是单向可逆的，退回去以后 paper() 的「进行中答卷」豁免分支
+   * 就变成永久后门——窗口关了也还能一直取题。
+   */
+  private void assertStatusTransition(Exam exam, Integer target) {
+    if (target == null || exam.getStatus() == null || !Integer.valueOf(1).equals(target)) {
+      return;
+    }
+    if (!isPublished(exam.getStatus())) {
+      return;
+    }
+    long attempts = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+        .eq(ExamAttempt::getExamId, exam.getId()));
+    if (attempts > 0) {
+      throw new BizException("该考试已有 " + attempts + " 份答卷，不能退回草稿；如需重考请调整指派次数");
+    }
   }
 
   private boolean isPublished(Integer status) {
@@ -239,6 +308,14 @@ public class ExamService {
     if ((status == 2 || status == 3) && questionCount == 0) {
       throw new BizException("试卷还没有题目，无法发布");
     }
+    // 草稿阶段允许先存半成品；真正发布时卷面必须恰好 100 分（及格分固定 60 依赖它）。
+    if (status == 2 || status == 3) {
+      BigDecimal total = totalQuestionScore(id);
+      if (total.compareTo(BigDecimal.valueOf(100)) != 0) {
+        throw new BizException("试卷总分必须恰好为 100 分才能发布，当前为 "
+            + total.stripTrailingZeros().toPlainString() + " 分，请回到「组卷」补齐题目");
+      }
+    }
   }
 
   public PageResult<Map<String, Object>> assignments(Long examId, long page, long size,
@@ -258,7 +335,6 @@ public class ExamService {
     requireExam(examId);
     List<Long> userIds = request.userIds();
     if (userIds == null || userIds.isEmpty()) {
-      // 未指定人员时，指派给全部启用学员
       userIds = userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
               .eq(SysUser::getRole, 1)
               .eq(SysUser::getAccountStatus, 1))
@@ -266,6 +342,10 @@ public class ExamService {
     }
     int created = 0;
     int reset = 0;
+    // 指派 0 次等于把学员锁死：界面上是「待参加」，点进去永远「已达到允许的考试次数」。
+    if (request.attemptsAllowed() != null && request.attemptsAllowed() < 1) {
+      throw new BizException("允许考试次数至少为 1 次");
+    }
     for (Long userId : userIds) {
       ExamAssignment exists = assignmentMapper.selectOne(Wrappers.<ExamAssignment>lambdaQuery()
           .eq(ExamAssignment::getExamId, examId)
@@ -277,8 +357,6 @@ public class ExamService {
         exists.setDeadlineAt(request.deadlineAt() == null
             ? exists.getDeadlineAt() : request.deadlineAt());
         exists.setStatus(1);
-        // 重新指派视为重新给机会：清空已用次数，否则补考的人仍是 1/1 进不去。
-        // 但若学员有进行中的答卷，保持计数不变，避免与进行中的那次冲突。
         long inProgress = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
             .eq(ExamAttempt::getExamId, examId)
             .eq(ExamAttempt::getUserId, userId)
@@ -326,7 +404,6 @@ public class ExamService {
         result.getRecords());
   }
 
-  /** 给答题明细补上选项（含选项解析）；withAnswer=false 时不带解析。 */
   private void attachAnswerOptions(List<Map<String, Object>> answers, boolean withAnswer) {
     if (answers == null || answers.isEmpty()) {
       return;
@@ -369,7 +446,6 @@ public class ExamService {
     if (userId != null && !userId.equals(attempt.getUserId())) {
       throw BizException.forbidden("无权查看该答卷");
     }
-    // 历史答卷关联的考试可能已归档，读取详情时允许看到软删除的考试
     Exam exam = examMapper.selectByIdIncludingDeleted(attempt.getExamId());
     if (exam == null) {
       throw BizException.notFound("考试不存在");
@@ -398,16 +474,15 @@ public class ExamService {
     item.put("subjectiveScore", attempt.getSubjectiveScore());
     item.put("totalScore", attempt.getTotalScore());
     item.put("passScore", attempt.getPassScore());
-    // 试卷满分（可能不是 100，如 76/84/90），前端结果页据此显示「/ X 分」
     item.put("examTotalScore", exam.getTotalScore());
-    // 答案是否已对学员开放（考试结束后开放），前端据此提示「考试结束后可查看解析」
     item.put("answerVisible", withAnswer);
     item.put("isPassed", attempt.getIsPassed());
     item.put("wrongCount", attempt.getWrongCount());
+    // 卷面总题数：成绩页冷启动（本地无缓存）时用它兜底，不能拿"已答题数"冒充
+    item.put("questionCount", questionService.countByExam(attempt.getExamId()));
     item.put("gradedAt", attempt.getGradedAt());
 
     List<Map<String, Object>> answers = answerMapper.selectDetail(attemptId);
-    // 逐题补上选项列表，答案开放时一并带上选项级解析，供结果详情页展示
     attachAnswerOptions(answers, withAnswer);
     if (!withAnswer) {
       for (Map<String, Object> answer : answers) {
@@ -439,7 +514,8 @@ public class ExamService {
         .map(q -> q.getScore() == null ? BigDecimal.ZERO : q.getScore())
         .reduce(BigDecimal.ZERO, BigDecimal::add);
     BigDecimal subjective = BigDecimal.ZERO;
-    if (request.answers() != null) {
+    boolean scoredByAnswer = request.answers() != null && !request.answers().isEmpty();
+    if (scoredByAnswer) {
       for (AnswerGrade grade : request.answers()) {
         AttemptAnswer answer = null;
         if (grade.answerId() != null) {
@@ -448,7 +524,6 @@ public class ExamService {
             answer = null;
           }
         }
-        // 学员未作答的主观题没有 attempt_answer 行，阅卷时按 questionId 补建后再计分
         if (answer == null && grade.questionId() != null
             && questionService.existsInExam(attempt.getExamId(), grade.questionId())) {
           answer = answerMapper.selectOne(Wrappers.<AttemptAnswer>lambdaQuery()
@@ -479,14 +554,23 @@ public class ExamService {
         }
         answer.setScoreGained(score);
         answerMapper.updateById(answer);
-        subjective = subjective.add(score);
       }
-    } else if (request.subjectiveScore() != null) {
-      subjective = request.subjectiveScore();
-      if (subjective.compareTo(BigDecimal.ZERO) < 0 || subjective.compareTo(maxSubjective) > 0) {
-        throw new BizException("主观题总分需在 0 到 "
-            + maxSubjective.stripTrailingZeros().toPlainString() + " 分之间");
+      subjective = subjectiveTotal(attemptId, examQuestions);
+      if (subjective.compareTo(maxSubjective) > 0) {
+        throw new BizException("主观题得分合计超出上限 "
+            + maxSubjective.stripTrailingZeros().toPlainString() + " 分");
       }
+      assertAllSubjectiveGraded(attemptId, examQuestions);
+    } else if (maxSubjective.compareTo(BigDecimal.ZERO) > 0) {
+      // 卷面有主观题时必须逐题评分：只给一个"主观题总分"既不落库、也无法追溯每题得分，
+      // 评完就把答卷锁成"已评分"，管理员再也无法返工。
+      long subjectiveCount = examQuestions.values().stream()
+          .filter(q -> Integer.valueOf(4).equals(q.getType())).count();
+      throw new BizException("请逐题填写主观题得分：卷面有 " + subjectiveCount
+          + " 道主观题，合计 " + maxSubjective.stripTrailingZeros().toPlainString() + " 分");
+    } else {
+      // 卷面没有主观题：既没逐题评分也不会漏评，主观题按 0 分处理。
+      subjective = BigDecimal.ZERO;
     }
     BigDecimal objective = attempt.getObjectiveScore() == null
         ? BigDecimal.ZERO : attempt.getObjectiveScore();
@@ -494,12 +578,23 @@ public class ExamService {
     BigDecimal passScore = attempt.getPassScore() == null
         ? BigDecimal.valueOf(60) : attempt.getPassScore();
 
+    // 条件更新：两个管理员同时评分时，只有一个能把答卷从"待评分"改成"已评分"，
+    // 另一个必须失败，避免后提交的分数静默覆盖前一个。
+    int updated = attemptMapper.update(null, Wrappers.<ExamAttempt>lambdaUpdate()
+        .eq(ExamAttempt::getId, attemptId)
+        .eq(ExamAttempt::getStatus, 2)
+        .set(ExamAttempt::getSubjectiveScore, subjective)
+        .set(ExamAttempt::getTotalScore, total)
+        .set(ExamAttempt::getIsPassed, total.compareTo(passScore) >= 0)
+        .set(ExamAttempt::getStatus, 3)
+        .set(ExamAttempt::getGradedAt, LocalDateTime.now()));
+    if (updated == 0) {
+      throw new BizException("该答卷已评分，不能重复评分");
+    }
     attempt.setSubjectiveScore(subjective);
     attempt.setTotalScore(total);
     attempt.setIsPassed(total.compareTo(passScore) >= 0);
     attempt.setStatus(3);
-    attempt.setGradedAt(LocalDateTime.now());
-    attemptMapper.updateById(attempt);
 
     ExamAssignment assignment = assignmentMapper.selectOne(
         Wrappers.<ExamAssignment>lambdaQuery()
@@ -514,10 +609,6 @@ public class ExamService {
     return attemptDetail(attemptId, null, true);
   }
 
-  /**
-   * 管理端「发布」把考试置为 2（未开始）。到开始时间后自动流转为 3（进行中），
-   * 若已过结束时间则流转为 4（已结束），避免学员侧在发布后永远无法开考。
-   */
   private Integer autoAdvanceStatus(Exam exam) {
     Integer status = exam.getStatus();
     if (!Integer.valueOf(2).equals(status)) {
@@ -546,9 +637,7 @@ public class ExamService {
     Long userId = com.joker.emp.security.AuthContext.userId();
     List<Map<String, Object>> assignments = examMapper.selectAssignments(userId);
     for (Map<String, Object> item : assignments) {
-      // 注意：先取出原始值再覆盖 status，避免把已转成文案的字符串再强转 Integer
       Integer examStatus = Numbers.toInteger(item.get("status"));
-      // 发布后置 2 的考试到点自动开放，保证学员列表与 start() 口径一致
       if (Integer.valueOf(2).equals(examStatus)) {
         Exam exam = examMapper.selectById(Numbers.toLong(item.get("examId")));
         if (exam != null) {
@@ -592,7 +681,6 @@ public class ExamService {
       row.put("pendingReview", pendingReview);
       row.put("statusLabel", attemptStatusText(row.get("status")));
       row.put("completionDate", row.get("submittedAt"));
-      // 待人工评分时只展示已机审的客观题得分，避免把部分分误当最终成绩
       row.put("score", pendingReview ? row.get("objectiveScore") : row.get("totalScore"));
     }
     return rows;
@@ -601,6 +689,7 @@ public class ExamService {
   public Map<String, Object> paper(Long examId) {
     Long userId = com.joker.emp.security.AuthContext.userId();
     Exam exam = requireExam(examId);
+    autoAdvanceStatus(exam);
     ExamAssignment assignment = assignmentMapper.selectOne(Wrappers.<ExamAssignment>lambdaQuery()
         .eq(ExamAssignment::getExamId, examId)
         .eq(ExamAssignment::getUserId, userId)
@@ -614,6 +703,33 @@ public class ExamService {
         .eq(ExamAttempt::getStatus, 1)
         .orderByDesc(ExamAttempt::getId)
         .last("LIMIT 1"));
+ 
+    if (inProgress == null) {
+      if (!Integer.valueOf(3).equals(exam.getStatus())) {
+        throw new BizException("该考试当前未开放");
+      }
+      LocalDateTime now = LocalDateTime.now();
+      if (exam.getStartAt() != null && now.isBefore(exam.getStartAt())) {
+        throw new BizException("考试尚未开始");
+      }
+      if (exam.getEndAt() != null && now.isAfter(exam.getEndAt())) {
+        throw new BizException("考试已结束");
+      }
+      if (assignment.getDeadlineAt() != null && now.isAfter(assignment.getDeadlineAt())) {
+        throw new BizException("已超过考试截止时间");
+      }
+      int allowed = assignment.getAttemptsAllowed() == null ? 1 : assignment.getAttemptsAllowed();
+      int used = assignment.getAttemptsUsed() == null ? 0 : assignment.getAttemptsUsed();
+      if (used >= allowed) {
+        throw new BizException("已达到允许的考试次数");
+      }
+    } else if (exam.getEndAt() != null && LocalDateTime.now()
+        .isAfter(exam.getEndAt().plusMinutes(LATE_SUBMIT_GRACE_MINUTES))) {
+      // 有进行中答卷时放行是为了「窗口关了还能交卷」，但只能是宽限期内；
+      // 否则一份没交的答卷会让这份卷子永久可读写。
+      throw new BizException("考试已结束超过 " + LATE_SUBMIT_GRACE_MINUTES
+          + " 分钟，答卷已超过交卷时限，请联系管理员");
+    }
     Map<String, Object> item = toExamItem(exam);
     item.put("assignment", assignment);
     item.put("questionCount", questionService.countByExam(examId));
@@ -671,7 +787,7 @@ public class ExamService {
     ExamAttempt attempt = new ExamAttempt();
     attempt.setExamId(examId);
     attempt.setUserId(userId);
-    attempt.setAttemptNo(used + 1);
+    attempt.setAttemptNo(nextAttemptNo(examId, userId));
     attempt.setStatus(1);
     attempt.setStartedAt(now);
     int remaining = remainingSeconds(attempt, exam, assignment);
@@ -788,8 +904,7 @@ public class ExamService {
 
     BigDecimal passScore = attempt.getPassScore() == null
         || attempt.getPassScore().compareTo(BigDecimal.ZERO) == 0
-        ? (examMapper.selectById(attempt.getExamId()).getPassScore() == null
-        ? BigDecimal.valueOf(60) : examMapper.selectById(attempt.getExamId()).getPassScore())
+        ? defaultPassScore(attempt.getExamId())
         : attempt.getPassScore();
     attempt.setObjectiveScore(objective);
     attempt.setSubjectiveScore(subjectiveExisting);
@@ -802,7 +917,23 @@ public class ExamService {
       attempt.setIsPassed(attempt.getTotalScore().compareTo(passScore) >= 0);
       attempt.setGradedAt(LocalDateTime.now());
     }
-    attemptMapper.updateById(attempt);
+    // 幂等保护：以 status=1（作答中）为条件更新，并发的第二次交卷只会有一条落库，
+    // 否则重复点击"提前交卷"会把 attempts_used 加两次。
+    int updated = attemptMapper.update(null, Wrappers.<ExamAttempt>lambdaUpdate()
+        .eq(ExamAttempt::getId, attemptId)
+        .eq(ExamAttempt::getStatus, 1)
+        .set(ExamAttempt::getObjectiveScore, attempt.getObjectiveScore())
+        .set(ExamAttempt::getSubjectiveScore, attempt.getSubjectiveScore())
+        .set(ExamAttempt::getTotalScore, attempt.getTotalScore())
+        .set(ExamAttempt::getWrongCount, attempt.getWrongCount())
+        .set(ExamAttempt::getSubmittedAt, attempt.getSubmittedAt())
+        .set(ExamAttempt::getRemainingSeconds, 0)
+        .set(ExamAttempt::getStatus, attempt.getStatus())
+        .set(ExamAttempt::getIsPassed, attempt.getIsPassed())
+        .set(ExamAttempt::getGradedAt, attempt.getGradedAt()));
+    if (updated == 0) {
+      throw new BizException("该答卷已提交");
+    }
 
     ExamAssignment assignment = assignmentMapper.selectOne(Wrappers.<ExamAssignment>lambdaQuery()
         .eq(ExamAssignment::getExamId, attempt.getExamId())
@@ -817,6 +948,15 @@ public class ExamService {
     // 交卷后不立即下发答案，避免同场次多人考试时答案外传；
     // 待考试结束（end_at 已过或状态为已结束）后学员才能看到解析
     return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
+  }
+
+  /** 及格分兜底：答卷快照里没有分值时取考试配置；考试已被删除/未配置时回落到 60 分。 */
+  private BigDecimal defaultPassScore(Long examId) {
+    Exam exam = examId == null ? null : examMapper.selectById(examId);
+    if (exam == null || exam.getPassScore() == null) {
+      return BigDecimal.valueOf(60);
+    }
+    return exam.getPassScore();
   }
 
   public Map<String, Object> myAttempt(Long attemptId) {
@@ -880,8 +1020,65 @@ public class ExamService {
   }
 
   /**
-   * 剩余作答时间完全由服务端计算：开考时间 + 试卷时长，并受指派截止时间约束。
+   * 第几次作答：取该学员在该考试里已有的最大场次 +1。
+   * 不能再用 attempts_used + 1：重新指派会把 attempts_used 清零，
+   * 再取 1 会撞上 exam_attempt 的唯一索引 uk_attempt_no(exam_id,user_id,attempt_no)。
    */
+  private int nextAttemptNo(Long examId, Long userId) {
+    ExamAttempt last = attemptMapper.selectOne(Wrappers.<ExamAttempt>lambdaQuery()
+        .eq(ExamAttempt::getExamId, examId)
+        .eq(ExamAttempt::getUserId, userId)
+        .isNotNull(ExamAttempt::getAttemptNo)
+        .orderByDesc(ExamAttempt::getAttemptNo)
+        .last("LIMIT 1"));
+    return last == null || last.getAttemptNo() == null ? 1 : last.getAttemptNo() + 1;
+  }
+
+  /** 汇总某份答卷里所有主观题（type=4）已得分，作为主观题总分。 */
+  private BigDecimal subjectiveTotal(Long attemptId, Map<Long, ExamQuestion> examQuestions) {
+    List<AttemptAnswer> answers = answerMapper.selectList(
+        Wrappers.<AttemptAnswer>lambdaQuery().eq(AttemptAnswer::getAttemptId, attemptId));
+    return answers.stream()
+        .filter(a -> a.getScoreGained() != null)
+        .filter(a -> {
+          ExamQuestion question = a.getQuestionId() == null
+              ? null : examQuestions.get(a.getQuestionId());
+          return question != null && Integer.valueOf(4).equals(question.getType());
+        })
+        .map(AttemptAnswer::getScoreGained)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
+
+  /**
+   * 主观题必须全部评完才能把答卷标成"已评分"：只要漏一题，这题就永久记 0 分，
+   * 而答卷状态已是已评分，管理员再也进不去补评（待评卷列表只列 status=2）。
+   */
+  private void assertAllSubjectiveGraded(Long attemptId, Map<Long, ExamQuestion> examQuestions) {
+    List<ExamQuestion> subjectiveQuestions = examQuestions.values().stream()
+        .filter(q -> Integer.valueOf(4).equals(q.getType()))
+        .toList();
+    if (subjectiveQuestions.isEmpty()) {
+      return;
+    }
+    Set<Long> scoredQuestionIds = answerMapper.selectList(
+            Wrappers.<AttemptAnswer>lambdaQuery().eq(AttemptAnswer::getAttemptId, attemptId))
+        .stream()
+        .filter(a -> a.getQuestionId() != null && a.getScoreGained() != null)
+        .map(AttemptAnswer::getQuestionId)
+        .collect(Collectors.toSet());
+    List<String> missing = subjectiveQuestions.stream()
+        .filter(q -> !scoredQuestionIds.contains(q.getId()))
+        .map(q -> q.getQuestionNo() == null ? "未知题号" : "第 " + q.getQuestionNo() + " 题")
+        .toList();
+    if (!missing.isEmpty()) {
+      String names = missing.stream().limit(5).collect(Collectors.joining("、"))
+          + (missing.size() > 5 ? " 等" : "");
+      throw new BizException("还有 " + missing.size() + " 道主观题未评分（" + names
+          + "），请全部评完再提交，否则答卷会一直停留在待评分状态");
+    }
+  }
+
+
   private int remainingSeconds(ExamAttempt attempt, Exam exam, ExamAssignment assignment) {
     LocalDateTime now = LocalDateTime.now();
     LocalDateTime startedAt = attempt.getStartedAt() == null ? now : attempt.getStartedAt();
@@ -891,6 +1088,9 @@ public class ExamService {
     if (assignment != null && assignment.getDeadlineAt() != null
         && assignment.getDeadlineAt().isBefore(expiresAt)) {
       expiresAt = assignment.getDeadlineAt();
+    }
+    if (exam.getEndAt() != null && exam.getEndAt().isBefore(expiresAt)) {
+      expiresAt = exam.getEndAt();
     }
     long seconds = Duration.between(now, expiresAt).getSeconds();
     return (int) Math.max(0, Math.min(Integer.MAX_VALUE, seconds));
@@ -915,14 +1115,12 @@ public class ExamService {
     return exam;
   }
 
-  /** 是否是一次完整的考试信息保存（而非仅改状态或组卷的局部更新）。 */
   private boolean isExamSaveRequest(ExamSaveRequest request) {
     return request.title() != null || request.organizer() != null
         || request.startAt() != null || request.endAt() != null
         || request.durationMinutes() != null;
   }
 
-  /** 服务端按前端保存规则校验整表；excludeId 用于更新时排除自身编号。 */
   private void validateSave(ExamSaveRequest request, Long excludeId) {
     if (request.title() == null || request.title().isBlank()) {
       throw new BizException("考试标题不能为空");
@@ -943,8 +1141,10 @@ public class ExamService {
       throw new BizException("考试时长必须大于 0 分钟");
     }
     if (request.totalScore() != null
-        && request.totalScore().compareTo(BigDecimal.valueOf(100)) != 0) {
-      throw new BizException("试卷总分固定为 100 分");
+        && (request.totalScore().compareTo(BigDecimal.ZERO) <= 0
+            || request.totalScore().compareTo(BigDecimal.valueOf(100)) > 0)) {
+      // 草稿卷可以先不足 100 分（发布时才强制），但不可能超过 100 或为 0。
+      throw new BizException("试卷总分需在 0 到 100 分之间，最终发布时必须恰好 100 分");
     }
     if (request.passScore() != null && request.passScore().compareTo(PASS_SCORE_FIXED) != 0) {
       throw new BizException("及格分固定为 60 分，不支持自定义");
@@ -962,7 +1162,6 @@ public class ExamService {
 
   private String generateExamCode() {
     String prefix = "EXAM-" + Year.now().getValue() + "-";
-    // 软删除记录的编号仍占用唯一索引，必须一并统计，否则新建会撞唯一键
     long sequence = examMapper.countCodesIncludingDeleted(prefix) + 1;
     String code;
     do {
@@ -1057,7 +1256,6 @@ public class ExamService {
     };
   }
 
-  /** passScore 仅为兼容旧客户端保留，服务端固定按 60 分处理。 */
   public record ExamSaveRequest(String code, String title, String organizer,
       Integer status, LocalDateTime startAt, LocalDateTime endAt,
       Integer durationMinutes, BigDecimal totalScore, BigDecimal passScore,
@@ -1076,5 +1274,10 @@ public class ExamService {
 
   public record AnswerSaveRequest(@NotNull(message = "缺少题目ID") Long questionId,
       String selectedKeys, String answerText, Boolean flagged, Integer remainingSeconds) {
+  }
+
+  /** 自动抽题请求：按题型数量从公共题库随机抽题，空/0 表示该题型不抽。 */
+  public record AutoAssembleRequest(Integer singleCount, Integer multipleCount,
+      Integer judgeCount, Integer essayCount, Integer targetScore) {
   }
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joker.emp.mapper.LessonProgressMapper">
+
+  <!-- 幂等创建：并发首写时避免 check-then-insert 触发 uk_lesson_progress 唯一键冲突 -->
+  <insert id="insertOrIgnore">
+    INSERT INTO lesson_progress (user_id, lesson_id, is_completed, watched_seconds)
+    VALUES (#{userId}, #{lessonId}, 0, 0)
+    ON DUPLICATE KEY UPDATE id = id
+  </insert>
+
+  <select id="sumWatchedSecondsInCourseExcluding" resultType="int">
+    SELECT COALESCE(SUM(p.watched_seconds), 0)
+    FROM lesson_progress p
+    JOIN course_lesson l ON l.id = p.lesson_id
+    WHERE p.user_id = #{userId}
+      AND l.course_id = #{courseId}
+      AND p.lesson_id &lt;&gt; #{lessonId}
+  </select>
+
+</mapper>

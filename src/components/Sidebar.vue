@@ -86,10 +86,19 @@ const navItems = [
   { id: 'profile',      label: '个人中心',         icon: User }
 ];
 
+// 详情/答题/成绩等子页面对应的路由名不叫父级名字，这里补上，否则侧栏高亮会掉。
+const SUB_VIEWS = {
+  courses: ['course-player'],
+  exams: ['exam-detail', 'exam-taking', 'exam-taking-by-id', 'exam-result', 'exam-result-details'],
+  messages: ['messages-detail']
+};
+
 function isItemActive(id) {
-  return props.currentView === id ||
-    (id === 'courses' && props.currentView === 'course-player') ||
-    (id === 'exams' && (props.currentView === 'exam-taking' || props.currentView === 'exam-detail'));
+  if (props.currentView === id) {
+    return true;
+  }
+  const children = SUB_VIEWS[id];
+  return Boolean(children && children.includes(props.currentView));
 }
 </script>
 

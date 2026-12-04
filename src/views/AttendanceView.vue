@@ -964,8 +964,9 @@ const clearNotice = () => {
 .att-btn-primary:hover { background: var(--c-purple-hover); }
 
 .att-records {
-  height: 520px;
-  overflow: hidden;
+  /* 卡片高度不是定值（驳回理由可能折行），写死 520px + hidden 会把第 3 条裁掉且没法滚动 */
+  max-height: 520px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;

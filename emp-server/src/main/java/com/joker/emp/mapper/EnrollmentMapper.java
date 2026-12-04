@@ -17,4 +17,7 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
   int insertOrIgnore(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
   BigDecimal sumStudyHours(@Param("userId") Long userId);
+
+  /** 全站总学时（看板用），聚合查询避免把整表读进内存。 */
+  BigDecimal sumAllStudyHours();
 }

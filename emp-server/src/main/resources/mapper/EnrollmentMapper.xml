@@ -25,4 +25,8 @@
     SELECT COALESCE(SUM(study_hours), 0) FROM enrollment WHERE user_id = #{userId}
   </select>
 
+  <select id="sumAllStudyHours" resultType="java.math.BigDecimal">
+    SELECT COALESCE(SUM(study_hours), 0) FROM enrollment
+  </select>
+
 </mapper>

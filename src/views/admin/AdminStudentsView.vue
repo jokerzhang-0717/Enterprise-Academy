@@ -90,7 +90,7 @@
                   <span class="toggle-dot"></span>
                   <span>{{ learner.status === 'active' ? '停用' : '启用' }}</span>
                 </button>
-                <button class="icon-btn icon-btn--key" title="重置密码为 123456" @click="resetPassword(learner)">
+                <button class="icon-btn icon-btn--key" title="重置密码（生成一次性口令）" @click="resetPassword(learner)">
                   <Key />
                 </button>
                 <button class="icon-btn" title="编辑" @click="openEdit(learner)">
@@ -203,11 +203,35 @@
       @confirm="acceptConfirm"
     />
 
+    <!-- 一次性口令只在创建/重置那一次显示，管理员转达给员工后本人登录会被强制改密 -->
+    <div v-if="tempPasswordDialog" class="modal-backdrop" @click.self="tempPasswordDialog = null">
+      <div class="modal modal--temp">
+        <div class="modal-head">
+          <h2 class="modal-title">一次性登录口令</h2>
+          <button type="button" class="modal-close" @click="tempPasswordDialog = null"><Close /></button>
+        </div>
+        <div class="modal-body">
+          <p class="temp-tip">
+            已为 <strong>{{ tempPasswordDialog.name }}</strong> 生成一次性口令。请把它交给本人，
+            对方首次登录后必须先改成自己的密码才能进入平台。
+          </p>
+          <div class="temp-code-row">
+            <code class="temp-code">{{ tempPasswordDialog.password }}</code>
+            <button type="button" class="btn btn--ghost" @click="copyTempPassword">复制</button>
+          </div>
+          <p class="temp-note">离开本窗口后无法再次查看，丢失请重新重置。</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn--primary" @click="tempPasswordDialog = null">我已记下</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Plus, EditPen, Delete, Close, CircleClose, CircleCheck, Key } from '@element-plus/icons-vue';
 import { adminStore, loadUsers } from '../../adminStore.js';
 import {
@@ -242,8 +266,10 @@ const activeCount = computed(() => learners.value.filter(l => l.status === 'acti
 const filteredLearners = computed(() => {
   const kw = keyword.value.trim().toLowerCase();
   return learners.value.filter(l => {
+    // department 可能为空（后端允许），直接调 toLowerCase() 会抛错把整页搜索打断
     const hitKw = !kw ||
-      [l.name, l.employeeId, l.title, l.department].some(v => v.toLowerCase().includes(kw));
+      [l.name, l.employeeId, l.title, l.department]
+        .some(v => String(v ?? '').toLowerCase().includes(kw));
     const hitDept = !deptFilter.value || l.department === deptFilter.value;
     const hitStatus = !statusFilter.value || l.status === statusFilter.value;
     return hitKw && hitDept && hitStatus;
@@ -254,10 +280,17 @@ const { page, totalPages, paged: pagedLearners, resetPage } = usePager(filteredL
 
 watch([keyword, deptFilter, statusFilter], resetPage);
 
+// 名单原来只用登录时抓的快照：学员自助注册、改部门/职位后，管理员这边看到的还是旧信息。
+onMounted(() => {
+  loadUsers().catch(() => {});
+});
+
 const modalOpen = ref(false);
 const editingId = ref(null);
 const formError = ref('');
 const saving = ref(false);
+/** 一次性口令弹窗：{ name, password }，只在这一刻可见 */
+const tempPasswordDialog = ref(null);
 const uploadingAvatar = ref(false);
 const fileInputRef = ref(null);
 const form = ref({ name: '', employeeId: '', department: '', title: '', status: 'active', avatarUrl: '' });
@@ -333,19 +366,35 @@ const resetPassword = (learner) => {
     rows: [
       { label: '所属部门', value: learner.department },
       { label: '学员职位', value: learner.title },
-      { label: '重置后密码', value: '123456' }
+      { label: '重置后密码', value: '系统生成一次性口令' }
     ],
-    tip: '重置后该学员的登录密码将统一恢复为 123456。',
-    confirmText: '确认重置为 123456',
+    tip: '重置后系统生成一次性口令，只在结果窗口显示一次；该学员下次登录必须先改成自己的密码。',
+    confirmText: '确认重置',
     action: async () => {
       try {
-        await resetAdminUserPassword(learner.numericId ?? learner.id);
-        showToast(`已成功将【${learner.name}】的密码重置为 123456`, 'success');
+        const result = await resetAdminUserPassword(learner.numericId ?? learner.id);
+        if (result?.tempPassword) {
+          tempPasswordDialog.value = { name: learner.name, password: result.tempPassword };
+        } else {
+          showToast(`已重置【${learner.name}】的密码，请让对方走「忘记密码」流程`, 'info');
+        }
+        await loadUsers();
       } catch (error) {
         showToast(error?.message || '密码重置失败', 'error');
       }
     }
   });
+};
+
+const copyTempPassword = async () => {
+  const text = tempPasswordDialog.value?.password || '';
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('口令已复制到剪贴板', 'success');
+  } catch {
+    showToast('复制失败，请手动选中口令复制', 'error');
+  }
 };
 
 const saveLearner = async () => {
@@ -378,8 +427,16 @@ const saveLearner = async () => {
       await updateAdminUser(editingId.value, payload);
       showToast(`已更新学员【${form.value.name}】信息`, 'success');
     } else {
-      await createAdminUser({ ...payload, password: '123456' });
-      showToast(`成功新增学员【${form.value.name}】，初始密码为 123456`, 'success');
+      // 不再下发 123456：后端生成一次性口令，员工首登必须改密
+      const created = await createAdminUser(payload);
+      if (created?.initialPassword) {
+        tempPasswordDialog.value = {
+          name: form.value.name,
+          password: created.initialPassword,
+        };
+      } else {
+        showToast(`成功新增学员【${form.value.name}】`, 'success');
+      }
     }
     await loadUsers();
     closeModal();
@@ -959,6 +1016,40 @@ th.ops, td.ops { text-align: right; }
   justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;
+}
+
+/* 一次性口令弹窗 */
+.modal--temp {
+  width: min(420px, 92vw);
+}
+.temp-tip {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--app-text-3);
+}
+.temp-code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--app-border-strong);
+  background: var(--app-surface-2);
+}
+.temp-code {
+  flex: 1 1 auto;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: var(--app-text);
+  word-break: break-all;
+}
+.temp-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--app-text-5);
 }
 
 @media (max-width: 640px) {

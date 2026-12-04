@@ -74,6 +74,9 @@ public class DashboardService {
     result.put("announcements", announcementMapper.selectList(
             Wrappers.<Announcement>lambdaQuery()
                 .eq(Announcement::getStatus, 2)
+                // 定时公告在 publishAt 之前不能露出，否则"定时发布"形同虚设。
+                .and(w -> w.isNull(Announcement::getPublishAt)
+                    .or().le(Announcement::getPublishAt, LocalDateTime.now()))
                 .orderByDesc(Announcement::getIsTop)
                 .orderByDesc(Announcement::getPublishAt)
                 .last("LIMIT 5")).stream()
@@ -164,11 +167,9 @@ public class DashboardService {
         .eq(Enrollment::getStatus, 2)));
     stats.put("completed", enrollmentMapper.selectCount(Wrappers.<Enrollment>lambdaQuery()
         .eq(Enrollment::getStatus, 3)));
-    BigDecimal totalHours = enrollmentMapper.selectList(null).stream()
-        .map(Enrollment::getStudyHours)
-        .filter(java.util.Objects::nonNull)
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
-    stats.put("totalStudyHours", totalHours);
+    // 全站总学时用聚合查询：之前把整张 enrollment 表读进内存求和，数据量一上来就打满堆内存。
+    BigDecimal totalHours = enrollmentMapper.sumAllStudyHours();
+    stats.put("totalStudyHours", totalHours == null ? BigDecimal.ZERO : totalHours);
     return stats;
   }
 }

@@ -154,6 +154,7 @@ public class CourseService {
   @Transactional
   public Map<String, Object> create(CourseSaveRequest request) {
     validateCourse(request);
+    validateCourseStatus(request.status());
     Course course = new Course();
     apply(course, request);
     course.setStatus(request.status() == null ? 1 : request.status());
@@ -168,6 +169,7 @@ public class CourseService {
     if (request.title() != null && request.title().isBlank()) {
       throw new BizException("课程标题不能为空");
     }
+    validateCourseStatus(request.status());
     apply(course, request);
     if (request.status() != null) {
       course.setStatus(request.status());
@@ -175,6 +177,13 @@ public class CourseService {
     courseMapper.updateById(course);
     logService.record("course", "更新课程 " + course.getTitle(), "course", id);
     return detail(id, null);
+  }
+
+  /** 状态只有 1 草稿 / 2 上架 / 3 下架；不校验时随便传 9 也照样落库，列表就查不到这门课。 */
+  private void validateCourseStatus(Integer status) {
+    if (status != null && (status < 1 || status > 3)) {
+      throw new BizException("课程状态只能是 1 草稿 / 2 上架 / 3 下架");
+    }
   }
 
   @Transactional
@@ -242,9 +251,46 @@ public class CourseService {
     if (lesson == null || !courseId.equals(lesson.getCourseId())) {
       throw BizException.notFound("课时不存在");
     }
+    // 删课时会把这条课时的进度记录一起删掉，学员的完成度就会掉下来；
+    // 不回算的话 enrollment 还停在 100%，列表显示「已完成」但课时全没看过。
+    List<Long> affectedUsers = lessonProgressMapper.selectList(
+            Wrappers.<LessonProgress>lambdaQuery().eq(LessonProgress::getLessonId, lessonId))
+        .stream().map(LessonProgress::getUserId).distinct().toList();
     lessonProgressMapper.delete(Wrappers.<LessonProgress>lambdaQuery()
         .eq(LessonProgress::getLessonId, lessonId));
     lessonMapper.deleteById(lessonId);
+    for (Long affectedUser : affectedUsers) {
+      recomputeEnrollment(affectedUser, courseId);
+    }
+  }
+
+  /** 按当前课时完成情况重算某人在某门课上的学习进度与状态。 */
+  private void recomputeEnrollment(Long userId, Long courseId) {
+    Enrollment enrollment = enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
+        .eq(Enrollment::getUserId, userId)
+        .eq(Enrollment::getCourseId, courseId)
+        .last("LIMIT 1"));
+    if (enrollment == null) {
+      return;
+    }
+    long total = lessonMapper.countByCourse(courseId);
+    long done = lessonProgressMapper.selectCount(Wrappers.<LessonProgress>lambdaQuery()
+        .eq(LessonProgress::getUserId, userId)
+        .eq(LessonProgress::getIsCompleted, true)
+        .inSql(LessonProgress::getLessonId,
+            "SELECT l.id FROM course_lesson l WHERE l.course_id = " + courseId));
+    enrollment.setCompletedLessonCount((int) done);
+    int percent = total == 0 ? 0 : (int) Math.floor(done * 100.0 / total);
+    enrollment.setProgressPercent(Math.min(100, percent));
+    if (total > 0 && done >= total) {
+      enrollment.setStatus(3);
+      enrollment.setProgressPercent(100);
+    } else if (done > 0) {
+      enrollment.setStatus(2);
+    } else {
+      enrollment.setStatus(1);
+    }
+    enrollmentMapper.updateById(enrollment);
   }
 
   // ------------------------------------------------------------- 学员端
@@ -272,7 +318,11 @@ public class CourseService {
         .orderByDesc(Course::getUpdatedAt)
         .orderByDesc(Course::getId);
     applyStatusFilter(wrapper, userId, status);
-    IPage<Course> result = courseMapper.selectPage(new Page<>(page, size), wrapper);
+    // 分页参数兜底：size<=0 时 MyBatis-Plus 不返回记录却仍执行 count，
+    // 结果是 total=28、records=0，前端表现为"有 28 门课但一页全空"。
+    long pageNo = page < 1 ? 1 : page;
+    long pageSize = size < 1 ? 12 : Math.min(size, MAX_PAGE_SIZE);
+    IPage<Course> result = courseMapper.selectPage(new Page<>(pageNo, pageSize), wrapper);
 
     Map<Long, Enrollment> enrollments = enrollmentsOf(userId,
         result.getRecords().stream().map(Course::getId).toList());
@@ -288,7 +338,7 @@ public class CourseService {
       applyEnrollment(item, enrollments.get(course.getId()));
       records.add(item);
     }
-    return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), records);
+    return PageResult.of(result.getTotal(), pageNo, pageSize, records);
   }
 
   /**
@@ -365,6 +415,11 @@ public class CourseService {
     if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
+    // 下架/草稿课程不能继续写入学习进度，否则学员能靠猜 id 学到未发布的内容。
+    Course course = requireCourse(courseId);
+    if (!Integer.valueOf(2).equals(course.getStatus())) {
+      throw BizException.notFound("课程不存在或未上架");
+    }
     Enrollment enrollment = ensureEnrollment(userId, courseId);
 
     LessonProgress progress = lessonProgressMapper.selectOne(Wrappers.<LessonProgress>lambdaQuery()
@@ -372,20 +427,55 @@ public class CourseService {
         .eq(LessonProgress::getLessonId, lessonId)
         .last("LIMIT 1"));
 
-    /* 不做最低学习时长校验：学员看多少就记录多少，看完即可标记完成 */
+    /*
+      观看时长防刷：只接受客户端"这次报了多久"，且每次增幅不能超过真实流逝时间 + 5 秒缓冲，
+      否则一个请求报 watchedSeconds=7200 就能把整节课刷成已学完。
+    */
     int safeWatchedSeconds = clampWatchedSeconds(watchedSeconds, lesson);
+    int previousWatched = progress == null || progress.getWatchedSeconds() == null
+        ? 0 : progress.getWatchedSeconds();
+    int allowedGrowth = progress == null || progress.getUpdatedAt() == null
+        ? FIRST_SAVE_SECONDS
+        : (int) Math.max(FIRST_SAVE_SECONDS,
+            Duration.between(progress.getUpdatedAt(), LocalDateTime.now()).getSeconds() + 5);
+    int effectiveWatched = Math.min(safeWatchedSeconds, previousWatched + allowedGrowth);
+
+    /*
+      课程级预算：整门课累计观看时长不能超过"开课以来的真实时间 + 缓冲"。
+      只按单课时限流时，同时给 132 个课时各发一次请求，每个课时都能按自己的时间窗口涨秒数，
+      整门课照样能在一分钟内刷满。
+    */
+    int othersWatched = lessonProgressMapper.sumWatchedSecondsInCourseExcluding(
+        userId, courseId, lessonId);
+    long elapsedSinceEnroll = enrollment.getStartedAt() == null
+        ? 0 : Math.max(0, Duration.between(enrollment.getStartedAt(), LocalDateTime.now()).getSeconds());
+    long courseBudget = elapsedSinceEnroll + COURSE_BUDGET_SLACK_SECONDS;
+    effectiveWatched = (int) Math.min(effectiveWatched,
+        Math.max(previousWatched, courseBudget - othersWatched));
+
+    if (Boolean.TRUE.equals(completed)) {
+      int required = minWatchSeconds(lesson);
+      if (effectiveWatched < required) {
+        throw new BizException("本节需要至少观看 " + required + " 秒才能标记完成（已记录 "
+            + effectiveWatched + " 秒），请继续观看本节内容");
+      }
+    }
 
     if (progress == null) {
       progress = new LessonProgress();
       progress.setUserId(userId);
       progress.setLessonId(lessonId);
-      progress.setWatchedSeconds(safeWatchedSeconds);
+      progress.setWatchedSeconds(effectiveWatched);
       progress.setIsCompleted(Boolean.TRUE.equals(completed));
-      lessonProgressMapper.insert(progress);
+      // 幂等插入：并发的首次上报不会因为 uk_lesson_progress 冲突整笔回滚。
+      lessonProgressMapper.insertOrIgnore(userId, lessonId);
+      lessonProgressMapper.update(null, Wrappers.<LessonProgress>lambdaUpdate()
+          .eq(LessonProgress::getUserId, userId)
+          .eq(LessonProgress::getLessonId, lessonId)
+          .set(LessonProgress::getWatchedSeconds, effectiveWatched)
+          .set(LessonProgress::getIsCompleted, Boolean.TRUE.equals(completed)));
     } else {
-      progress.setWatchedSeconds(Math.max(
-          progress.getWatchedSeconds() == null ? 0 : progress.getWatchedSeconds(),
-          safeWatchedSeconds));
+      progress.setWatchedSeconds(Math.max(previousWatched, effectiveWatched));
       if (Boolean.TRUE.equals(completed)) {
         progress.setIsCompleted(true);
       }
@@ -401,12 +491,15 @@ public class CourseService {
                 + courseId));
 
     enrollment.setCompletedLessonCount((int) done);
-    int percent = total == 0 ? 0 : (int) Math.round(done * 100.0 / total);
+    // 百分比向下取整：199/200 显示 99% 而不是四舍五入成 100%，
+    // 完成状态一律以"完成课时数 == 总课时数"判定。
+    int percent = total == 0 ? 0 : (int) Math.floor(done * 100.0 / total);
     enrollment.setProgressPercent(Math.min(100, percent));
     enrollment.setLastStudiedAt(LocalDateTime.now());
-    if (percent >= 100) {
+    if (total > 0 && done >= total) {
       enrollment.setStatus(3);
-    } else if (percent > 0) {
+      enrollment.setProgressPercent(100);
+    } else if (done > 0) {
       enrollment.setStatus(2);
     }
     enrollmentMapper.updateById(enrollment);
@@ -680,11 +773,39 @@ public class CourseService {
   }
 
   /** 观看进度直接记录学员实际上报的秒数，仅在无时长上限时做基本非负处理。 */
+  /** 首次上报学时最多认这么多秒；需要防刷但不能把真实的"进课时就开始播放"卡死。 */
+  private static final int FIRST_SAVE_SECONDS = 5;
+
+  /** 标记"已学完"的最低观看秒数上限（课时再长也不会苛求超过它）。 */
+  private static final int MIN_WATCH_SECONDS = 30;
+
+  /** 课程级观看时长预算的缓冲秒数：覆盖首帧缓冲、暂停/续播的时间抖动。 */
+  private static final int COURSE_BUDGET_SLACK_SECONDS = 120;
+
+  /** 单页最多返回条数，与 MyBatis-Plus 的 maxLimit 保持一致。 */
+  private static final int MAX_PAGE_SIZE = 200;
+
   private int clampWatchedSeconds(Integer watchedSeconds, CourseLesson lesson) {
     int value = watchedSeconds == null ? 0 : Math.max(0, watchedSeconds);
     Integer duration = lesson.getDurationSeconds();
     int upperBound = duration == null || duration <= 0 ? 86_400 : duration;
     return Math.min(value, upperBound);
+  }
+
+  /**
+   * 标记完成前要求的最低观看时长。有视频的课时按"最长要求 30 秒、或本课时长的 60%"取小值，
+   * 无视频（文本/附件）课时没有可播放内容，不设门槛。
+   */
+  private int minWatchSeconds(CourseLesson lesson) {
+    String videoUrl = lesson.getVideoUrl();
+    if (videoUrl == null || videoUrl.isBlank()) {
+      return 0;
+    }
+    Integer duration = lesson.getDurationSeconds();
+    if (duration == null || duration <= 0) {
+      return MIN_WATCH_SECONDS;
+    }
+    return Math.min(MIN_WATCH_SECONDS, Math.max(1, (int) Math.ceil(duration * 0.6)));
   }
 
   private String relativeTime(LocalDateTime time) {

@@ -45,4 +45,14 @@
     LIMIT 1
   </select>
 
+<!-- 取号专用：加锁读，拿最新已提交的流水号（普通 SELECT 会被 RR 快照挡住） -->
+  <select id="selectLatestFlowNoForUpdate" resultType="string">
+    SELECT flow_no
+    FROM leave_request
+    WHERE flow_no LIKE CONCAT('LV-', #{date}, '-%')
+    ORDER BY flow_no DESC
+    LIMIT 1
+    FOR UPDATE
+  </select>
+
 </mapper>

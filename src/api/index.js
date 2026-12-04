@@ -20,6 +20,37 @@ import {
   adaptUser,
 } from './adapters.js';
 
+/**
+ * 管理端列表"一次拿够"的分页尺寸。
+ * 后端 `MybatisPlusConfig` 的 maxLimit 是 200，超过会被静默截断，
+ * 所以这里统一用 200，不要在各处散写 100/200（多了会被砍、少了会漏数据）。
+ */
+const ADMIN_LIST_SIZE = 200;
+
+/**
+ * 管理端列表统一入口：先取第 1 页，后端 total 大于本页条数就把剩余页补齐。
+ *
+ * <p>管理端各页面的筛选、统计和分页器都基于"本地完整数组"计算，如果只取前 200 条，
+ * 第 201 条之后的数据会静默消失（比如某个学员在管理端完全看不见）。
+ * 这里把补齐逻辑收敛到一处，页面代码不用改。
+ */
+const fetchAdminList = async (path, params, adapt) => {
+  const request = (page) =>
+    http.get(path, { page, size: ADMIN_LIST_SIZE, ...params }).then((data) => ({
+      ...data,
+      records: (data?.records || []).map(adapt),
+    }));
+  const first = await request(1);
+  const total = Number(first?.total ?? first?.records?.length ?? 0);
+  const loaded = first?.records?.length || 0;
+  if (total <= loaded || loaded === 0) return first;
+  const pageCount = Math.ceil(total / ADMIN_LIST_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) => request(index + 2)),
+  );
+  return { ...first, records: [...first.records, ...rest.flatMap((page) => page.records || [])] };
+};
+
 export const login = async (employeeNo, password) => {
   const data = await http.post('/auth/login', { employeeNo, password }, { auth: false });
   return {
@@ -33,8 +64,12 @@ export const register = (payload) =>
 
 export const fetchMe = () => http.get('/auth/me').then(adaptUser);
 
+// 后端改密成功会换发一整套令牌（旧令牌立即失效），返回 {token, refreshToken, user}。
 export const changePassword = (oldPassword, newPassword) =>
-  http.put('/auth/password', { oldPassword, newPassword });
+  http.put('/auth/password', { oldPassword, newPassword }).then((data) => ({
+    ...data,
+    user: adaptUser(data?.user),
+  }));
 
 export const logoutApi = () =>
   http.post('/auth/logout', { refreshToken: getRefreshToken() });
@@ -112,10 +147,7 @@ export const fetchAnnouncementMessages = (params = { page: 1, size: 100 }) =>
 export const fetchAdminDashboard = () => http.get('/admin/dashboard');
 
 export const fetchAdminUsers = (params = {}) =>
-  http.get('/admin/users', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptUser),
-  }));
+  fetchAdminList('/admin/users', params, adaptUser);
 
 export const createAdminUser = (payload) => http.post('/admin/users', payload);
 
@@ -126,14 +158,13 @@ export const deleteAdminUser = (id) => http.delete(`/admin/users/${id}`);
 export const updateAdminUserStatus = (id, accountStatus) =>
   http.put(`/admin/users/${id}/status`, { accountStatus });
 
-export const resetAdminUserPassword = (id, password = '123456') =>
-  http.post(`/admin/users/${id}/reset-password`, { newPassword: password });
+// 不传密码时后端生成一次性随机口令，并在响应里回一次 data.tempPassword；
+// 对方拿它登录后会被强制改密（must_change_password）。
+export const resetAdminUserPassword = (id) =>
+  http.post(`/admin/users/${id}/reset-password`, {});
 
 export const fetchAdminDepartments = (params = {}) =>
-  http.get('/admin/departments', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminDepartment),
-  }));
+  fetchAdminList('/admin/departments', params, adaptAdminDepartment);
 
 export const createAdminDepartment = (payload) => http.post('/admin/departments', payload);
 
@@ -145,10 +176,7 @@ export const updateAdminDepartmentStatus = (id, status) =>
   http.put(`/admin/departments/${id}/status`, { status });
 
 export const fetchAdminCourses = (params = {}) =>
-  http.get('/admin/courses', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminCourse),
-  }));
+  fetchAdminList('/admin/courses', params, adaptAdminCourse);
 
 export const fetchAdminCourseCategories = () => http.get('/admin/course-categories');
 
@@ -180,10 +208,7 @@ export const deleteAdminLesson = (courseId, lessonId) =>
   http.delete(`/admin/courses/${courseId}/lessons/${lessonId}`);
 
 export const fetchAdminExams = (params = {}) =>
-  http.get('/admin/exams', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminExam),
-  }));
+  fetchAdminList('/admin/exams', params, adaptAdminExam);
 
 export const fetchAdminExam = (id) => http.get(`/admin/exams/${id}`).then(adaptAdminExam);
 
@@ -196,8 +221,12 @@ export const deleteAdminExam = (id) => http.delete(`/admin/exams/${id}`);
 export const updateAdminExamStatus = (id, status) =>
   http.put(`/admin/exams/${id}/status`, { status });
 
+/** 自动抽题：按题型数量从公共题库随机组卷，后端会补满 100 分并替换当前卷面 */
+export const autoAssembleAdminExam = (id, payload) =>
+  http.post(`/admin/exams/${id}/auto-assemble`, payload);
+
 export const fetchAdminExamAttempts = (params = {}) =>
-  http.get('/admin/exam-attempts', { page: 1, size: 200, ...params });
+  fetchAdminList('/admin/exam-attempts', params, (item) => item);
 
 export const fetchAdminExamAttempt = (id) => http.get(`/admin/exam-attempts/${id}`);
 
@@ -265,10 +294,7 @@ export const fetchAdminQuestionReferences = (id) =>
 export const syncAdminQuestion = (id) => http.post(`/admin/questions/${id}/sync`, {});
 
 export const fetchAdminLeaves = (params = {}) =>
-  http.get('/admin/leaves', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptLeave),
-  }));
+  fetchAdminList('/admin/leaves', params, adaptLeave);
 
 const LEAVE_STATUS_CODES = { pending: 1, approved: 2, rejected: 3 };
 
@@ -279,20 +305,14 @@ export const approveAdminLeave = (id, status, remark = '') =>
   });
 
 export const fetchAdminCheckins = (params = {}) =>
-  http.get('/admin/checkins', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminCheckin),
-  }));
+  fetchAdminList('/admin/checkins', params, adaptAdminCheckin);
 
 export const createAdminCheckin = (payload) => http.post('/admin/checkins', payload);
 
 export const updateAdminCheckin = (id, payload) => http.put(`/admin/checkins/${id}`, payload);
 
 export const fetchAdminCertificates = (params = {}) =>
-  http.get('/admin/certificates', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminCertificate),
-  }));
+  fetchAdminList('/admin/certificates', params, adaptAdminCertificate);
 
 export const fetchAdminCertificateTemplates = () =>
   http.get('/admin/certificates/templates');
@@ -314,10 +334,7 @@ export const updateAdminCertificateStatus = (id, status) =>
   http.put(`/admin/certificates/${id}/status`, { status });
 
 export const fetchAdminAnnouncements = (params = {}) =>
-  http.get('/admin/announcements', { page: 1, size: 200, ...params }).then((page) => ({
-    ...page,
-    records: (page?.records || []).map(adaptAdminAnnouncement),
-  }));
+  fetchAdminList('/admin/announcements', params, adaptAdminAnnouncement);
 
 export const createAdminAnnouncement = (payload) => http.post('/admin/announcements', payload);
 

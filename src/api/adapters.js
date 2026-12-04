@@ -76,6 +76,9 @@ export const adaptUser = (user) => {
     ...user,
     id: toId(user.id),
     numericId: user.id,
+    // 姓名可能缺失（历史数据、接口裁剪）：Header / Sidebar 直接取首字母渲染，
+    // 留空会让 charAt 抛错并白屏，这里兜一个占位。
+    name: user.name || user.realName || '',
     employeeId: user.employeeNo || user.employeeId || '',
     employeeNo: user.employeeNo || user.employeeId || '',
     title: user.jobTitle || user.title || '',
@@ -163,11 +166,11 @@ const assignmentStatusToUi = (assignment) => {
   if (examStatus === 2 || examStatus === 5) return 'not_started';
   if (examStatus === 4) return 'completed';
   if (examStatus === 3) {
-    // 只有真正开考（存在进行中的答卷）才算"进行中"；已用完次数才算"已完成"，
-    // 其余一律是"待参加"，否则学员会看到"继续作答"却从没开考过。
+    // 已开考（存在进行中的答卷）→ in_progress；次数用完 → completed；
+    // 窗口已开放且还有次数但没开考 → available（可开始作答）
     if (assignment.inProgressAttemptId != null) return 'in_progress';
     if (remaining <= 0) return 'completed';
-    return 'not_started';
+    return 'available';
   }
   return 'not_started';
 };

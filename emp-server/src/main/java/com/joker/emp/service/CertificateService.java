@@ -123,7 +123,17 @@ public class CertificateService {
     if (request.templateId() != null) issue.setTemplateId(request.templateId());
     if (request.userId() != null) issue.setUserId(request.userId());
     if (request.serialNumber() != null && !request.serialNumber().isBlank()) {
-      issue.setSerialNumber(request.serialNumber().trim());
+      String serial = request.serialNumber().trim();
+      // 改编号也要查重，否则撞唯一键只会冒出一句"数据约束校验失败"，管理员看不出原因。
+      if (!serial.equals(issue.getSerialNumber())) {
+        long duplicate = issueMapper.selectCount(Wrappers.<CertificateIssue>lambdaQuery()
+            .eq(CertificateIssue::getSerialNumber, serial)
+            .ne(CertificateIssue::getId, id));
+        if (duplicate > 0) {
+          throw new BizException(409, "证书编号已存在");
+        }
+      }
+      issue.setSerialNumber(serial);
     }
     if (request.issueDate() != null) issue.setIssueDate(request.issueDate());
     if (request.expireDate() != null) issue.setExpireDate(request.expireDate());
@@ -133,7 +143,8 @@ public class CertificateService {
       // 有效期或签发日期变化后同步展示文案，避免出现“已过期但仍显示长期有效”。
       issue.setValidityLabel(validityLabel(issue.getIssueDate(), issue.getExpireDate()));
     }
-    if (request.status() != null) issue.setStatus(request.status());
+    // 状态一律走 PUT /admin/certificates/{id}/status：那里有值域校验与发放副作用
+    // （记录发放人、补发日期、写"已发放"日志）。这里若跟着落库，会出现"证书直接生效但没发放记录"。
     if (request.blockchainHash() != null) issue.setBlockchainHash(request.blockchainHash());
     issueMapper.updateById(issue);
     logService.record("user", "更新证书 " + issue.getSerialNumber(), "certificate", id);
@@ -172,8 +183,24 @@ public class CertificateService {
   @Transactional
   public void remove(Long id) {
     CertificateIssue issue = requireIssue(id);
+    // 逻辑删除不会释放 uk_cert_serial，编号不腾出来的话以后补发同号证书会直接 400。
+    CertificateIssue release = new CertificateIssue();
+    release.setId(id);
+    release.setSerialNumber(releaseSerial(issue.getSerialNumber(), id));
+    issueMapper.updateById(release);
     issueMapper.deleteById(id);
     logService.record("user", "删除证书 " + issue.getSerialNumber(), "certificate", id);
+  }
+
+  /** 释放软删行的唯一编号：改成「原编号#d{id}」，既保留追溯线索又不占用唯一索引。 */
+  private String releaseSerial(String serial, Long id) {
+    if (serial == null || serial.isBlank()) {
+      return "DELETED-" + id;
+    }
+    String suffix = "#d" + id;
+    int max = 64;
+    return serial.length() + suffix.length() <= max
+        ? serial + suffix : serial.substring(0, max - suffix.length()) + suffix;
   }
 
   public Map<String, Object> verify(String serial) {
@@ -203,8 +230,59 @@ public class CertificateService {
     result.put("issued", issued);
     result.put("expired", expired);
     result.put("message", message);
-    result.put("certificate", certificate);
+    // 只有"真的有效"才回显持证人等公开信息：撤销/未发放的证书连脱敏姓名都不给，
+    // 否则一个作废编号也能被拿去拼凑人名与机构。
+    result.put("certificate", valid ? publicCertificate(certificate) : minimalCertificate(certificate));
     return result;
+  }
+
+  /** 无效/未发放/已撤销时只承认"这个编号存在过"，不提供任何持证信息。 */
+  private Map<String, Object> minimalCertificate(Map<String, Object> certificate) {
+    if (certificate == null) {
+      return null;
+    }
+    Map<String, Object> safe = new LinkedHashMap<>();
+    safe.put("serialNumber", certificate.get("serialNumber"));
+    safe.put("status", certificate.get("status"));
+    return safe;
+  }
+
+  /**
+   * 公开核验只回显"证明这张证书是真的"所需的最小信息：
+   * 证书名称/等级/颁发机构/有效期 + 脱敏后的持证人。
+   * 工号、部门、内部 id、区块链哈希等一律不外泄（此接口无需登录即可访问）。
+   */
+  private Map<String, Object> publicCertificate(Map<String, Object> certificate) {
+    if (certificate == null) {
+      return null;
+    }
+    Map<String, Object> safe = new LinkedHashMap<>();
+    safe.put("serialNumber", certificate.get("serialNumber"));
+    safe.put("templateTitle", certificate.get("templateTitle"));
+    safe.put("levelLabel", certificate.get("levelLabel"));
+    safe.put("category", certificate.get("category"));
+    safe.put("issueOrg", certificate.get("issueOrg"));
+    safe.put("issueDate", certificate.get("issueDate"));
+    safe.put("expireDate", certificate.get("expireDate"));
+    safe.put("validityLabel", certificate.get("validityLabel"));
+    safe.put("status", certificate.get("status"));
+    safe.put("holderName", maskHolderName(certificate.get("userName")));
+    return safe;
+  }
+
+  /** 姓名脱敏：保留姓氏与最后一个字，如「李明」→「李*」、「欧阳明远」→「欧**远」。 */
+  private String maskHolderName(Object raw) {
+    if (raw == null) {
+      return null;
+    }
+    String name = String.valueOf(raw).trim();
+    if (name.length() <= 1) {
+      return name;
+    }
+    if (name.length() == 2) {
+      return name.charAt(0) + "*";
+    }
+    return name.charAt(0) + "*".repeat(name.length() - 2) + name.charAt(name.length() - 1);
   }
 
   // ------------------------------------------------------------- 模板
@@ -275,7 +353,9 @@ public class CertificateService {
     String category = template.getCategory() == null ? "CERT"
         : template.getCategory().replaceAll("[^A-Za-z]", "").toUpperCase();
     String year = String.valueOf(LocalDate.now().getYear());
-    String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 4).toUpperCase();
+    // 8 位十六进制（约 43 亿种）：原来 4 位只有 6.5 万种，配合无限流的公开核验接口，
+    // 逐个试编号就能把整库证书连同持证人姓名扒下来。
+    String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
     return "ZX-" + year + "-" + (category.isBlank() ? "CERT" : category) + "-" + suffix;
   }
 

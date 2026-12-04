@@ -2,10 +2,12 @@ package com.joker.emp.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joker.emp.common.BizException;
+import com.joker.emp.entity.Course;
 import com.joker.emp.entity.CourseLesson;
 import com.joker.emp.entity.Enrollment;
 import com.joker.emp.entity.StudySession;
 import com.joker.emp.mapper.CourseLessonMapper;
+import com.joker.emp.mapper.CourseMapper;
 import com.joker.emp.mapper.EnrollmentMapper;
 import com.joker.emp.mapper.StudySessionMapper;
 import com.joker.emp.security.AuthContext;
@@ -24,17 +26,23 @@ public class StudySessionTrackingService {
 
   private static final Duration SESSION_TTL = Duration.ofMinutes(10);
   private static final long MAX_HEARTBEAT_SECONDS = 30;
+  /** 同一用户当前在累计时长的那一个学习会话。 */
+  private static final String ACTIVE_KEY_PREFIX = "study:active:";
+  private static final int ACTIVE_CLAIM_RETRY = 3;
 
   private final StringRedisTemplate redis;
   private final CourseLessonMapper lessonMapper;
+  private final CourseMapper courseMapper;
   private final EnrollmentMapper enrollmentMapper;
   private final StudySessionMapper studySessionMapper;
 
   public StudySessionTrackingService(StringRedisTemplate redis, CourseLessonMapper lessonMapper,
+      CourseMapper courseMapper,
       EnrollmentMapper enrollmentMapper,
       StudySessionMapper studySessionMapper) {
     this.redis = redis;
     this.lessonMapper = lessonMapper;
+    this.courseMapper = courseMapper;
     this.enrollmentMapper = enrollmentMapper;
     this.studySessionMapper = studySessionMapper;
   }
@@ -50,6 +58,7 @@ public class StudySessionTrackingService {
     if (Boolean.TRUE.equals(redis.hasKey(key))) {
       throw new BizException("学习会话已存在");
     }
+    claimActiveSession(userId, sessionId);
 
     LocalDateTime now = LocalDateTime.now();
     StudySession session = new StudySession();
@@ -115,7 +124,58 @@ public class StudySessionTrackingService {
     StudySession session = requireSession(state);
     persistDuration(session, totalSeconds);
     redis.delete(key);
+    releaseActiveSession(userId, sessionId);
     return Map.of("elapsedSeconds", totalSeconds);
+  }
+
+  /**
+   * 同一用户同一时刻只允许一个学习会话在累计时长。
+   *
+   * <p>多标签页同时开会话时，旧会话先落库再被新会话接管，保证「记入的学时」永远不超过真实流逝的时间；
+   * 直接把旧会话丢掉会让学员白学，所以这里选择接管而不是拒绝。
+   */
+  private void claimActiveSession(Long userId, String sessionId) {
+    String activeKey = ACTIVE_KEY_PREFIX + userId;
+    for (int attempt = 0; attempt < ACTIVE_CLAIM_RETRY; attempt++) {
+      Boolean claimed = redis.opsForValue().setIfAbsent(activeKey, sessionId, SESSION_TTL);
+      if (Boolean.TRUE.equals(claimed)) {
+        return;
+      }
+      String owner = redis.opsForValue().get(activeKey);
+      if (owner == null) {
+        continue;
+      }
+      if (owner.equals(sessionId)) {
+        redis.expire(activeKey, SESSION_TTL);
+        return;
+      }
+      finishSession(userId, owner);
+      redis.delete(activeKey);
+    }
+    throw new BizException("学习会话正在另一个窗口进行，请先结束那边再开始学习");
+  }
+
+  private void finishSession(Long userId, String otherSessionId) {
+    String key = key(userId, otherSessionId);
+    Map<Object, Object> state = redis.opsForHash().entries(key);
+    if (state.isEmpty()) {
+      return;
+    }
+    long delta = Math.min(Math.max(0, (System.currentTimeMillis() - value(state, "lastHeartbeat")) / 1000),
+        MAX_HEARTBEAT_SECONDS);
+    long totalSeconds = value(state, "elapsedSeconds") + delta;
+    StudySession session = studySessionMapper.selectById(value(state, "studySessionId"));
+    if (session != null) {
+      persistDuration(session, totalSeconds);
+    }
+    redis.delete(key);
+  }
+
+  private void releaseActiveSession(Long userId, String sessionId) {
+    String activeKey = ACTIVE_KEY_PREFIX + userId;
+    if (sessionId.equals(redis.opsForValue().get(activeKey))) {
+      redis.delete(activeKey);
+    }
   }
 
   private void validateLesson(Long courseId, Long lessonId) {
@@ -126,26 +186,17 @@ public class StudySessionTrackingService {
     if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
+    // 只有已上架课程才能开学习会话：否则草稿/下架课程也会被累加学时并自动生成选课记录。
+    Course course = courseMapper.selectById(courseId);
+    if (course == null || !Integer.valueOf(2).equals(course.getStatus())) {
+      throw BizException.notFound("课程不存在或未上架");
+    }
   }
 
   private void ensureEnrollment(Long userId, Long courseId) {
-    Enrollment enrollment = enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
-        .eq(Enrollment::getUserId, userId)
-        .eq(Enrollment::getCourseId, courseId)
-        .last("LIMIT 1"));
-    if (enrollment != null) {
-      return;
-    }
-
-    Enrollment created = new Enrollment();
-    created.setUserId(userId);
-    created.setCourseId(courseId);
-    created.setStatus(2);
-    created.setProgressPercent(0);
-    created.setCompletedLessonCount(0);
-    created.setStudyHours(BigDecimal.ZERO);
-    created.setStartedAt(LocalDateTime.now());
-    enrollmentMapper.insert(created);
+    // 幂等写入（ON DUPLICATE KEY UPDATE）：并发首写时先查后插会撞 uk_enrollment，
+    // 整个事务回滚，学员看到的是「保存失败」。
+    enrollmentMapper.insertOrIgnore(userId, courseId);
   }
 
   private void persistDuration(StudySession session, long elapsedSeconds) {

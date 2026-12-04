@@ -128,7 +128,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
 import { adminStore, loadAnnouncements } from '../../adminStore.js';
 import {
@@ -152,6 +152,11 @@ const announcements = computed(() => adminStore.announcements);
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 
 const { page, totalPages, paged: pagedAnnouncements } = usePager(announcements, 5);
+
+// 列表本身是登录时的快照，别的管理员发/删了公告这里看不到，进页面先拉一次。
+onMounted(() => {
+  loadAnnouncements().catch(() => {});
+});
 
 const publishedCount = computed(() => announcements.value.filter(a => a.status === 'published').length);
 const draftCount = computed(() => announcements.value.filter(a => a.status === 'draft').length);

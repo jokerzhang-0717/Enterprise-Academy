@@ -38,6 +38,8 @@ export const setToken = (token) => {
     if (token) {
       authStorage().setItem(TOKEN_KEY, token);
       sessionExpiredNotified = false;
+      // 换到新会话（含首次登录）时清掉上一次的续期结果，否则会一直复用旧的 false。
+      refreshPromise = null;
     } else {
       authStorage().removeItem(TOKEN_KEY);
     }
@@ -117,9 +119,12 @@ let refreshPromise = null;
 const refreshSession = async () => {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return false;
     try {
+      const refreshToken = getRefreshToken();
+      // 没有刷新令牌就直接失败；这一句必须在 try 里面，
+      // 否则提前 return 会跳过 finally，refreshPromise 永远是一个已 resolve 的 false，
+      // 之后即使登录拿到新的刷新令牌，本标签页的自动续期也彻底失效。
+      if (!refreshToken) return false;
       const response = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

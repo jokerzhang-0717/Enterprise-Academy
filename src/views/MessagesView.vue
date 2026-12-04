@@ -1,7 +1,7 @@
 <template>
   <div class="messages-page space-y-6 animate-in duration-200">
 
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="messages-page__head flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div v-if="!detailMode">
         <div class="flex items-center gap-2">
           <h1 class="text-2xl font-extrabold text-[color:var(--app-text)] tracking-tight">
@@ -19,11 +19,11 @@
       <div v-if="!detailMode" class="flex items-center gap-2">
         <button
           v-if="selectedIds.length"
-          @click="handleDeleteSelected"
-          class="px-3.5 py-1.5 bg-[color:var(--app-rose-100)] border border-[color:var(--app-rose-line)] hover:bg-[color:var(--app-rose-bg)] text-xs font-semibold text-[color:var(--app-rose-fg)] rounded-xl flex items-center gap-1.5 transition-colors"
+          @click="handleMarkSelectedRead"
+          class="px-3.5 py-1.5 bg-[color:var(--app-surface)] border border-[color:var(--app-accent-border)] hover:bg-[color:var(--app-accent-soft)] text-xs font-semibold text-[color:var(--app-text)] rounded-xl flex items-center gap-1.5 transition-colors"
         >
-          <Trash2 class="w-3.5 h-3.5" />
-          <span>删除所选 (<span v-count-up="selectedIds.length"></span>)</span>
+          <MailOpen class="w-3.5 h-3.5" />
+          <span>标记已读 (<span v-count-up="selectedIds.length"></span>)</span>
         </button>
         <button
           @click="handleMarkAllRead"
@@ -35,26 +35,32 @@
       </div>
     </div>
 
-    <Transition name="toast">
-      <div
-        v-if="deleteNotice"
-        role="status"
-        class="fixed left-1/2 top-20 z-[70] flex w-[min(90vw,380px)] -translate-x-1/2 items-start gap-3 rounded-xl border border-[color:var(--app-border)] bg-[color:var(--app-surface)] px-4 py-3.5 shadow-lg shadow-slate-900/10"
-      >
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:var(--app-emerald-soft)] text-[color:var(--app-emerald-strong)]">
-          <CheckCheck class="h-4 w-4" />
-        </span>
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold text-[color:var(--app-text)]">{{ deleteNotice }}</p>
-          <button v-if="deletedMessages.length" @click="undoDelete" class="mt-1 text-xs font-semibold text-[color:var(--app-accent-deep)] hover:underline">撤销</button>
+    <Teleport to="body">
+      <Transition name="toast">
+        <div
+          v-if="deleteNotice"
+          role="status"
+          style="position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto; z-index: 70"
+          class="flex w-[min(90vw,380px)] items-start gap-3 rounded-xl bg-[color:var(--app-surface)] px-4 py-3.5 shadow-lg shadow-slate-900/10"
+        >
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:var(--app-emerald-soft)] text-[color:var(--app-emerald-strong)]">
+            <CheckCheck class="h-4 w-4" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-[color:var(--app-text)]">{{ deleteNotice }}</p>
+          </div>
+          <button
+            aria-label="关闭提示"
+            @click="clearDeleteNotice"
+            class="toast-close"
+          >
+            <X class="h-4 w-4" />
+          </button>
         </div>
-        <button aria-label="关闭提示" @click="clearDeleteNotice" class="rounded p-1 text-[color:var(--app-text-5)] hover:bg-[color:var(--app-surface-3)] hover:text-[color:var(--app-text-3)]">
-          <X class="h-4 w-4" />
-        </button>
-      </div>
-    </Transition>
+      </Transition>
+    </Teleport>
 
-    <div v-if="detailMode && selectedMessage" class="space-y-3">
+    <div v-if="detailMode && selectedMessage" class="messages-detail space-y-3">
       <button
         type="button"
         class="back-link"
@@ -123,7 +129,7 @@
       未找到这条消息，请返回消息列表重新选择。
     </div>
 
-    <div v-else class="messages-list-page grid grid-cols-1 gap-5">
+    <div v-else class="messages-list-page">
       <div class="messages-list-column space-y-3">
         <div class="flex items-center justify-between px-1 text-xs text-[color:var(--app-text-4)]">
           <label class="flex items-center gap-2 cursor-pointer">
@@ -138,14 +144,14 @@
           <span>共 {{ messages.length }} 条公告，{{ unreadCount }} 条未读</span>
         </div>
 
-        <div class="messages-cards min-h-[423px] space-y-3">
+        <div ref="cardsEl" class="messages-cards min-h-0" :style="{ gap: `${listGap}px` }">
           <div
             v-for="msg in paginatedMessages"
             :key="msg.id"
             :id="`message-${msg.id}`"
-            :class="{ 'search-result-target': searchTargetId === `message-${msg.id}` }"
+            :class="[{ 'search-result-target': searchTargetId === `message-${msg.id}` }, 'msg-card']"
             @click="emit('open-message', msg.id)"
-            class="relative cursor-pointer rounded-2xl border border-[color:var(--app-accent-soft)] bg-[color:var(--app-surface)] p-4 shadow-xs transition-all hover:border-[color:var(--app-accent-border)] hover:bg-[color:var(--app-accent-soft)]"
+            class="relative cursor-pointer rounded-xl border border-[color:var(--app-accent-soft)] bg-[color:var(--app-surface)] px-4 py-2.5 shadow-xs transition-all hover:border-[color:var(--app-accent-border)] hover:bg-[color:var(--app-accent-soft)]"
           >
             <div class="flex items-center gap-3">
               <input
@@ -155,7 +161,7 @@
                 class="shrink-0 rounded border-[color:var(--app-accent-border)] accent-[color:var(--app-violet)]"
               />
 
-              <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="min-w-0 flex-1 space-y-0.5">
                 <div class="flex items-center justify-between text-xs">
                   <div class="flex items-center gap-2">
                     <span class="font-semibold text-[color:var(--app-text)] text-[11px]">
@@ -176,7 +182,7 @@
                   {{ msg.title }}
                 </h3>
 
-                <p class="text-xs text-[color:var(--app-text-4)] line-clamp-2 leading-relaxed">
+                <p class="text-xs text-[color:var(--app-text-4)] line-clamp-1 leading-snug">
                   {{ msg.preview }}
                 </p>
               </div>
@@ -239,10 +245,10 @@ import {
   FileText,
   ChevronRight,
   ChevronLeft,
-  Trash2,
+  MailOpen,
   X
 } from 'lucide-vue-next';
-import { useMessages, markAllMessagesRead, loadMessages } from '../composables/useMessages.js';
+import { useMessages, markAllMessagesRead, markMessageRead, loadMessages } from '../composables/useMessages.js';
 
 const props = defineProps({
   detailMode: {
@@ -264,7 +270,13 @@ const emit = defineEmits(['navigate', 'open-message']);
 const messages = useMessages();
 const currentPage = ref(1);
 const isFullscreen = ref(false);
-const pageSize = computed(() => isFullscreen.value ? 5 : 4);
+const cardsEl = ref(null);
+const fitCount = ref(0);
+const listGap = ref(12);
+let cardsObserver;
+let measureFrame = 0;
+// 每页条数按公告区实际可用高度算，保证一页铺满、底部不留大块空白。
+const pageSize = computed(() => fitCount.value || (isFullscreen.value ? 5 : 4));
 const selectedIds = ref([]);
 const selectedMessage = computed(() => messages.value.find(message => message.id === props.selectedMessageId));
 const unreadCount = computed(() => messages.value.filter(message => !message.isRead).length);
@@ -278,23 +290,73 @@ const displayedRange = computed(() => ({
   end: Math.min(currentPage.value * pageSize.value, messages.value.length),
 }));
 const deleteNotice = ref('');
-const deletedMessages = ref([]);
 let deleteNoticeTimeout;
 
 const syncFullscreen = () => {
   isFullscreen.value = Boolean(document.fullscreenElement);
 };
 
+const CARD_GAP_MIN = 12;
+const CARD_GAP_MAX = 28;
+
+const measureFit = () => {
+  const el = cardsEl.value;
+  if (!el || props.detailMode || !messages.value.length) return;
+  const card = el.querySelector('.msg-card');
+  const cardHeight = card ? card.offsetHeight : 0;
+  const available = el.clientHeight;
+  if (!cardHeight || available < 60) return;
+  // 一页至少 4 条（放不下时列表内部滚动），放得下就按剩余空间自动加到 5 条及以上。
+  let count = Math.max(4, Math.floor((available + CARD_GAP_MIN) / (cardHeight + CARD_GAP_MIN)));
+  count = Math.min(count, messages.value.length);
+  const leftover = available - count * cardHeight;
+  const gap = count > 1
+    ? Math.min(CARD_GAP_MAX, Math.max(CARD_GAP_MIN, Math.floor(leftover / (count - 1))))
+    : CARD_GAP_MIN;
+  fitCount.value = count;
+  listGap.value = gap;
+};
+
+const scheduleMeasure = () => {
+  if (measureFrame) return;
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = 0;
+    measureFit();
+  });
+};
+
 onMounted(() => {
   syncFullscreen();
   document.addEventListener('fullscreenchange', syncFullscreen);
+  window.addEventListener('resize', scheduleMeasure);
 
-  loadMessages(true).catch(() => {});
+  loadMessages(true)
+    .catch(() => {})
+    .finally(() => {
+      nextTick(() => {
+        if (cardsEl.value && !cardsObserver) {
+          cardsObserver = new ResizeObserver(scheduleMeasure);
+          cardsObserver.observe(cardsEl.value);
+        }
+        scheduleMeasure();
+      });
+    });
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', syncFullscreen);
+  window.removeEventListener('resize', scheduleMeasure);
+  if (cardsObserver) {
+    cardsObserver.disconnect();
+    cardsObserver = null;
+  }
+  if (measureFrame) {
+    cancelAnimationFrame(measureFrame);
+    measureFrame = 0;
+  }
 });
+
+watch(messages, () => nextTick(scheduleMeasure));
 
 watch(totalPages, pageCount => {
   if (currentPage.value > pageCount) currentPage.value = Math.max(pageCount, 1);
@@ -330,41 +392,37 @@ const handleMarkAllRead = async () => {
   }
 };
 
-const handleDeleteSelected = () => {
+// 学员端没有删除公告的接口，"删除所选"以前只改前端共享的 messages ref：
+// 刷新就回来，还会把 Header 未读角标和首页公告一起改少。这里改成真正能落地的「标记已读」。
+const handleMarkSelectedRead = async () => {
   if (!selectedIds.value.length) return;
-  const idsToDelete = new Set(selectedIds.value);
-  const removed = [];
-  messages.value.forEach((message, index) => {
-    if (idsToDelete.has(message.id)) removed.push({ index, message });
-  });
-  deletedMessages.value = removed;
-  messages.value = messages.value.filter(message => !idsToDelete.has(message.id));
-  selectedIds.value = [];
-  deleteNotice.value = `已从当前列表移除 ${removed.length} 条公告`;
-  clearTimeout(deleteNoticeTimeout);
-  deleteNoticeTimeout = setTimeout(clearDeleteNotice, 5000);
-};
-
-const undoDelete = () => {
-  const restored = [...messages.value];
-  deletedMessages.value.forEach(({ index, message }) => {
-    restored.splice(Math.min(index, restored.length), 0, message);
-  });
-  messages.value = restored;
-  deletedMessages.value = [];
-  selectedIds.value = [];
-  clearDeleteNotice();
+  const targets = messages.value.filter(
+    message => selectedIds.value.includes(message.id) && !message.isRead,
+  );
+  if (!targets.length) {
+    selectedIds.value = [];
+    showNotice('所选公告已是已读状态');
+    return;
+  }
+  try {
+    for (const message of targets) {
+      await markMessageRead(message.id, true);
+    }
+    showNotice(`已将 ${targets.length} 条公告标记为已读`);
+  } catch (error) {
+    showNotice(error?.message || '标记已读失败，请稍后重试');
+  } finally {
+    selectedIds.value = [];
+  }
 };
 
 const clearDeleteNotice = () => {
   clearTimeout(deleteNoticeTimeout);
   deleteNotice.value = '';
-  deletedMessages.value = [];
 };
 
 const showNotice = (message) => {
   deleteNotice.value = message;
-  deletedMessages.value = [];
   clearTimeout(deleteNoticeTimeout);
   deleteNoticeTimeout = setTimeout(clearDeleteNotice, 4000);
 };
@@ -389,21 +447,86 @@ const toggleSelectAll = () => {
 </script>
 
 <style scoped>
+/* 提示条关闭按钮：显式声明样式，避免浏览器默认按钮的灰色立体边框（银色描边）。 */
+.toast-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-text-5, #94a3b8);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.toast-close:hover {
+  background: var(--app-surface-3, #e8eff7);
+  color: var(--app-text-3, #48566b);
+}
+
+/* 消息中心整页铺满视口：出血到视口边缘，内部只留 12px 上内边距与 10px 下内边距，
+   头部常驻、公告卡片区内部滚动、分页条贴底。 */
 .messages-page {
+  --msg-bleed: clamp(12px, 2vw, 32px);
   display: flex;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
+  margin: calc(-1 * var(--msg-bleed));
+  padding: 12px var(--msg-bleed) 10px;
+  max-height: calc(100dvh - 64px);
+}
+
+.messages-page__head {
+  flex: none;
 }
 
 .messages-list-page,
 .messages-list-column {
   display: flex;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   flex-direction: column;
 }
 
 .messages-cards {
-  flex: 1 0 auto;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border-strong, #cbd5e1) transparent;
+}
+
+.messages-cards .msg-card {
+  flex: none;
+}
+
+.messages-cards::-webkit-scrollbar {
+  width: 8px;
+}
+
+.messages-cards::-webkit-scrollbar-thumb {
+  background: var(--app-border-strong, #cbd5e1);
+  border-radius: 999px;
+}
+
+.messages-pagination {
+  flex: none;
+}
+
+.messages-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
 }
 
 .search-result-target {
@@ -447,5 +570,17 @@ const toggleSelectAll = () => {
 
 .messages-pagination {
   margin-top: auto;
+}
+
+/* 提示条挂在 body 上（脱离页面进场动画的 transform 容器），固定在右下角淡入。 */
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
 </style>

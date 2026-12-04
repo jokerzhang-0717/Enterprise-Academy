@@ -69,13 +69,13 @@
               <span class="answer-line__label">我的作答</span>
               <span class="answer-line__value">{{ answerDisplay(entry.answer) }}</span>
             </div>
-            <div v-if="!pendingReview && (entry.answer.correctAnswer || entry.answer.referenceAnswer)" class="answer-line">
+            <div v-if="!pendingReview && answerVisible && (entry.answer.correctAnswer || entry.answer.referenceAnswer)" class="answer-line">
               <span class="answer-line__label">{{ referenceLabel(entry.answer) }}</span>
               <span class="answer-line__value answer-line__value--ref">
                 {{ entry.answer.correctAnswer || entry.answer.referenceAnswer }}
               </span>
             </div>
-            <div v-if="!pendingReview && entry.answer.analysis" class="answer-line answer-line--analysis">
+            <div v-if="!pendingReview && answerVisible && entry.answer.analysis" class="answer-line answer-line--analysis">
               <span class="answer-line__label">解析</span>
               <span class="answer-line__value">{{ entry.answer.analysis }}</span>
             </div>

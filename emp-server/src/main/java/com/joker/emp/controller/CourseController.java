@@ -1,16 +1,12 @@
 package com.joker.emp.controller;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joker.emp.common.ApiResponse;
 import com.joker.emp.common.BizException;
 import com.joker.emp.common.PageResult;
 import com.joker.emp.entity.Course;
 import com.joker.emp.entity.CourseLesson;
-import com.joker.emp.entity.Enrollment;
 import com.joker.emp.mapper.CourseMapper;
 import com.joker.emp.mapper.CourseLessonMapper;
-import com.joker.emp.mapper.EnrollmentMapper;
-import com.joker.emp.security.AuthContext;
 import com.joker.emp.service.CourseService;
 import com.joker.emp.service.StudySessionTrackingService;
 import jakarta.validation.Valid;
@@ -34,17 +30,14 @@ public class CourseController {
   private final CourseService courseService;
   private final CourseLessonMapper lessonMapper;
   private final CourseMapper courseMapper;
-  private final EnrollmentMapper enrollmentMapper;
   private final StudySessionTrackingService studySessionTrackingService;
 
   public CourseController(CourseService courseService, CourseLessonMapper lessonMapper,
       CourseMapper courseMapper,
-      EnrollmentMapper enrollmentMapper,
       StudySessionTrackingService studySessionTrackingService) {
     this.courseService = courseService;
     this.lessonMapper = lessonMapper;
     this.courseMapper = courseMapper;
-    this.enrollmentMapper = enrollmentMapper;
     this.studySessionTrackingService = studySessionTrackingService;
   }
 
@@ -103,13 +96,7 @@ public class CourseController {
         || !Integer.valueOf(2).equals(course.getStatus())) {
       throw BizException.notFound("课时不存在或课程未上架");
     }
-    Enrollment enrollment = enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
-        .eq(Enrollment::getUserId, AuthContext.userId())
-        .eq(Enrollment::getCourseId, id)
-        .last("LIMIT 1"));
-    if (enrollment == null) {
-      throw BizException.notFound("请先报名该课程");
-    }
+    // 课程对全体登录用户开放，没有"报名"这道门；这里只保证课时确实属于该在架课程。
     Map<String, Object> item = new LinkedHashMap<>();
     item.put("id", lesson.getId());
     item.put("courseId", id);

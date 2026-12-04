@@ -20,6 +20,11 @@
       </span>
     </header>
 
+    <div v-if="loadError" class="player-error">
+      <p class="player-error__text">{{ loadError }}</p>
+      <button class="player-error__btn" type="button" @click="$emit('back')">返回课程列表</button>
+    </div>
+
     <div class="layout">
 
       <!-- 左栏：播放器 + 视频信息（B 站结构） -->
@@ -206,11 +211,13 @@ let studyTrackingErrorShown = false;
 let completionInProgress = false;
 
 const listCourse = computed(() => {
-  const list = learnerStore.courses;
-  return list.find(c => c.id === props.courseId)
-    || list.find(c => (c.syllabus || []).length)
-    || list[0];
+  const list = learnerStore.courses || [];
+  // 找不到就直接留空：以前会回落到"第一门有课时的课"，
+  // 结果页面显示另一门课、进度却按 URL 里的课程提交，学员看到的是"保存失败"。
+  return list.find(c => c.id === props.courseId) || null;
 });
+
+const loadError = ref('');
 
 const markCourseAsStudying = () => {
   const cachedCourse = learnerStore.courses.find((item) => item.id === props.courseId);
@@ -224,7 +231,10 @@ const markCourseAsStudying = () => {
 const detail = ref(null);
 const course = computed(() => {
   const base = listCourse.value;
-  if (base && detail.value && detail.value.id === base.id) return { ...base, ...detail.value };
+  const fetched = detail.value;
+  // 缓存列表里没有这门课（下架、或超过列表条数）时，用详情接口返回的数据渲染，
+  // 但绝不换成列表里的其它课程。
+  if (fetched && (!base || fetched.id === base.id)) return { ...(base || {}), ...fetched };
   return base;
 });
 
@@ -308,14 +318,20 @@ const syncPosition = () => {
 };
 
 watch(
-  () => listCourse.value?.id,
+  () => props.courseId,
   async (id) => {
     detail.value = null;
-    if (!id) return;
+    loadError.value = '';
+    if (!id) {
+      loadError.value = '课程不存在或已下架';
+      return;
+    }
     try {
       detail.value = await fetchCourse(id);
-    } catch {
-
+    } catch (error) {
+      detail.value = null;
+      loadError.value = error?.message || '课程不存在或已下架';
+      return;
     }
     if (chapters.value.length) syncPosition();
   },
@@ -541,7 +557,8 @@ const handleVideoPlay = (event) => {
 };
 
 const togglePlayback = async () => {
-  if (!currentLesson.value || currentLesson.value.completed || !hasVideo.value) return;
+  // 已看完的课时允许重播复习；重播不再累计学时、不再改写完成状态。
+  if (!currentLesson.value || !hasVideo.value) return;
   const video = videoEl.value;
   if (!video) return;
   if (video.paused || video.ended) {
@@ -751,6 +768,40 @@ onBeforeUnmount(() => {
 .icon-fill { fill: currentColor; }
 .icon-blue { color: var(--app-accent-strong); }
 .icon-green { color: var(--app-emerald-fg); }
+
+.player-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--app-danger-line, #f0c2c2);
+  border-radius: 14px;
+  background: var(--app-danger-soft, #fdf1f1);
+  color: var(--app-danger, #b42323);
+}
+
+.player-error__text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.player-error__btn {
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.player-error__btn:hover {
+  background: rgba(180, 35, 35, 0.08);
+}
 
 .top-bar {
   display: flex;

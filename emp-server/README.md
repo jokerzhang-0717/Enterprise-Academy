@@ -67,7 +67,7 @@ mysql -uroot -p < ../sql/database.sql
 | `EMP_MEDIA_TOKEN_HOURS` | `12` | 媒体令牌有效期（小时）：登录后以 HttpOnly Cookie 下发，供 `/files/view/**` 的图片、视频、附件鉴权 |
 | `EMP_ALLOWED_ORIGINS` | 空（仅本机 3000/5173） | 允许跨域的前端地址，逗号分隔；生产按实际域名配置 |
 | `AUTH_TRUST_FORWARDED_HEADERS` | `false` | 仅在可信反向代理之后设为 `true`；开启后才采信 `X-Forwarded-For` / `X-Real-IP` 作为限流来源 IP |
-| `EMP_DEMO_MODE` | `true` | 本地默认开启以便直接启动；生产必须显式设为 `false`，并配置独立的 `EMP_JWT_SECRET`；种子账号已写入 BCrypt 哈希，关闭后仍可用 `123456` 登录 |
+| `EMP_DEMO_MODE` | `false` | 演示数据环境标记，默认关闭；不参与口令校验（空 `password_hash` 一律无法登录；新建/重置账号发一次性随机口令并强制首登改密），开启只多一条启动 WARN |
 | `MINIO_ENDPOINT` | `http://127.0.0.1:9000` | MinIO 地址 |
 | `MINIO_ACCESS_KEY` | `zhang` | MinIO Access Key |
 | `MINIO_SECRET_KEY` | `12345678` | MinIO Secret Key |

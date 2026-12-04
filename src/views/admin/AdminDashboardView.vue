@@ -148,12 +148,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   UserFilled, Collection, Tickets, Medal, Calendar, Promotion,
   RefreshRight, Warning, Check, EditPen, OfficeBuilding
 } from '@element-plus/icons-vue';
-import { adminStore } from '../../adminStore.js';
+import { adminStore, loadDashboard } from '../../adminStore.js';
 import { fetchAdminCheckins } from '../../api/index.js';
 import { relativeTime } from '../../api/adapters.js';
 import { useToast } from '../../composables/useToast.js';
@@ -198,21 +198,32 @@ const todayKey = (() => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 })();
+// 看板常驻跨过零点时，日期与「今日签到率」会错位：按当前时钟现算，变了就重新拉。
+const liveTodayKey = computed(() => {
+  const d = now.value;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+});
 const todayCheckins = ref([]);
 const { show: showToast } = useToast();
 
 const refreshTodayCheckins = async () => {
   try {
-    const page = await fetchAdminCheckins({ date: todayKey });
+    const page = await fetchAdminCheckins({ date: liveTodayKey.value });
     todayCheckins.value = page?.records || [];
   } catch (error) {
     showToast(error?.message || '今日签到数据加载失败，请稍后重试。', 'error');
   }
 };
 
+watch(liveTodayKey, () => refreshTodayCheckins());
+
 onMounted(() => {
   clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
   refreshTodayCheckins();
+  // 指标卡（在架课程 / 进行中考试 / 待审公告）原来读登录时的快照，改动后回来看板数字不动，
+  // 还会跟同一张卡脚的"共 N 门课程"实时文案自相矛盾。
+  loadDashboard().catch(() => {});
 
   requestAnimationFrame(() => requestAnimationFrame(() => { barsReady.value = true; }));
 });

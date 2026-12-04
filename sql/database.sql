@@ -82,6 +82,7 @@ CREATE TABLE sys_user (
   email           VARCHAR(128)    NULL COMMENT '邮箱',
   role            TINYINT         NOT NULL DEFAULT 1 COMMENT '1 学员 2 管理员',
   account_status  TINYINT         NOT NULL DEFAULT 1 COMMENT '1 正常 2 禁用',
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = 下次登录必须改密（初始/重置口令）',
   last_active_at  DATETIME        NULL COMMENT '最近活跃时间',
   onboarding_completed_at DATETIME NULL COMMENT '入职手册阅读完成时间，NULL = 未完成',
   created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

@@ -702,7 +702,9 @@ const finishExam = async () => {
   } catch (error) {
     saveError.value = error?.message || '交卷失败，请重试';
     submitted.value = false;
-    startCountdown();
+    // 只有"还有剩余时间"才恢复倒计时；时间已耗尽时若每分钟自动重交，
+    // 会变成每秒一次的死循环请求，改为提示学员手动重试（再点一次「提前交卷」）。
+    if (secondsLeft.value > 1) startCountdown();
   } finally {
     submitting.value = false;
   }

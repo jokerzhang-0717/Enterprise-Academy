@@ -21,11 +21,22 @@ public class AuthProperties {
    */
   private long mediaTokenHours = 12;
 
-  /** 同一工号在窗口期内允许的连续登录失败次数。 */
+  /**
+   * 同一个「工号 + 来源 IP」在窗口期内允许的连续登录失败次数。
+   * 这是主闸门：只锁这一对组合，别人从别的网络仍能用正确口令登录，
+   * 所以拿别人的工号故意输错密码没法把人锁在门外。
+   */
   private int maxLoginAttempts = 5;
 
-  /** 同一 IP 在窗口期内允许的连续登录失败次数。 */
-  private int maxLoginIpAttempts = 30;
+  /** 同一 IP 在窗口期内允许的登录失败次数（多人共用出口 IP 时给的宽松上限）。 */
+  private int maxLoginIpAttempts = 60;
+
+  /**
+   * 同一工号跨 IP 的登录失败次数上限，兜住「换 IP 慢慢猜同一个账号」。
+   * 这个维度天然可被用来骚扰：攻击者凑够次数就能让本人在窗口期内登不上，
+   * 所以阈值给得比主闸门宽得多，本人成功登录也会清零。
+   */
+  private int maxLoginAccountAttempts = 30;
 
   /** 登录失败计数窗口（分钟）。 */
   private long loginWindowMinutes = 15;
@@ -39,6 +50,9 @@ public class AuthProperties {
   /** 是否信任 X-Forwarded-For / X-Real-IP；仅当应用部署在可信反向代理之后才开启。 */
   private boolean trustForwardedHeaders = false;
 
-  /** 演示模式：允许 password_hash 为空的种子账号使用演示口令登录，生产环境应关闭。 */
-  private boolean demoMode = true;
+  /**
+   * 演示模式：只用于演示数据集与启动提示，不参与任何口令校验。
+   * 真实部署保持关闭；开启时启动日志会打印一条 WARN 提醒当前是演示环境。
+   */
+  private boolean demoMode = false;
 }

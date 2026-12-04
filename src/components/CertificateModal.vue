@@ -2,7 +2,14 @@
 
   <div v-if="certificate" class="modal-overlay" @click.self="closeModal">
 
-    <div class="modal-container">
+    <div
+      ref="containerRef"
+      class="modal-container"
+      role="dialog"
+      aria-modal="true"
+      aria-label="证书预览"
+      tabindex="-1"
+    >
 
       <div class="modal-header">
         <div class="status-group">
@@ -68,6 +75,8 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+
 const props = defineProps({
   certificate: { type: Object, default: null },
   recipientName: { type: String, default: '' }
@@ -75,9 +84,33 @@ const props = defineProps({
 
 const emit = defineEmits(['close']);
 
+const containerRef = ref(null);
+let previouslyFocused = null;
+
 function closeModal() {
   emit('close');
 }
+
+function onKeydown(event) {
+  if (event.key === 'Escape') {
+    event.stopPropagation();
+    closeModal();
+  }
+}
+
+onMounted(() => {
+  previouslyFocused = document.activeElement;
+  window.addEventListener('keydown', onKeydown);
+  // 键盘用户打开弹窗后焦点要落到弹窗里，否则 Tab 还在底层页面上走。
+  requestAnimationFrame(() => containerRef.value?.focus?.());
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+    previouslyFocused.focus();
+  }
+});
 </script>
 
 <style scoped>

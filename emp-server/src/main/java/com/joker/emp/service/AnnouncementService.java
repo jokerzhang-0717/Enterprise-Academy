@@ -61,6 +61,11 @@ public class AnnouncementService {
     if (!Integer.valueOf(2).equals(announcement.getStatus())) {
       throw BizException.notFound("公告不存在或未发布");
     }
+    // 定时公告到点之前按"未发布"处理，否则知道 id 就能提前看到。
+    if (announcement.getPublishAt() != null
+        && announcement.getPublishAt().isAfter(LocalDateTime.now())) {
+      throw BizException.notFound("公告不存在或未发布");
+    }
     return detail(id, true);
   }
 
@@ -84,9 +89,13 @@ public class AnnouncementService {
   }
 
   public PageResult<Map<String, Object>> publishedPage(long page, long size, String keyword) {
+    LocalDateTime now = LocalDateTime.now();
     IPage<Announcement> result = announcementMapper.selectPage(new Page<>(page, size),
         Wrappers.<Announcement>lambdaQuery()
             .eq(Announcement::getStatus, 2)
+            // 定时发布的公告（publishAt 在未来）此刻不该出现在学员端。
+            .and(w -> w.isNull(Announcement::getPublishAt)
+                .or().le(Announcement::getPublishAt, now))
             .and(keyword != null && !keyword.isBlank(), w -> w
                 .like(Announcement::getTitle, keyword)
                 .or().like(Announcement::getContent, keyword))
@@ -107,7 +116,10 @@ public class AnnouncementService {
     List<Long> ids = announcementMapper.selectList(
             Wrappers.<Announcement>lambdaQuery()
                 .select(Announcement::getId)
-                .eq(Announcement::getStatus, 2))
+                .eq(Announcement::getStatus, 2)
+                // 还没到发布时间的定时公告不算"已读"，否则已读率会被提前统计。
+                .and(w -> w.isNull(Announcement::getPublishAt)
+                    .or().le(Announcement::getPublishAt, LocalDateTime.now())))
         .stream().map(Announcement::getId).toList();
     if (ids.isEmpty()) {
       return 0;

@@ -339,7 +339,11 @@ const onKeydown = (e) => {
     else closeReason();
   }
 };
-onMounted(() => window.addEventListener('keydown', onKeydown));
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
+  // 列表原来只吃登录时抓的快照：学员新提交的请假必须刷新页面才看得见，审批会漏。
+  loadLeaves();
+});
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
 const decide = (item, status) => {
