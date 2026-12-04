@@ -200,6 +200,15 @@ public class ExamService {
   @Transactional
   public void remove(Long id) {
     Exam exam = requireExam(id);
+    // 待评答卷必须先评完：阅卷入口挂在「考试管理」的这场考试上，卷删了入口就没了，
+    // 待评卷会变成谁都找不到的死账。
+    long pending = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+        .eq(ExamAttempt::getExamId, id)
+        .eq(ExamAttempt::getStatus, 2));
+    if (pending > 0) {
+      throw new BizException("该考试还有 " + pending
+          + " 份答卷待评分，请先在「阅卷」里完成评分后再删除");
+    }
     // 已经有人作答的卷不能把题目退回公共题库：历史答卷里的题号解题干会跟着题库一起变，
     // 「成绩单上的第 3 题」和学员当时看到的第 3 题从此不是一道题。这种卷只逻辑删除考试本身。
     long attempts = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()

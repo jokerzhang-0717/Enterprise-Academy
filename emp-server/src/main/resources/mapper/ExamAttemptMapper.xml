@@ -4,6 +4,7 @@
 
   <select id="selectAdminPage" resultType="java.util.Map">
     SELECT a.id, a.exam_id AS examId, x.title AS examTitle, x.code,
+           x.deleted_at AS examDeletedAt,
            a.user_id AS userId, u.name AS userName, u.employee_no AS employeeNo,
            d.name AS department, a.attempt_no AS attemptNo, a.status,
            a.started_at AS startedAt, a.submitted_at AS submittedAt,

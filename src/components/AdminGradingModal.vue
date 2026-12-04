@@ -7,7 +7,14 @@
       </div>
 
       <div class="modal-body">
-        <p class="grading-subtitle">{{ exam.title }}</p>
+        <p class="grading-subtitle">
+          {{ exam.title }}
+          <span
+            v-if="examDeleted"
+            class="grading-flag"
+            title="这场考试已被删除；下面的答卷仍可正常阅卷归档"
+          >考试已删除</span>
+        </p>
 
         <div v-if="loading" class="grading-state">加载中…</div>
         <div v-else-if="error" class="grading-state grading-state--error">{{ error }}</div>
@@ -128,6 +135,10 @@ const saving = ref(false);
 const gradeError = ref('');
 
 const examId = computed(() => props.exam.numericId ?? props.exam.id);
+
+// 考试被删除后待评答卷不会消失（删卷时保留了题目快照，仍然评得了分），
+// 但列表里得说清楚，否则管理员会以为看到的是已下线的旧数据。
+const examDeleted = computed(() => attempts.value.some((item) => item?.examDeletedAt));
 
 const isSubjective = (type) => Number(type) === 4 || type === 'application' || type === 'essay';
 
@@ -320,6 +331,20 @@ onMounted(loadAttempts);
   font-size: 14px;
   font-weight: 600;
   color: var(--app-text-2, #475569);
+}
+
+/* 考试已删除的提示：只解释来源，不影响阅卷操作 */
+.grading-flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--app-amber-bg, #fef3c7);
+  color: var(--app-amber-fg, #92400e);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+  cursor: help;
 }
 
 .grading-state {

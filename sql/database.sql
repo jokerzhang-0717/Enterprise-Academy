@@ -531,7 +531,9 @@ FROM study_session s
 GROUP BY s.user_id, DATE_FORMAT(s.started_at, '%Y-%m');
 
 -- 考评中心三个指标：待参加 / 作答中 / 往期已考
--- 「往期已考」落在 exam_attempt.status 3 已评分 与 4 系统强制交卷 两种终态上
+-- 「往期已考」落在 exam_attempt.status 3 已评分 与 4 系统强制交卷 两种终态上。
+-- 四个子查询都要求考试未被软删：考试删除后它不再算「考过一场」，
+-- 也不该再影响平均分与及格率，否则学员端指标和成绩列表会自相矛盾。
 CREATE OR REPLACE VIEW v_exam_metrics AS
 SELECT
   u.id                                                            AS user_id,
@@ -542,13 +544,17 @@ SELECT
     JOIN exam e2 ON e2.id = a.exam_id AND e2.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status = 1)                      AS in_progress_count,
   (SELECT COUNT(*) FROM exam_attempt a
+    JOIN exam e3 ON e3.id = a.exam_id AND e3.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status IN (3, 4))                AS finished_count,
   (SELECT ROUND(AVG(a.total_score), 1) FROM exam_attempt a
+    JOIN exam e4 ON e4.id = a.exam_id AND e4.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status IN (3, 4)
       AND a.total_score IS NOT NULL)                              AS avg_past_score,
   ROUND((SELECT COUNT(*) FROM exam_attempt a
+    JOIN exam e5 ON e5.id = a.exam_id AND e5.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status IN (3, 4) AND a.is_passed = 1) * 100.0
         / NULLIF((SELECT COUNT(*) FROM exam_attempt a
+    JOIN exam e6 ON e6.id = a.exam_id AND e6.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status IN (3, 4)), 0), 1)        AS pass_rate
 FROM sys_user u
 WHERE u.deleted_at IS NULL;

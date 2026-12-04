@@ -42,6 +42,9 @@
     ORDER BY e.start_at, e.id
   </select>
 
+  <!-- 学员成绩记录：只列出考试仍在的记录。
+       考试被软删后，它既不算「考过一场」（见 v_exam_metrics），也不再出现在成绩列表里，
+       否则列表条数会和指标卡上的「往期已考」对不上。答卷与答案本身仍保留在库里。 -->
   <select id="selectPastAttempts" resultType="java.util.Map">
     SELECT a.id AS attemptId, a.exam_id AS examId, a.attempt_no AS attemptNo,
            e.title, e.code,
@@ -54,7 +57,7 @@
              WHERE q.exam_id = a.exam_id AND q.deleted_at IS NULL) AS questionCount
     FROM exam_attempt a
     JOIN exam e ON e.id = a.exam_id
-    WHERE a.user_id = #{userId} AND a.status IN (2, 3, 4)
+    WHERE a.user_id = #{userId} AND a.status IN (2, 3, 4) AND e.deleted_at IS NULL
     ORDER BY a.submitted_at DESC, a.id DESC
   </select>
 
