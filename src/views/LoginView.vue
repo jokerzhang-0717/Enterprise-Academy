@@ -406,6 +406,8 @@ const handleSubmit = async () => {
       refreshToken: result.refreshToken,
       user: result.user,
       employeeId: result.user?.employeeId || employeeId.value,
+      // 口令正确但这条链路失败次数超预算时后端会下发提示并要求改密，得带到主界面去显示
+      securityNotice: result.securityNotice || '',
     });
   } catch (error) {
     // 只有"凭证不对"才算密码错误；网络断了（status=0）、服务 5xx、限流 429 都不能

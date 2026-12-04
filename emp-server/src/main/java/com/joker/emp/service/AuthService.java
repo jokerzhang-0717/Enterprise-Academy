@@ -17,10 +17,12 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class AuthService {
 
@@ -45,22 +47,49 @@ public class AuthService {
   }
 
   public Map<String, Object> login(String employeeNo, String password, String ip) {
-    rateLimiter.checkLoginAllowed(employeeNo, ip);
+    // IP 维度不够就直接 429；「工号 + IP」「工号」两个维度只问余量，口令对的人不受牵连
+    boolean budgetLeft = rateLimiter.checkLoginBudget(employeeNo, ip);
 
     SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
         .eq(SysUser::getEmployeeNo, employeeNo)
         .last("LIMIT 1"));
     if (user == null || matches(user, password)) {
       rateLimiter.recordLoginFailure(employeeNo, ip);
+      if (!budgetLeft) {
+        // 已经超预算还继续猜：给 429，不再暗示口令对不对
+        throw BizException.tooManyRequests("该工号登录失败次数过多，请稍后再试");
+      }
       throw BizException.unauthorized("工号或密码错误");
     }
     if (user.getAccountStatus() != null && user.getAccountStatus() == 2) {
       throw BizException.forbidden("账号已被停用，请联系管理员");
     }
 
-    rateLimiter.resetLoginFailures(employeeNo, ip);
-    touch(user);
-    return issueSession(user);
+    Map<String, Object> session;
+    if (budgetLeft) {
+      rateLimiter.resetLoginFailures(employeeNo, ip);
+      touch(user);
+      session = issueSession(user);
+    } else {
+      /*
+        口令是对的，但这条链路（或这个工号）最近失败次数已经超预算。
+        让本人进得来，同时把口令作废、要求重新设置——攻击者就算把计数刷爆，
+        也只能逼本人改一次密码，锁不死账号。
+      */
+      log.warn("Login budget exhausted but password verified, forcing password reset: {}",
+          employeeNo);
+      SysUser forceReset = new SysUser();
+      forceReset.setId(user.getId());
+      forceReset.setMustChangePassword(1);
+      userMapper.updateById(forceReset);
+      user.setMustChangePassword(1);
+      rateLimiter.resetLoginFailures(employeeNo, ip);
+      touch(user);
+      session = issueSession(user);
+      session.put("securityNotice",
+          "该账号最近登录失败次数过多，为保护账号已要求你重新设置密码");
+    }
+    return session;
   }
 
   /**

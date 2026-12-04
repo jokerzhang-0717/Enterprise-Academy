@@ -678,6 +678,8 @@ const handleLoginSuccess = (payload) => {
   // 一次性口令还没改：后端会拦掉除改密/个人信息外的接口，
   // 这时候去拉首页数据只会满屏 403，等改密完成再引导一次。
   if (!user.mustChangePassword) bootstrapData();
+  // 口令虽然对了，但该账号/该网络失败次数超预算：后端已要求强制改密，这里说明原因
+  if (payload?.securityNotice) showToast(payload.securityNotice, 'error');
 };
 
 const handleForcePasswordChange = (session) => {
