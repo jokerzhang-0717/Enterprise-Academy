@@ -199,7 +199,11 @@ public class ExamService {
   @Transactional
   public void remove(Long id) {
     Exam exam = requireExam(id);
-    int detached = questionService.detachFromExam(id);
+    // 已经有人作答的卷不能把题目退回公共题库：历史答卷里的题号解题干会跟着题库一起变，
+    // 「成绩单上的第 3 题」和学员当时看到的第 3 题从此不是一道题。这种卷只逻辑删除考试本身。
+    long attempts = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
+        .eq(ExamAttempt::getExamId, id));
+    int detached = attempts > 0 ? 0 : questionService.detachFromExam(id);
     // uk_exam_code 不随软删释放：编号不腾出来，以后建同编号的考试只会得到
     // 「数据约束校验失败」，看不出原因。
     Exam release = new Exam();
@@ -208,7 +212,8 @@ public class ExamService {
     examMapper.updateById(release);
     examMapper.deleteById(id);
     logService.record("exam", "删除考试 " + exam.getTitle()
-        + (detached > 0 ? "，退回题库题目 " + detached + " 道" : ""), "exam", id);
+        + (detached > 0 ? "，退回题库题目 " + detached + " 道"
+            : attempts > 0 ? "，保留 " + attempts + " 份答卷的题目快照" : ""), "exam", id);
   }
 
   /** 释放软删行的考试编号：「原编号#d{id}」，列宽 64。 */
@@ -341,7 +346,7 @@ public class ExamService {
           .stream().map(SysUser::getId).toList();
     }
     int created = 0;
-    int reset = 0;
+    int kept = 0;
     // 指派 0 次等于把学员锁死：界面上是「待参加」，点进去永远「已达到允许的考试次数」。
     if (request.attemptsAllowed() != null && request.attemptsAllowed() < 1) {
       throw new BizException("允许考试次数至少为 1 次");
@@ -356,14 +361,17 @@ public class ExamService {
             ? exists.getAttemptsAllowed() : request.attemptsAllowed());
         exists.setDeadlineAt(request.deadlineAt() == null
             ? exists.getDeadlineAt() : request.deadlineAt());
-        exists.setStatus(1);
-        long inProgress = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
-            .eq(ExamAttempt::getExamId, examId)
-            .eq(ExamAttempt::getUserId, userId)
-            .eq(ExamAttempt::getStatus, 1));
-        if (inProgress == 0 && exists.getAttemptsUsed() != null && exists.getAttemptsUsed() > 0) {
+        int used = exists.getAttemptsUsed() == null ? 0 : exists.getAttemptsUsed();
+        /*
+          已经考过的人不能被"重新指派"打回待参加，也不能顺手把已用次数清零：
+          前者会让同一个人在「待参加」和「已完成」两套统计里同时存在，
+          后者等于给无限次重考。想让人重考，把「允许次数」调大即可。
+        */
+        if (used == 0) {
+          exists.setStatus(1);
           exists.setAttemptsUsed(0);
-          reset++;
+        } else {
+          kept++;
         }
         assignmentMapper.updateById(exists);
       } else {
@@ -380,7 +388,7 @@ public class ExamService {
       }
     }
     logService.record("exam", "指派考试，新增 " + created + " 人"
-        + (reset > 0 ? "，重置 " + reset + " 人考试次数" : ""), "exam", examId);
+        + (kept > 0 ? "，保留 " + kept + " 人的已考记录" : ""), "exam", examId);
     return created;
   }
 

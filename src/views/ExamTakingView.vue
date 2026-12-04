@@ -357,6 +357,14 @@ const questionTypeOrder = {
 };
 
 let timer = null;
+// 交卷截止时刻（毫秒时间戳）：倒计时按它算，服务端回传剩余秒数时重新校准。
+let deadlineAt = 0;
+
+const setRemaining = (seconds) => {
+  const safe = Math.max(0, Number(seconds) || 0);
+  secondsLeft.value = safe;
+  deadlineAt = Date.now() + safe * 1000;
+};
 
 const textSaveTimers = new Map();
 
@@ -377,9 +385,7 @@ const applySession = (paper, session) => {
 
   const sessionRemaining = session.remainingSeconds == null ? null : Number(session.remainingSeconds);
   const examDurationSeconds = Number(paper.durationMinutes || 60) * 60;
-  secondsLeft.value = sessionRemaining == null
-    ? examDurationSeconds
-    : Math.max(0, sessionRemaining);
+  setRemaining(sessionRemaining == null ? examDurationSeconds : sessionRemaining);
 
   const nextAnswers = {};
   const nextFlags = {};
@@ -396,11 +402,11 @@ const applySession = (paper, session) => {
 const startCountdown = () => {
   if (timer) clearInterval(timer);
   timer = setInterval(() => {
-    if (secondsLeft.value > 1) {
-      secondsLeft.value -= 1;
-      return;
-    }
-    secondsLeft.value = 0;
+    // 用绝对截止时间算剩余，而不是每秒 -1：
+    // 标签页被浏览器降频/切到后台时钟会变慢，逐秒递减会让考生多出几分钟。
+    const left = Math.max(0, Math.round((deadlineAt - Date.now()) / 1000));
+    secondsLeft.value = left;
+    if (left > 0) return;
     clearInterval(timer);
     timer = null;
     finishExam();
@@ -547,7 +553,7 @@ const sendAnswer = async (qNum) => {
       flagged: Boolean(flags.value[qNum]),
       remainingSeconds: secondsLeft.value,
     });
-    if (result?.remainingSeconds != null) secondsLeft.value = Number(result.remainingSeconds);
+    if (result?.remainingSeconds != null) setRemaining(result.remainingSeconds);
     saveError.value = '';
   } catch (error) {
     saveError.value = error?.message || '答案保存失败，请检查网络后重试';

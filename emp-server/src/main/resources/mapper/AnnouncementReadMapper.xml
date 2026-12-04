@@ -8,6 +8,14 @@
     <foreach collection="items" item="item" separator=",">
       (#{item.announcementId}, #{item.userId}, #{item.readAt})
     </foreach>
+    ON DUPLICATE KEY UPDATE read_at = announcement_read.read_at
+  </insert>
+
+  <!-- 单条已读回执：幂等写入，两个请求同时打开同一条公告也不会撞 uk_announcement_read -->
+  <insert id="insertIgnore">
+    INSERT INTO announcement_read (announcement_id, user_id, read_at)
+    VALUES (#{announcementId}, #{userId}, #{readAt})
+    ON DUPLICATE KEY UPDATE read_at = announcement_read.read_at
   </insert>
 
 </mapper>

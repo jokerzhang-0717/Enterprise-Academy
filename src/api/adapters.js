@@ -481,7 +481,9 @@ export const adaptExamSession = (session) => {
     ...session,
     attemptId,
     numericAttemptId: attemptId,
-    remainingSeconds: Number(session.remainingSeconds || 0),
+    // 缺失就是「服务端没给」，保持 null 让考场回落到试卷时长；
+    // 归一成 0 会让倒计时立刻走完、进考场就自动交卷。
+    remainingSeconds: session.remainingSeconds == null ? null : Number(session.remainingSeconds),
     questions: (session.questions || []).map(adaptExamQuestion),
     answers: (session.answers || []).map(adaptAttemptAnswer),
   };

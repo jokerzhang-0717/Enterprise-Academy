@@ -8,23 +8,29 @@ import {
 const messages = ref([]);
 let loaded = false;
 let loadingPromise = null;
+// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就不再写回，
+// 否则上一个账号的未读公告会挂到下一个登录者的角标上。
+let generation = 0;
 
 export const loadMessages = async (force = false) => {
   if (loaded && !force) return messages.value;
   if (loadingPromise) return loadingPromise;
+  const startedAt = generation;
   loadingPromise = fetchAnnouncementMessages({ page: 1, size: 100 })
     .then((page) => {
+      if (startedAt !== generation) return messages.value;
       messages.value = page.records || [];
       loaded = true;
       return messages.value;
     })
     .finally(() => {
-      loadingPromise = null;
+      if (startedAt === generation) loadingPromise = null;
     });
   return loadingPromise;
 };
 
 export const resetMessages = () => {
+  generation += 1;
   messages.value = [];
   loaded = false;
   loadingPromise = null;

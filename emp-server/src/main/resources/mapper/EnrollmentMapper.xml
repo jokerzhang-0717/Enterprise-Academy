@@ -13,20 +13,27 @@
     ORDER BY last_studied_at DESC
   </select>
 
-  <!-- 幂等创建选课记录，避免并发请求同时 check-then-insert 触发 uk_enrollment 唯一键冲突 -->
+  <!-- 幂等创建选课记录，避免并发请求同时 check-then-insert 触发 uk_enrollment 唯一键冲突。
+       初始状态是 1「未开始」：报名本身不算开始学习，第一次写入观看时长/学时后才升到 2。 -->
   <insert id="insertOrIgnore">
     INSERT INTO enrollment (user_id, course_id, status, progress_percent,
                             completed_lesson_count, study_hours, started_at, last_studied_at)
-    VALUES (#{userId}, #{courseId}, 2, 0, 0, 0, NOW(), NOW())
+    VALUES (#{userId}, #{courseId}, 1, 0, 0, 0, NOW(), NOW())
     ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)
   </insert>
 
+  <!-- 学时一律排除已删除课程，否则课程被删后学员档案里还挂着那门课的学时 -->
   <select id="sumStudyHours" resultType="java.math.BigDecimal">
-    SELECT COALESCE(SUM(study_hours), 0) FROM enrollment WHERE user_id = #{userId}
+    SELECT COALESCE(SUM(e.study_hours), 0)
+    FROM enrollment e
+    JOIN course c ON c.id = e.course_id AND c.deleted_at IS NULL
+    WHERE e.user_id = #{userId}
   </select>
 
   <select id="sumAllStudyHours" resultType="java.math.BigDecimal">
-    SELECT COALESCE(SUM(study_hours), 0) FROM enrollment
+    SELECT COALESCE(SUM(e.study_hours), 0)
+    FROM enrollment e
+    JOIN course c ON c.id = e.course_id AND c.deleted_at IS NULL
   </select>
 
 </mapper>

@@ -34,8 +34,8 @@
             <User v-else class="sidebar-icon sidebar-user-icon" />
           </div>
           <div class="user-card-text">
-            <div class="user-card-name">{{ user?.name || '李明' }}</div>
-            <div class="user-card-title">{{ user?.title || '高级研发工程师' }}</div>
+            <div class="user-card-name">{{ user?.name || '未命名用户' }}</div>
+            <div class="user-card-title">{{ user?.title || '暂无职位信息' }}</div>
           </div>
         </div>
         <button class="logout-btn" @click.stop="$emit('logout')" title="退出登录">

@@ -19,6 +19,11 @@
 
       <div v-else class="result-card">
 
+        <!-- 有本地快照就先渲染，但刷新失败要明确告诉用户「看到的可能不是最新成绩」 -->
+        <div v-if="refreshError" class="result-stale-tip">
+          {{ refreshError }}（当前显示的是交卷时的本地快照）
+        </div>
+
         <div class="result-card__head">
           <div :class="['result-icon', `result-icon--${resultTheme}`]">
             <span class="result-icon__glyph">{{ resultGlyph }}</span>
@@ -106,6 +111,8 @@ const router = useRouter();
 const attemptId = String(route.params.attemptId || '');
 const loading = ref(true);
 const loadError = ref('');
+// 有本地快照时刷新失败的提示：不挡住页面，但要说明数据可能过期
+const refreshError = ref('');
 
 const remainingAttempts = ref(null);
 
@@ -181,7 +188,7 @@ onMounted(async () => {
       examId: String(detail?.examId ?? stored?.examId ?? ''),
       examTitle: detail?.examTitle || stored?.examTitle || '',
       attemptNo: Number(detail?.attemptNo ?? stored?.attemptNo ?? 1),
-      submittedAt: stored?.submittedAt || formatDateTime(detail?.submittedAt),
+      submittedAt: formatDateTime(detail?.submittedAt) || stored?.submittedAt || '',
       status,
 
       pendingReview: status === 2,
@@ -197,13 +204,20 @@ onMounted(async () => {
       || answers.reduce((sum, a) => sum + Number(a.questionScore || a.score || 0), 0)
       || 0;
     // 总题数优先取服务端卷面题数，避免冷启动时把"已答题数"当成"总题数"
-    merged.totalQuestions = Number(stored?.totalQuestions || 0)
-      || Number(detail?.questionCount || 0)
+    merged.totalQuestions = Number(detail?.questionCount || 0)
+      || Number(stored?.totalQuestions || 0)
       || answers.length;
-    merged.answeredCount = Number(stored?.answeredCount ?? answers.length);
+    merged.answeredCount = Number(
+      detail?.answeredCount ?? (answers.length || stored?.answeredCount || 0)
+    );
     apply(merged);
   } catch (error) {
-    if (!stored) loadError.value = error?.message || '成绩详情加载失败，请稍后重试';
+    const message = error?.message || '成绩详情加载失败，请稍后重试';
+    if (stored) {
+      refreshError.value = message;
+    } else {
+      loadError.value = message;
+    }
   } finally {
     loading.value = false;
   }
@@ -363,6 +377,16 @@ const detailSummary = computed(() => {
   font-size: 14px;
 }
 .result-state--error { color: var(--app-rose-fg); }
+
+.result-stale-tip {
+  margin: 18px clamp(20px, 5vw, 48px) 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--app-amber-bg, rgba(245, 186, 65, 0.12));
+  color: var(--app-amber-fg, #a5691a);
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 .result-card {
   padding: 32px clamp(20px, 5vw, 48px) 36px;

@@ -118,6 +118,9 @@ let refreshPromise = null;
 
 const refreshSession = async () => {
   if (refreshPromise) return refreshPromise;
+  // 记下发起续期时的访问令牌：期间如果换人登录（setToken 只清指针，杀不掉已在跑的请求），
+  // 旧会话的续期结果必须丢弃，否则会把上一个账号的 token 写进当前会话。
+  const tokenAtStart = getToken();
   refreshPromise = (async () => {
     try {
       const refreshToken = getRefreshToken();
@@ -135,6 +138,7 @@ const refreshSession = async () => {
         ? payload.data
         : payload;
       if (!response.ok || !data?.token) return false;
+      if (getToken() !== tokenAtStart) return false;
       setToken(data.token);
       setRefreshToken(data.refreshToken || refreshToken);
       return true;

@@ -72,18 +72,9 @@ public class AnnouncementService {
   public Map<String, Object> detail(Long id, boolean markRead) {
     Announcement announcement = requireAnnouncement(id);
     if (markRead) {
-      Long userId = AuthContext.userId();
-      AnnouncementRead read = readMapper.selectOne(Wrappers.<AnnouncementRead>lambdaQuery()
-          .eq(AnnouncementRead::getAnnouncementId, id)
-          .eq(AnnouncementRead::getUserId, userId)
-          .last("LIMIT 1"));
-      if (read == null) {
-        read = new AnnouncementRead();
-        read.setAnnouncementId(id);
-        read.setUserId(userId);
-        read.setReadAt(LocalDateTime.now());
-        readMapper.insert(read);
-      }
+      // 幂等写入：详情页与列表角标可能同时请求，"先查后插"并发时第二条会撞
+      // uk_announcement_read 直接 500，学员看到的是"公告打不开"。
+      readMapper.insertIgnore(id, AuthContext.userId(), LocalDateTime.now());
     }
     return toItem(announcement, markRead ? AuthContext.userId() : null);
   }
@@ -214,6 +205,9 @@ public class AnnouncementService {
   public void remove(Long id) {
     Announcement announcement = requireAnnouncement(id);
     announcementMapper.deleteById(id);
+    // 公告是逻辑删除，库里的 fk ON DELETE CASCADE 不会触发，已读回执会变成孤儿行。
+    readMapper.delete(Wrappers.<AnnouncementRead>lambdaQuery()
+        .eq(AnnouncementRead::getAnnouncementId, id));
     logService.record("notice", "删除公告 " + announcement.getTitle(), "announcement", id);
   }
 

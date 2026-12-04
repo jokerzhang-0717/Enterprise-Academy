@@ -474,8 +474,10 @@ SELECT
   u.account_status,
   u.last_active_at,
   IFNULL((SELECT SUM(e.study_hours) FROM enrollment e
+           JOIN course c ON c.id = e.course_id AND c.deleted_at IS NULL
            WHERE e.user_id = u.id), 0)                    AS learning_hours,
   (SELECT COUNT(*) FROM enrollment e
+    JOIN course c ON c.id = e.course_id AND c.deleted_at IS NULL
     WHERE e.user_id = u.id AND e.status = 3)              AS completed_courses,
   (SELECT COUNT(*) FROM certificate_issue c
     WHERE c.user_id = u.id AND c.status = 2 AND c.deleted_at IS NULL) AS certificate_count
@@ -533,8 +535,10 @@ CREATE OR REPLACE VIEW v_exam_metrics AS
 SELECT
   u.id                                                            AS user_id,
   (SELECT COUNT(*) FROM exam_assignment ast
+    JOIN exam e ON e.id = ast.exam_id AND e.deleted_at IS NULL
     WHERE ast.user_id = u.id AND ast.status = 1)                  AS pending_count,
   (SELECT COUNT(*) FROM exam_attempt a
+    JOIN exam e2 ON e2.id = a.exam_id AND e2.deleted_at IS NULL
     WHERE a.user_id = u.id AND a.status = 1)                      AS in_progress_count,
   (SELECT COUNT(*) FROM exam_attempt a
     WHERE a.user_id = u.id AND a.status IN (3, 4))                AS finished_count,

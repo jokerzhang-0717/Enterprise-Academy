@@ -115,6 +115,20 @@ router.beforeEach(async (to) => {
   const lockRedirect = examLockRedirect(to);
   if (lockRedirect !== true) return lockRedirect;
 
+  // 交卷 / 解锁后浏览器后退会落到不带参数的 /exams/taking，
+  // 这时没有考试 ID，考场渲染不出来只会显示「缺少考试信息」，直接回考试中心。
+  if (to.name === 'exam-taking') {
+    let stored = '';
+    try {
+      stored = sessionStorage.getItem(EXAM_ID_KEY) || '';
+    } catch {
+      stored = '';
+    }
+    return stored
+      ? { name: 'exam-taking-by-id', params: { examId: stored } }
+      : { name: 'exams' };
+  }
+
   return true;
 });
 

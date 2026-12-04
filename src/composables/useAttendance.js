@@ -11,6 +11,9 @@ const checkedInAt = ref('');
 const checkedOutAt = ref('');
 const attendanceDate = ref('');
 const attendanceLoading = ref(false);
+// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就丢弃，
+// 否则上一个人的签到状态会显示在下一个人头上。
+let generation = 0;
 
 const formatTime = (time) => {
   if (!time) return '';
@@ -39,20 +42,25 @@ const applyToday = (data) => {
 };
 
 export const loadAttendance = async () => {
+  const startedAt = generation;
   attendanceLoading.value = true;
   try {
-    applyToday(await fetchTodayCheckin());
+    const data = await fetchTodayCheckin();
+    if (startedAt !== generation) return;
+    applyToday(data);
   } finally {
-    attendanceLoading.value = false;
+    if (startedAt === generation) attendanceLoading.value = false;
   }
 };
 
 export const resetAttendance = () => {
+  generation += 1;
   isCheckedIn.value = false;
   isCheckedOut.value = false;
   checkedInAt.value = '';
   checkedOutAt.value = '';
   attendanceDate.value = '';
+  attendanceLoading.value = false;
 };
 
 export const checkIn = async () => {

@@ -709,11 +709,18 @@ const clearLocalSession = () => {
   theme.value = 'cyan';
 };
 
+// 主动登出时不再把「登录状态已失效」当成异常弹给用户：
+// 令牌本来就可能已经过期，用户点的是「退出」，不是遇到了故障。
+let loggingOut = false;
+
 const handleLogout = () => {
+  loggingOut = true;
   const logoutRequest = logoutApi();
   clearLocalSession();
   router.replace({ name: 'login' });
   logoutRequest.catch(() => {
+  }).finally(() => {
+    loggingOut = false;
   });
 };
 
@@ -725,7 +732,8 @@ const handlePasswordChanged = () => {
 onMounted(async () => {
   setUnauthorizedHandler(() => {
     clearLocalSession();
-    showToast('登录状态已失效，请重新登录', 'error');
+    // 用户自己点的退出（哪怕令牌已过期触发 401）不提示失败
+    if (!loggingOut) showToast('登录状态已失效，请重新登录', 'error');
     router.replace({ name: 'login' });
   });
 

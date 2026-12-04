@@ -157,6 +157,14 @@ public class CertificateService {
       throw new BizException("证书状态只能是 1 待发放 / 2 已发放 / 3 已撤销");
     }
     CertificateIssue issue = requireIssue(id);
+    /*
+      撤销是终态：3 → 2 会让一张已经作废的证书重新变成有效证书，
+      编号、哈希、签发日全部沿用，学员端与公开核验又都显示"有效"，库里没有任何撤销痕迹。
+      真需要补发就重新签发一张新证书。
+    */
+    if (Integer.valueOf(3).equals(issue.getStatus()) && Integer.valueOf(2).equals(status)) {
+      throw new BizException("证书已撤销，不能直接恢复发放；如需补发请重新签发一张新证书");
+    }
     if (status == 2) {
       CertificateTemplate template = templateMapper.selectById(issue.getTemplateId());
       if (issue.getIssueDate() == null) {

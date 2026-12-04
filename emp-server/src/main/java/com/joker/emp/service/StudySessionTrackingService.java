@@ -212,9 +212,14 @@ public class StudySessionTrackingService {
     if (enrollment != null) {
       BigDecimal totalMinutes = studySessionMapper.selectStudyMinutes(
           session.getUserId(), session.getCourseId());
-      enrollment.setStudyHours(totalMinutes.divide(BigDecimal.valueOf(60), 2,
-          RoundingMode.HALF_UP));
+      BigDecimal hours = totalMinutes.divide(BigDecimal.valueOf(60), 2,
+          RoundingMode.HALF_UP);
+      enrollment.setStudyHours(hours);
       enrollment.setLastStudiedAt(LocalDateTime.now());
+      // 报名时是「未开始」，真的学出学时以后才升到「学习中」，否则看板「未开始」永远是 0。
+      if (Integer.valueOf(1).equals(enrollment.getStatus()) && hours.signum() > 0) {
+        enrollment.setStatus(2);
+      }
       enrollmentMapper.updateById(enrollment);
     }
   }

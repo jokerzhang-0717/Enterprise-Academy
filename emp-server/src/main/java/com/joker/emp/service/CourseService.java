@@ -232,6 +232,8 @@ public class CourseService {
     lesson.setSortNo(request.sortNo() == null ? nextLessonSort(courseId) : request.sortNo());
     if (lessonId == null) {
       lessonMapper.insert(lesson);
+      // 新加一节，课程总课时变多，已报名学员的完成度要跟着回算
+      recomputeEnrollmentOfCourse(courseId);
     } else {
       lessonMapper.updateById(lesson);
     }
@@ -282,15 +284,30 @@ public class CourseService {
     enrollment.setCompletedLessonCount((int) done);
     int percent = total == 0 ? 0 : (int) Math.floor(done * 100.0 / total);
     enrollment.setProgressPercent(Math.min(100, percent));
+    boolean studied = enrollment.getStudyHours() != null && enrollment.getStudyHours().signum() > 0;
     if (total > 0 && done >= total) {
       enrollment.setStatus(3);
       enrollment.setProgressPercent(100);
-    } else if (done > 0) {
+    } else if (done > 0 || studied) {
       enrollment.setStatus(2);
     } else {
       enrollment.setStatus(1);
     }
     enrollmentMapper.updateById(enrollment);
+  }
+
+  /**
+   * 课时数量变了（新增课时）以后，已报名的人完成度会跟着变：
+   * 原来 4/4「已完成 100%」的学员，加了第 5 节就该回到「学习中」，
+   * 否则列表显示已完成、点进去还有一节没看。
+   */
+  private void recomputeEnrollmentOfCourse(Long courseId) {
+    List<Long> userIds = enrollmentMapper.selectList(Wrappers.<Enrollment>lambdaQuery()
+            .eq(Enrollment::getCourseId, courseId))
+        .stream().map(Enrollment::getUserId).distinct().toList();
+    for (Long userId : userIds) {
+      recomputeEnrollment(userId, courseId);
+    }
   }
 
   // ------------------------------------------------------------- 学员端
@@ -460,23 +477,31 @@ public class CourseService {
             + effectiveWatched + " 秒），请继续观看本节内容");
       }
     }
+    /*
+      看满门槛就算学完，不必等学员再点一次「完成本节」：
+      播放器拖到结尾/看到最后却不点按钮，进度会永远停在 99%，
+      而「已看完」和「已标记完成」本来就是同一件事。
+    */
+    int requiredSeconds = minWatchSeconds(lesson);
+    boolean learned = Boolean.TRUE.equals(completed)
+        || (requiredSeconds > 0 && effectiveWatched >= requiredSeconds);
 
     if (progress == null) {
       progress = new LessonProgress();
       progress.setUserId(userId);
       progress.setLessonId(lessonId);
       progress.setWatchedSeconds(effectiveWatched);
-      progress.setIsCompleted(Boolean.TRUE.equals(completed));
+      progress.setIsCompleted(learned);
       // 幂等插入：并发的首次上报不会因为 uk_lesson_progress 冲突整笔回滚。
       lessonProgressMapper.insertOrIgnore(userId, lessonId);
       lessonProgressMapper.update(null, Wrappers.<LessonProgress>lambdaUpdate()
           .eq(LessonProgress::getUserId, userId)
           .eq(LessonProgress::getLessonId, lessonId)
           .set(LessonProgress::getWatchedSeconds, effectiveWatched)
-          .set(LessonProgress::getIsCompleted, Boolean.TRUE.equals(completed)));
+          .set(LessonProgress::getIsCompleted, learned));
     } else {
       progress.setWatchedSeconds(Math.max(previousWatched, effectiveWatched));
-      if (Boolean.TRUE.equals(completed)) {
+      if (learned) {
         progress.setIsCompleted(true);
       }
       lessonProgressMapper.updateById(progress);
@@ -496,11 +521,14 @@ public class CourseService {
     int percent = total == 0 ? 0 : (int) Math.floor(done * 100.0 / total);
     enrollment.setProgressPercent(Math.min(100, percent));
     enrollment.setLastStudiedAt(LocalDateTime.now());
+    // 「未开始」= 既没看完任何一节，也没留下观看时长/学时；只要动过就算学习中。
+    boolean started = done > 0 || effectiveWatched > 0
+        || (enrollment.getStudyHours() != null && enrollment.getStudyHours().signum() > 0);
     if (total > 0 && done >= total) {
       enrollment.setStatus(3);
       enrollment.setProgressPercent(100);
-    } else if (done > 0) {
-      enrollment.setStatus(2);
+    } else {
+      enrollment.setStatus(started ? 2 : 1);
     }
     enrollmentMapper.updateById(enrollment);
 
