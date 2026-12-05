@@ -13,10 +13,6 @@
         <span class="overview-label">评价总数</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value">{{ overview.averageRating || '—' }}</span>
-        <span class="overview-label">平均分（5 分制）</span>
-      </div>
-      <div class="overview-item">
         <span class="overview-value">{{ overview.ratedCourses }}</span>
         <span class="overview-label">被评价课程</span>
       </div>
@@ -344,7 +340,7 @@ onMounted(() => {
 
 .overview-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
