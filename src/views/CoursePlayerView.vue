@@ -160,57 +160,34 @@
 
         <!-- 培训评价：一人一课一条，重复提交视为修改 -->
         <section class="bili-panel eval-panel">
-          <div class="bili-panel-head eval-head">
-            <h2 class="bili-head-title">课程评价</h2>
-            <span v-if="evaluation.evaluationCount" class="eval-avg">
-              {{ evaluation.averageRating }} 分 · {{ evaluation.evaluationCount }} 人评价
+          <div class="eval-head">
+            <h2 class="eval-head-title">课程评价</h2>
+            <span v-if="evaluation.evaluationCount" class="eval-head-score">
+              {{ evaluation.averageRating }}<i>分</i>
             </span>
-          </div>
-
-          <div v-if="evaluation.myRating" class="eval-mine">
-            <div class="eval-mine-head">
-              <span class="eval-mine-label">我的评价</span>
-                <span class="eval-stars" :aria-label="`${evaluation.myRating} 星`">
-                  <span
-                    v-for="n in 5"
-                    :key="n"
-                    class="eval-star"
-                    :class="{ 'eval-star--on': n <= evaluation.myRating }"
-                  >★</span>
-                </span>
-              <span class="eval-mine-time">{{ formatEvalTime(evaluation.myUpdatedAt) }}</span>
+            <span class="eval-head-count">{{ evaluation.evaluationCount }} 条</span>
+            <div class="eval-tabs" role="tablist" aria-label="评价排序">
+              <button
+                v-for="tab in EVAL_SORTS"
+                :key="tab.key"
+                type="button"
+                role="tab"
+                class="eval-tab"
+                :class="{ 'eval-tab--on': evalSort === tab.key }"
+                :aria-selected="evalSort === tab.key"
+                @click="evalSort = tab.key"
+              >{{ tab.label }}</button>
             </div>
-            <p class="eval-mine-text">{{ evaluation.myContent }}</p>
-            <p v-if="evaluation.mySuggestion" class="eval-mine-suggestion">建议：{{ evaluation.mySuggestion }}</p>
           </div>
 
-          <p v-if="!evaluation.evaluationCount" class="bili-empty eval-empty">
-            还没有人评价这门课，学完欢迎说说感受。
-          </p>
-          <p v-else-if="!otherEvaluations.length" class="bili-empty eval-empty">
-            目前只有你的评价，等同学来补充。
-          </p>
+          <!-- 发表入口：头像 + 灰底输入条，展开后是完整表单 -->
+          <div class="eval-editor" :class="{ 'eval-editor--open': evalOpen }">
+            <span class="eval-avatar eval-avatar--me">{{ initialOf(user && user.name) }}</span>
+            <button v-if="!evalOpen" type="button" class="eval-editor-box" @click="openEvaluation">
+              {{ evaluation.myRating ? '修改我发表过的评价' : '发一条友善的评价吧' }}
+            </button>
 
-          <ul v-if="previewEvaluations.length" class="eval-recent">
-            <li v-for="item in previewEvaluations" :key="item.id" class="eval-recent-item">
-              <div class="eval-recent-head">
-                <span class="eval-recent-name">{{ item.userName }}</span>
-                <span class="eval-stars" :aria-label="`${item.rating} 星`">
-                  <span
-                    v-for="n in 5"
-                    :key="n"
-                    class="eval-star"
-                    :class="{ 'eval-star--on': n <= item.rating }"
-                  >★</span>
-                </span>
-                <span class="eval-recent-time">{{ formatEvalTime(item.createdAt) }}</span>
-              </div>
-              <p class="eval-recent-text">{{ item.content }}</p>
-            </li>
-          </ul>
-
-          <div class="eval-foot">
-            <form v-if="evalOpen" class="eval-form" @submit.prevent="submitEvaluation">
+            <form v-else class="eval-form" @submit.prevent="submitEvaluation">
               <div class="eval-rating" role="radiogroup" aria-label="评分">
                 <button
                   v-for="n in 5"
@@ -225,57 +202,92 @@
                 <span class="eval-rating-text">{{ evalRatingText }}</span>
               </div>
 
-              <label class="eval-label" for="eval-content">课程内容与培训效果 <em>*</em></label>
+              <label class="eval-label" for="eval-content">评价内容</label>
               <textarea
                 id="eval-content"
                 v-model="evalForm.content"
                 class="eval-textarea"
                 rows="3"
                 maxlength="500"
-                placeholder="课程内容是否实用、讲解是否清楚、对工作有没有帮助"
+                placeholder="说说课程内容和培训效果，至少 2 个字"
               ></textarea>
-
-              <label class="eval-label" for="eval-suggestion">意见与建议</label>
+              <label class="eval-label" for="eval-suggestion">意见与建议（选填）</label>
               <textarea
                 id="eval-suggestion"
                 v-model="evalForm.suggestion"
                 class="eval-textarea"
                 rows="2"
                 maxlength="500"
-                placeholder="选填：希望补充的内容、可以改进的地方"
+                placeholder="选填：意见与建议"
               ></textarea>
 
               <p v-if="evalError" class="eval-error">{{ evalError }}</p>
 
               <div class="eval-actions">
+                <span class="eval-actions-hint">友善的交流更容易被采纳</span>
                 <button type="button" class="eval-btn eval-btn--ghost" @click="closeEvaluation">取消</button>
                 <button type="submit" class="eval-btn eval-btn--primary" :disabled="evalSubmitting">
-                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '提交评价') }}
+                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
                 </button>
               </div>
             </form>
+          </div>
 
-            <template v-else>
-              <button type="button" class="eval-btn eval-btn--primary" @click="openEvaluation">
-                {{ evaluation.myRating ? '修改我的评价' : '写下我的评价' }}
-              </button>
-              <button
-                v-if="otherEvaluations.length > PREVIEW_COUNT"
-                type="button"
-                class="eval-btn eval-btn--ghost eval-btn--all"
-                @click="openAllEvaluations"
-              >
-                查看全部 {{ otherEvaluations.length }} 条评价
-              </button>
-            </template>
+          <ul v-if="commentItems.length" class="eval-comments">
+            <li v-for="item in commentItems" :key="item.id" class="eval-comment">
+              <span class="eval-avatar">{{ initialOf(item.mine ? (user && user.name) : item.userName) }}</span>
+              <div class="eval-comment-body">
+                <div class="eval-comment-top">
+                  <span class="eval-comment-name">{{ item.mine ? (user && user.name) || '我' : item.userName }}</span>
+                  <span v-if="item.mine" class="eval-comment-badge">我的</span>
+                  <span class="eval-stars" aria-hidden="true">
+                    <span
+                      v-for="n in 5"
+                      :key="n"
+                      class="eval-star"
+                      :class="{ 'eval-star--on': n <= item.rating }"
+                    >★</span>
+                  </span>
+                  <button
+                    v-if="item.mine"
+                    type="button"
+                    class="eval-comment-edit"
+                    @click="openEvaluation"
+                  >修改</button>
+                </div>
+                <p
+                  class="eval-comment-text"
+                  :class="{ 'eval-comment-text--clamp': !isExpanded(item.id) }"
+                >{{ item.content }}</p>
+                <button
+                  v-if="isLong(item.content)"
+                  type="button"
+                  class="eval-comment-toggle"
+                  @click="toggleExpand(item.id)"
+                >{{ isExpanded(item.id) ? '收起' : '展开' }}</button>
+                <p v-if="item.suggestion" class="eval-comment-suggestion">建议：{{ item.suggestion }}</p>
+                <div class="eval-comment-foot">
+                  <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="eval-empty">还没有人评价这门课，学完欢迎说说感受。</p>
+
+          <div v-if="otherCount > PREVIEW_COUNT" class="eval-foot">
+            <button type="button" class="eval-btn eval-btn--ghost eval-btn--all" @click="openAllEvaluations">
+              查看全部 {{ otherCount }} 条评价
+            </button>
           </div>
         </section>
       </aside>
     </div>
 
-    <div
-      v-if="allOpen"
-      class="eval-modal"
+
+    <Teleport to="body">
+      <div
+        v-if="allOpen"
+        class="eval-modal"
       role="dialog"
       aria-modal="true"
       aria-label="全部课程评价"
@@ -284,29 +296,34 @@
       <div class="eval-modal-card">
         <div class="eval-modal-head">
           <h3 class="eval-modal-title">全部评价</h3>
-          <span class="eval-modal-sub">{{ evaluation.averageRating }} 分 · {{ evaluation.evaluationCount }} 人评价</span>
+          <span class="eval-modal-sub">
+            {{ evaluation.averageRating }} 分 · 同学评价 {{ otherCount }} 条
+          </span>
           <button type="button" class="eval-modal-close" aria-label="关闭" @click="closeAllEvaluations">×</button>
         </div>
         <ul class="eval-modal-list">
-          <li v-for="item in allPageItems" :key="item.id" class="eval-modal-item">
-            <div class="eval-modal-item-head">
-              <span class="eval-recent-name">{{ item.userName }}</span>
-                <span class="eval-stars" :aria-label="`${item.rating} 星`">
-                  <span
-                    v-for="n in 5"
-                    :key="n"
-                    class="eval-star"
-                    :class="{ 'eval-star--on': n <= item.rating }"
-                  >★</span>
-                </span>
-              <span class="eval-recent-time">{{ formatEvalTime(item.createdAt) }}</span>
+          <li v-for="item in allPageItems" :key="item.id" class="eval-comment eval-comment--modal">
+            <span class="eval-avatar">{{ initialOf(item.userName) }}</span>
+            <div class="eval-comment-body">
+              <div class="eval-comment-top">
+                <span class="eval-comment-name">{{ item.userName }}</span>
+                  <span class="eval-stars" aria-hidden="true">
+                    <span
+                      v-for="n in 5"
+                      :key="n"
+                      class="eval-star"
+                      :class="{ 'eval-star--on': n <= item.rating }"
+                    >★</span>
+                  </span>
+                <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
+              </div>
+              <p class="eval-comment-text eval-comment-text--full">{{ item.content }}</p>
+              <p v-if="item.suggestion" class="eval-comment-suggestion">建议：{{ item.suggestion }}</p>
             </div>
-            <p class="eval-modal-text">{{ item.content }}</p>
-            <p v-if="item.suggestion" class="eval-modal-suggestion">建议：{{ item.suggestion }}</p>
           </li>
         </ul>
         <div class="eval-modal-foot">
-          <span class="eval-modal-count">第 {{ allPage }} / {{ allTotalPages }} 页 · 同学评价 {{ otherEvaluations.length }} 条</span>
+          <span class="eval-modal-count">第 {{ allPage }} / {{ allTotalPages }} 页</span>
           <div class="eval-modal-actions">
             <button
               type="button"
@@ -323,7 +340,8 @@
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -383,17 +401,54 @@ const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] ||
 /* 面板里只放最新 3 条，其余进「查看全部」弹窗，避免人多了无限堆叠 */
 const PREVIEW_COUNT = 3;
 const ALL_PAGE_SIZE = 5;
+const EVAL_SORTS = [{ key: 'latest', label: '最新' }, { key: 'rating', label: '高分' }];
+const evalSort = ref('latest');
 const allOpen = ref(false);
 const allPage = ref(1);
+const expandedIds = ref([]);
 const currentUserId = computed(() => Number(props.user?.id || 0));
-const otherEvaluations = computed(() => (evaluation.value.list || [])
+const evalTimeValue = (item) => {
+  const stamp = new Date(String(item?.createdAt || '').replace(' ', 'T')).getTime();
+  return Number.isNaN(stamp) ? 0 : stamp;
+};
+const others = computed(() => (evaluation.value.list || [])
   .filter((item) => Number(item.userId || 0) !== currentUserId.value));
-const previewEvaluations = computed(() => otherEvaluations.value.slice(0, PREVIEW_COUNT));
+const otherCount = computed(() => others.value.length);
+const otherEvaluations = computed(() => {
+  const rows = others.value.slice();
+  if (evalSort.value === 'rating') {
+    return rows.sort((a, b) => (Number(b.rating) - Number(a.rating)) || (evalTimeValue(b) - evalTimeValue(a)));
+  }
+  return rows.sort((a, b) => evalTimeValue(b) - evalTimeValue(a));
+});
+const myEvaluationItem = computed(() => (evaluation.value.myRating ? {
+  id: 'mine',
+  mine: true,
+  rating: evaluation.value.myRating,
+  content: evaluation.value.myContent,
+  suggestion: evaluation.value.mySuggestion,
+  createdAt: evaluation.value.myUpdatedAt,
+} : null));
+const commentItems = computed(() => {
+  const preview = otherEvaluations.value.slice(0, PREVIEW_COUNT);
+  return myEvaluationItem.value ? [myEvaluationItem.value, ...preview] : preview;
+});
 const allTotalPages = computed(() => Math.max(1, Math.ceil(otherEvaluations.value.length / ALL_PAGE_SIZE)));
 const allPageItems = computed(() => {
   const start = (allPage.value - 1) * ALL_PAGE_SIZE;
   return otherEvaluations.value.slice(start, start + ALL_PAGE_SIZE);
 });
+const initialOf = (name) => {
+  const text = String(name || '').replace(/\*/g, '').trim();
+  return text ? text.slice(0, 1) : '学';
+};
+const isLong = (text) => String(text || '').length > 60;
+const isExpanded = (id) => expandedIds.value.includes(id);
+const toggleExpand = (id) => {
+  expandedIds.value = isExpanded(id)
+    ? expandedIds.value.filter((item) => item !== id)
+    : [...expandedIds.value, id];
+};
 const openAllEvaluations = () => {
   allPage.value = 1;
   allOpen.value = true;
@@ -402,14 +457,27 @@ const closeAllEvaluations = () => {
   allOpen.value = false;
 };
 
+/* 相对时间，跟评论区一致：今天 / 昨天 / N 天前 / 月-日 */
 const formatEvalTime = (value) => {
   if (!value) return '';
   const text = String(value).replace('T', ' ');
-  return text.length >= 10 ? text.slice(0, 10) : text;
+  const date = new Date(text.replace(' ', 'T'));
+  if (Number.isNaN(date.getTime())) return text.slice(0, 10);
+  const now = new Date();
+  const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayStart(now) - dayStart(date)) / 86400000);
+  const hhmm = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  if (days <= 0) return `今天 ${hhmm}`;
+  if (days === 1) return `昨天 ${hhmm}`;
+  if (days < 7) return `${days} 天前`;
+  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}-${date.getDate()}`;
+  return text.slice(0, 10);
 };
 
 const loadEvaluation = async (courseId) => {
   evaluation.value = { ...EMPTY_EVALUATION };
+  expandedIds.value = [];
+  allPage.value = 1;
   if (!courseId) return;
   try {
     const data = await fetchCourseEvaluations(courseId);
@@ -1506,54 +1574,72 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
 }
 
-/* ------------------------------------------------------------ 培训评价面板 */
-.eval-panel { padding-bottom: 14px; }
-.eval-head { flex-wrap: wrap; row-gap: 4px; }
-.eval-avg {
-  margin-left: auto;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--app-amber-fg);
-  background: var(--app-accent-soft);
-}
-.eval-empty { padding: 0 16px 4px; }
-.eval-recent {
-  list-style: none;
-  margin: 0;
-  padding: 2px 16px 0;
+/* ------------------------------------------------- 培训评价（哔哩哔哩式评论区） */
+.eval-panel { padding-bottom: 8px; }
+
+.eval-head {
   display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.eval-recent-item { padding-bottom: 9px; border-bottom: 1px solid var(--app-border-soft); }
-.eval-recent-item:last-child { padding-bottom: 0; border-bottom: none; }
-.eval-recent-head { display: flex; align-items: center; gap: 7px; }
-.eval-recent-name { font-size: 12.5px; font-weight: 600; color: var(--app-heading); }
-.eval-stars { display: inline-flex; gap: 1px; line-height: 1; }
-.eval-star { font-size: 12px; color: var(--app-border); }
-.eval-star--on { color: #F5A623; }
-.eval-recent-time { margin-left: auto; font-size: 11px; color: var(--app-text-4); }
-.eval-recent-text {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--app-text-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.eval-foot {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  padding: 12px 16px 0;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--app-border-soft);
 }
-.eval-btn--all { width: 100%; }
-.eval-form { display: flex; flex-direction: column; gap: 7px; }
-.eval-rating { display: flex; align-items: center; gap: 3px; margin-bottom: 2px; }
+.eval-head-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--app-heading); }
+.eval-head-score { font-size: 14px; font-weight: 700; color: #f5a623; }
+.eval-head-score i { margin-left: 1px; font-size: 10px; font-style: normal; font-weight: 600; }
+.eval-head-count { font-size: 12px; color: var(--app-text-4); }
+.eval-tabs { display: flex; gap: 10px; margin-left: auto; }
+.eval-tab {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--app-text-4);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.eval-tab:hover { color: var(--app-text-2); }
+.eval-tab--on { color: var(--app-accent-deep); font-weight: 700; }
+
+/* 头像 */
+.eval-avatar {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--app-accent-deep);
+  background: var(--app-accent-soft);
+  user-select: none;
+}
+.eval-avatar--me { color: #ffffff; background: #0f5d78; }
+
+/* 发表入口 */
+.eval-editor { display: flex; align-items: flex-start; gap: 9px; padding: 12px 16px; }
+.eval-editor--open { flex-direction: column; }
+.eval-editor--open > .eval-avatar { display: none; }
+.eval-editor-box {
+  flex: 1 1 auto;
+  height: 34px;
+  padding: 0 12px;
+  text-align: left;
+  border: 1px solid var(--app-border-soft);
+  border-radius: 8px;
+  background: var(--app-surface-2);
+  color: var(--app-text-4);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: text;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.eval-editor-box:hover { border-color: var(--app-accent-border); color: var(--app-text-3); }
+
+.eval-form { display: flex; flex-direction: column; gap: 7px; width: 100%; }
+.eval-rating { display: flex; align-items: center; gap: 3px; }
 .eval-star-btn {
   border: none;
   background: none;
@@ -1565,16 +1651,15 @@ onBeforeUnmount(() => {
   transition: color 0.15s ease, transform 0.15s ease;
 }
 .eval-star-btn:hover { transform: translateY(-1px); }
-.eval-star-btn--on { color: #F5A623; }
+.eval-star-btn--on { color: #f5a623; }
 .eval-rating-text { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--app-text-4); }
-.eval-label { font-size: 12px; font-weight: 600; color: var(--app-text-3); }
-.eval-label em { font-style: normal; color: var(--app-danger); }
+.eval-label { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--app-text-4); }
 .eval-textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 9px 10px;
   border: 1px solid var(--app-border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--app-surface);
   color: var(--app-text);
   font: inherit;
@@ -1588,12 +1673,16 @@ onBeforeUnmount(() => {
   border-color: var(--app-accent);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
-.eval-error { margin: 0; font-size: 12px; color: var(--app-danger); }
-.eval-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.eval-error { margin: 0; font-size: 12px; color: var(--app-red-600); }
+.eval-actions { display: flex; align-items: center; gap: 8px; }
+.eval-actions-hint { margin-right: auto; font-size: 11px; color: var(--app-text-5); }
+
 .eval-btn {
-  border-radius: 9px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
   border: 1px solid transparent;
-  padding: 7px 14px;
+  font: inherit;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1604,47 +1693,83 @@ onBeforeUnmount(() => {
 .eval-btn--primary:hover { background: #0b4a60; color: #ffffff; }
 .eval-btn--primary:focus-visible { outline: 2px solid #0f5d78; outline-offset: 2px; }
 .eval-btn--primary:disabled { opacity: 0.6; cursor: default; }
-.eval-btn--ghost {
-  background: var(--app-surface);
-  border-color: var(--app-border);
-  color: var(--app-text-3);
-}
-.eval-btn--ghost:hover { border-color: var(--app-accent-line); color: var(--app-accent-deep); }
-.eval-foot > .eval-btn { width: 100%; }
+.eval-btn--ghost { background: var(--app-surface); border-color: var(--app-border); color: var(--app-text-3); }
+.eval-btn--ghost:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
+.eval-btn--ghost:disabled { opacity: 0.45; cursor: default; }
 
-.eval-mine {
-  margin: 10px 16px 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--app-accent-soft);
-  border: 1px solid var(--app-accent-line);
+/* 评论列表 */
+.eval-comments { list-style: none; margin: 0; padding: 0 16px; }
+.eval-comment {
+  display: flex;
+  gap: 9px;
+  padding: 12px 0;
+  border-top: 1px solid var(--app-border-soft);
 }
-.eval-mine-head { display: flex; align-items: center; gap: 7px; }
-.eval-mine-label { font-size: 12px; font-weight: 600; color: var(--app-accent-deep); }
-.eval-mine-time { margin-left: auto; font-size: 11px; color: var(--app-text-4); }
-.eval-mine-text {
+.eval-comment:first-child { border-top: none; padding-top: 10px; }
+.eval-comment-body { flex: 1 1 auto; min-width: 0; }
+.eval-comment-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eval-comment-name { font-size: 12.5px; font-weight: 700; color: var(--app-accent-deep); }
+.eval-comment-badge {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #0f5d78;
+}
+.eval-comment-edit {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--app-text-4);
+  cursor: pointer;
+}
+.eval-comment-edit:hover { color: var(--app-accent-deep); }
+.eval-stars { display: inline-flex; gap: 1px; line-height: 1; }
+.eval-star { font-size: 11px; color: var(--app-border); }
+.eval-star--on { color: #f5a623; }
+.eval-comment-text {
   margin: 5px 0 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--app-text-2);
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--app-text);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.eval-comment-text--clamp {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.eval-mine-suggestion {
-  margin: 3px 0 0;
-  font-size: 11.5px;
-  line-height: 1.55;
+.eval-comment-text--full { white-space: pre-wrap; }
+.eval-comment-toggle {
+  margin-top: 2px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--app-accent-deep);
+  cursor: pointer;
+}
+.eval-comment-suggestion {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--app-text-4);
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: pre-wrap;
 }
+.eval-comment-foot { margin-top: 6px; }
+.eval-comment-time { font-size: 11px; color: var(--app-text-5); }
+.eval-empty { margin: 0; padding: 14px 16px 18px; font-size: 12.5px; color: var(--app-text-4); }
+.eval-foot { padding: 2px 16px 12px; }
+.eval-btn--all { width: 100%; }
 
+/* 全部评价弹窗 */
 .eval-modal {
   position: fixed;
   inset: 0;
@@ -1658,18 +1783,18 @@ onBeforeUnmount(() => {
 }
 .eval-modal-card {
   width: 100%;
-  max-width: 620px;
-  max-height: min(78vh, 720px);
+  max-width: 640px;
+  max-height: min(80vh, 760px);
   display: flex;
   flex-direction: column;
   background: var(--app-surface);
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: 0 24px 48px rgba(15, 30, 51, 0.28);
   overflow: hidden;
 }
 .eval-modal-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   padding: 16px 20px 12px;
   border-bottom: 1px solid var(--app-border-soft);
@@ -1688,33 +1813,12 @@ onBeforeUnmount(() => {
   line-height: 1;
   cursor: pointer;
 }
-.eval-modal-close:hover { background: var(--app-hover, rgba(15, 30, 51, 0.06)); color: var(--app-heading); }
-.eval-modal-list {
-  list-style: none;
-  margin: 0;
-  padding: 4px 20px;
-  overflow-y: auto;
-  flex: 1 1 auto;
-}
-.eval-modal-item { padding: 12px 0; border-bottom: 1px solid var(--app-border-soft); }
-.eval-modal-item:last-child { border-bottom: none; }
-.eval-modal-item-head { display: flex; align-items: center; gap: 7px; }
-.eval-modal-text {
-  margin: 5px 0 0;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--app-text-2);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.eval-modal-suggestion {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--app-text-4);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
+.eval-modal-close:hover { background: var(--app-surface-2); color: var(--app-heading); }
+.eval-modal-list { list-style: none; margin: 0; padding: 0 20px; overflow-y: auto; flex: 1 1 auto; }
+.eval-comment--modal { padding: 14px 0; }
+.eval-comment--modal .eval-avatar { width: 34px; height: 34px; font-size: 13.5px; }
+.eval-comment--modal .eval-comment-text { font-size: 13.5px; }
+.eval-comment--modal .eval-comment-time { margin-left: auto; }
 .eval-modal-foot {
   display: flex;
   align-items: center;
