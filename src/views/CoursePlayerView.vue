@@ -1219,7 +1219,20 @@ onBeforeUnmount(() => {
 /* B 站式两栏：播放器 + 右侧信息/推荐。阈值放在内容区常见宽度，保证侧栏常驻 */
 @media (min-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.42fr); }
-  .col-side { position: sticky; top: 16px; align-self: start; }
+  /* 右栏像哔哩哔哩那样整列钉在顶栏下方：抵消滚动容器的内边距，避免内容从缝隙里露出来 */
+.col-side {
+  position: sticky;
+  top: calc(-1 * clamp(12px, 2vw, 32px));
+  align-self: start;
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+.col-side::-webkit-scrollbar { width: 6px; }
+.col-side::-webkit-scrollbar-thumb { background: var(--app-border); border-radius: 999px; }
+.col-side::-webkit-scrollbar-track { background: transparent; }
 }
 
 /* 单视频课程：单列满宽，不留空列 */
