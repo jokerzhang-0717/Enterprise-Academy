@@ -105,7 +105,6 @@
           <div class="eval-head">
             <h2 class="eval-head-title">评价</h2>
             <span class="eval-head-count">{{ evaluation.evaluationCount }} 条</span>
-            <span v-if="evaluation.evaluationCount" class="eval-head-score">{{ evaluation.averageRating }} 分</span>
           </div>
 
           <!-- 发表区：头像 + 一行输入框 + 右侧发布按钮，星级显示在下面一行 -->
@@ -329,7 +328,6 @@ const { show: showToast } = useToast();
 /* ---------------------------------------------------------------- 培训评价 */
 const EMPTY_EVALUATION = {
   evaluationCount: 0,
-  averageRating: 0,
   canEvaluate: false,
   myRating: 0,
   myContent: '',
@@ -440,8 +438,7 @@ const loadEvaluation = async (courseId) => {
       ...data,
       myRating: Number(data?.myRating || 0),
       evaluationCount: Number(data?.evaluationCount || 0),
-      averageRating: Number(data?.averageRating || 0),
-      list: data?.list || [],
+        list: data?.list || [],
     };
   } catch {
     // 评价加载失败只是少一块内容，不影响看视频
@@ -1559,7 +1556,6 @@ onBeforeUnmount(() => {
 }
 .eval-head-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--app-heading); }
 .eval-head-count { font-size: 12.5px; color: var(--app-text-5); }
-.eval-head-score { font-size: 12.5px; font-weight: 700; color: #e08a00; letter-spacing: 0.01em; }
 .eval-tabs { display: flex; gap: 16px; margin-left: 12px; }
 .eval-tab {
   border: none;
