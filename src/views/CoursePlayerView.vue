@@ -1834,9 +1834,9 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.eval-btn--primary { background: #0f5d78; color: #ffffff; }
-.eval-btn--primary:hover { background: #0b4a60; color: #ffffff; }
-.eval-btn--primary:focus-visible { outline: 2px solid #0f5d78; outline-offset: 2px; }
+.eval-btn--primary { background: var(--app-accent); color: var(--app-on-accent-solid); }
+.eval-btn--primary:hover:not(:disabled) { background: var(--app-accent); filter: brightness(1.06); color: var(--app-on-accent-solid); }
+.eval-btn--primary:focus-visible { outline: 2px solid var(--app-accent-strong); outline-offset: 2px; }
 .eval-btn--primary:disabled { opacity: 0.6; cursor: default; }
 .eval-btn--ghost { background: var(--app-surface); border-color: var(--app-border); color: var(--app-text-3); }
 .eval-btn--ghost:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
