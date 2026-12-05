@@ -79,6 +79,9 @@
               </div>
             </td>
           </tr>
+          <tr v-for="n in fillerRows" :key="`filler-${n}`" class="eval-row--filler" aria-hidden="true">
+            <td colspan="6" class="eval-filler"></td>
+          </tr>
           <tr v-if="!pagedRows.length">
             <td colspan="6" class="empty-cell">
               <span class="empty-filter-text">没有符合当前筛选条件的评价</span>
@@ -226,7 +229,7 @@ const keyword = ref('');
 const courseFilter = ref('');
 const ratingFilter = ref('');
 const page = ref(1);
-const pageSize = 8;
+const pageSize = 4;
 const removing = ref(null);
 const detail = ref(null);
 const loading = ref(false);
@@ -241,6 +244,8 @@ const pagedRows = computed(() => {
 });
 
 const totalPages = computed(() => Math.max(1, Math.ceil(rows.value.length / pageSize)));
+// 不足一页时补空白行，让表格框架高度不随数据条数变化
+const fillerRows = computed(() => Math.max(0, pageSize - pagedRows.value.length));
 
 watch([keyword, courseFilter, ratingFilter], () => {
   page.value = 1;
@@ -449,8 +454,20 @@ onMounted(() => {
   align-items: stretch;
 }
 
-.table-wrap { border-radius: 14px; }
-.eval-table { table-layout: fixed; width: 100%; }
+.table-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 436px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.table-wrap > .pager { margin-top: auto; }
+.eval-table { table-layout: fixed; width: 100%; flex: 0 0 auto; }
+.eval-table tbody td { height: 84px; vertical-align: middle; }
+.eval-table tbody .empty-cell { height: 336px; }
+#app .eval-table tbody .eval-row--filler { cursor: default; }
+.eval-table tbody .eval-row--filler:hover td { background: transparent; }
+.eval-filler { padding: 0; }
 .eval-col-user { width: 208px; }
 .eval-col-course { width: 296px; }
 .eval-col-rating { width: 92px; }
