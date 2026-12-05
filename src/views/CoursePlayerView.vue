@@ -142,23 +142,13 @@
                 <span class="eval-rating-text">{{ evalRatingText }}</span>
               </div>
 
-              <label class="eval-label" for="eval-content">评价内容</label>
               <textarea
                 id="eval-content"
                 v-model="evalForm.content"
                 class="eval-textarea"
                 rows="3"
                 maxlength="500"
-                placeholder="说说课程内容和培训效果，至少 2 个字"
-              ></textarea>
-              <label class="eval-label" for="eval-suggestion">意见与建议（选填）</label>
-              <textarea
-                id="eval-suggestion"
-                v-model="evalForm.suggestion"
-                class="eval-textarea"
-                rows="2"
-                maxlength="500"
-                placeholder="选填：意见与建议"
+                placeholder="说说这门课讲得怎么样，内容和培训效果都可以聊，至少 2 个字"
               ></textarea>
 
               <p v-if="evalError" class="eval-error">{{ evalError }}</p>
@@ -191,7 +181,6 @@
                   class="eval-comment-toggle"
                   @click="toggleExpand(item.id)"
                 >{{ isExpanded(item.id) ? '收起' : '展开' }}</button>
-                <p v-if="item.suggestion" class="eval-comment-suggestion">建议：{{ item.suggestion }}</p>
                 <div class="eval-comment-foot">
                   <span class="eval-stars" aria-hidden="true">
                     <span
@@ -356,7 +345,7 @@ const evaluation = ref({ ...EMPTY_EVALUATION });
 const evalOpen = ref(false);
 const evalSubmitting = ref(false);
 const evalError = ref('');
-const evalForm = ref({ rating: 5, content: '', suggestion: '' });
+const evalForm = ref({ rating: 5, content: '' });
 const EVAL_RATING_TEXT = ['', '很差', '一般', '还行', '满意', '非常满意'];
 const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] || '');
 
@@ -477,7 +466,6 @@ const openEvaluation = () => {
   evalForm.value = {
     rating: evaluation.value.myRating || 5,
     content: evaluation.value.myContent || '',
-    suggestion: evaluation.value.mySuggestion || '',
   };
 };
 
@@ -499,7 +487,6 @@ const submitEvaluation = async () => {
     await submitCourseEvaluation(props.courseId, {
       rating: evalForm.value.rating,
       content,
-      suggestion: String(evalForm.value.suggestion || '').trim(),
     });
     evalOpen.value = false;
     showToast(isUpdate ? '评价已更新，感谢反馈。' : '评价已提交，感谢反馈。', 'success');
@@ -1629,7 +1616,6 @@ onBeforeUnmount(() => {
 .eval-star-btn:hover { transform: translateY(-1px); }
 .eval-star-btn--on { color: #f5a623; }
 .eval-rating-text { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--app-text-4); }
-.eval-label { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--app-text-4); }
 .eval-textarea {
   width: 100%;
   padding: 10px 12px;
@@ -1712,13 +1698,6 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .eval-comment-toggle:hover { color: var(--app-accent-deep); }
-.eval-comment-suggestion {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--app-text-4);
-  overflow-wrap: anywhere;
-}
 .eval-comment-foot {
   display: flex;
   align-items: center;
