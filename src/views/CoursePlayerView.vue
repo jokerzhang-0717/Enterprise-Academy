@@ -792,16 +792,16 @@ const courseCover = computed(
     || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1200&q=80'
 );
 
-// 相关课程推荐（排除当前课程，随机取 2 门）
+// 相关课程推荐（排除当前课程，随机取 6 门）
 const relatedCourses = computed(() => {
   const list = learnerStore.courses.filter(c => c.published && c.id !== props.courseId);
-  // Fisher-Yates 洗牌后取前 2，保证每次进入都可能是不同课程
+  // Fisher-Yates 洗牌后取前 6，保证每次进入都可能是不同课程
   const shuffled = [...list];
   for (let i = shuffled.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
-  return shuffled.slice(0, 2).map(c => ({
+  return shuffled.slice(0, 6).map(c => ({
     ...c,
     lessonCount: (c.syllabus || []).length,
   }));

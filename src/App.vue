@@ -49,6 +49,7 @@
         <main
           ref="mainContent"
           class="app-viewport"
+          @scroll.passive="handleViewportScroll"
           :class="{
             'app-viewport--admin': isAdmin && currentView !== 'admin-profile',
             'app-viewport--admin-wide': isAdmin,
@@ -240,6 +241,21 @@
       @changed="handleForcePasswordChange"
       @logout="handleLogout"
     />
+
+    <Teleport to="body">
+      <Transition name="back-top">
+        <button
+          v-if="showBackTop"
+          class="back-top"
+          type="button"
+          title="回到顶部"
+          aria-label="回到顶部"
+          @click="scrollToTop"
+        >
+          <ArrowUp />
+        </button>
+      </Transition>
+    </Teleport>
   </div>
   </Transition>
 </template>
@@ -247,6 +263,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { ArrowUp } from '@element-plus/icons-vue';
 
 import Sidebar from './components/Sidebar.vue';
 import AdminSidebar from './components/AdminSidebar.vue';
@@ -328,6 +345,16 @@ const onViewEntered = applyPendingScroll;
 
 const mainContent = ref(null);
 const theme = ref('cyan');
+
+// 回到顶部：只在滚动超过一屏的四成时出现，点击平滑滚回内容区顶部
+const showBackTop = ref(false);
+const handleViewportScroll = () => {
+  showBackTop.value = (mainContent.value?.scrollTop || 0) > 360;
+};
+const scrollToTop = () => {
+  showBackTop.value = false;
+  mainContent.value?.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 // 侧边栏折叠为图标态：手动选择记进 localStorage；窗口窄于 820px 时强制折叠（自动，不影响已存的选择）
 const SIDEBAR_KEY = 'emp_sidebar_collapsed';
@@ -446,6 +473,7 @@ watch(
       skipViewTransition.value = returningFromDetail;
       if (target === 0 && !returningFromDetail) {
         mainContent.value?.scrollTo({ top: 0, behavior: 'auto' });
+        showBackTop.value = false;
       }
     } else {
       pendingScrollTop.value = mainContent.value?.scrollTop || 0;
@@ -1444,6 +1472,37 @@ textarea {
 #app .app-viewport--admin .admin-dashboard {
   padding-bottom: 1.25rem;
 }
+/* 回到顶部浮动按钮：贴在右下角，只在长页面滚动后出现 */
+.back-top {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--app-text-3);
+  box-shadow: 0 8px 22px rgba(15, 30, 51, 0.14);
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.back-top:hover {
+  color: var(--app-accent-deep);
+  border-color: var(--app-accent-border, var(--app-accent));
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(15, 30, 51, 0.2);
+}
+.back-top svg { width: 18px; height: 18px; }
+.back-top-enter-active,
+.back-top-leave-active { transition: opacity .18s ease, transform .18s ease; }
+.back-top-enter-from,
+.back-top-leave-to { opacity: 0; transform: translateY(8px); }
+
 .app-view-enter-active {
   transition: opacity 300ms ease-out, transform 300ms ease-out;
 }
