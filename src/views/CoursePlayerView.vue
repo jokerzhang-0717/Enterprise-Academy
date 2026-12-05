@@ -104,7 +104,7 @@
         <section class="bili-panel eval-panel">
           <div class="eval-head">
             <h2 class="eval-head-title">评价</h2>
-            <span class="eval-head-count">{{ evaluation.evaluationCount }}</span>
+            <span class="eval-head-count">{{ evaluation.evaluationCount }} 条</span>
             <span v-if="evaluation.evaluationCount" class="eval-head-score">{{ evaluation.averageRating }} 分</span>
           </div>
 
@@ -128,6 +128,8 @@
                 </button>
               </div>
 
+              <p v-if="evalError" class="eval-error">{{ evalError }}</p>
+
               <div class="eval-composer-foot">
                 <div class="eval-rating" role="radiogroup" aria-label="评分">
                   <button
@@ -142,9 +144,7 @@
                   >★</button>
                 </div>
                 <span class="eval-rating-text">{{ evalRatingText }}</span>
-                <span class="eval-actions-hint">友善的交流更容易被采纳</span>
               </div>
-              <p v-if="evalError" class="eval-error">{{ evalError }}</p>
             </form>
           </div>
 
@@ -160,12 +160,6 @@
                   class="eval-comment-text"
                   :class="{ 'eval-comment-text--clamp': !isExpanded(item.id) }"
                 >{{ item.content }}</p>
-                <button
-                  v-if="isLong(item.content)"
-                  type="button"
-                  class="eval-comment-toggle"
-                  @click="toggleExpand(item.id)"
-                >{{ isExpanded(item.id) ? '收起' : '展开' }}</button>
                 <div class="eval-comment-foot">
                   <span class="eval-stars" aria-hidden="true">
                     <span
@@ -176,6 +170,12 @@
                     >★</span>
                   </span>
                   <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
+                  <button
+                    v-if="isLong(item.content)"
+                    type="button"
+                    class="eval-comment-act eval-comment-act--quiet"
+                    @click="toggleExpand(item.id)"
+                  >{{ isExpanded(item.id) ? '收起' : '展开' }}</button>
                   <button
                     v-if="item.mine"
                     type="button"
@@ -446,10 +446,10 @@ const growInput = () => {
   el.style.height = Math.min(el.scrollHeight, 168) + 'px';
 };
 
-const syncComposer = () => {
+const syncComposer = (prefill = false) => {
   evalForm.value = {
     rating: evaluation.value.myRating || 5,
-    content: evaluation.value.myContent || '',
+    content: prefill ? evaluation.value.myContent || '' : '',
   };
   nextTick(growInput);
 };
@@ -457,7 +457,7 @@ const syncComposer = () => {
 /* 点自己那条评价的「修改」时，把光标送进输入框 */
 const focusComposer = () => {
   evalError.value = '';
-  syncComposer();
+  syncComposer(true);
   nextTick(() => {
     const el = evalInput.value;
     if (!el) return;
@@ -1536,12 +1536,12 @@ onBeforeUnmount(() => {
 .eval-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   padding: 16px 20px 8px;
 }
 .eval-head-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--app-heading); }
-.eval-head-count { font-size: 13px; color: var(--app-text-5); }
-.eval-head-score { font-size: 13px; font-weight: 600; color: #f5a623; }
+.eval-head-count { font-size: 12.5px; color: var(--app-text-5); }
+.eval-head-score { font-size: 12.5px; font-weight: 700; color: #e08a00; letter-spacing: 0.01em; }
 .eval-tabs { display: flex; gap: 16px; margin-left: 12px; }
 .eval-tab {
   border: none;
@@ -1571,79 +1571,94 @@ onBeforeUnmount(() => {
   background: var(--app-accent-soft);
   user-select: none;
 }
-.eval-avatar--me { color: #ffffff; background: #0f5d78; }
+.eval-avatar--me { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
 
 /* 发表入口 */
-.eval-editor { display: flex; align-items: flex-start; gap: 16px; padding: 4px 20px 18px; }
-.eval-composer { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.eval-editor { display: flex; align-items: flex-start; gap: 14px; padding: 2px 20px 20px; }
+
+/* 发表区：一整块浅底书写区，聚焦时整块高亮，输入框本身无边框、无滚动条 */
+.eval-composer {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px 8px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: 12px;
+  background: var(--app-surface);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.eval-composer:focus-within {
+  border-color: var(--app-accent-border);
+  box-shadow: 0 0 0 3px var(--app-accent-soft);
+}
 .eval-composer-row { display: flex; align-items: flex-start; gap: 12px; }
 .eval-inline-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 46px;
-  padding: 12px 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-surface-2);
+  height: 42px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
   color: var(--app-text-1);
-  font-size: 13.5px;
-  line-height: 22px;
   font-family: inherit;
-  resize: none;
-  overflow-y: auto;
-  transition: border-color .18s ease, background .18s ease;
-}
-.eval-inline-input:focus { outline: none; border-color: var(--app-accent-border); background: var(--app-surface); }
-.eval-inline-input::placeholder { color: var(--app-text-5); }
-.eval-publish { flex: 0 0 auto; height: 46px; min-width: 84px; }
-.eval-composer-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.eval-editor-box {
-  flex: 1 1 auto;
-  height: 56px;
-  padding: 0 16px;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--app-surface-2);
-  color: var(--app-text-4);
-  font: inherit;
   font-size: 14px;
-  cursor: text;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  line-height: 22px;
+  resize: none;
+  overflow-y: hidden;
 }
-.eval-editor-box:hover { border-color: var(--app-accent-border); color: var(--app-text-3); }
+.eval-inline-input:focus { outline: none; }
+.eval-inline-input::placeholder { color: var(--app-text-5); }
+.eval-composer .eval-publish {
+  flex: 0 0 auto;
+  height: 42px;
+  min-width: 76px;
+  padding: 0 18px;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
 
-.eval-form { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.eval-rating { display: flex; align-items: center; gap: 3px; }
+.eval-composer-foot { display: flex; align-items: center; gap: 8px; }
+.eval-rating { display: flex; align-items: center; gap: 1px; margin-left: -2px; }
 .eval-star-btn {
   border: none;
   background: none;
   padding: 0 1px;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1;
   color: var(--app-border);
   cursor: pointer;
   transition: color 0.12s ease, transform 0.12s ease;
 }
 .eval-star-btn:hover { transform: translateY(-1px); }
-.eval-star-btn--on { color: #f5a623; }
-.eval-rating-text { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--app-text-4); }
-.eval-textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--app-border-soft);
-  border-radius: 8px;
-  background: var(--app-surface);
-  color: var(--app-text-2);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.65;
-  resize: vertical;
+.eval-star-btn--on { color: #f0a020; }
+.eval-rating-text { margin-left: 8px; font-size: 12.5px; font-weight: 600; color: var(--app-text-3); }
+
+
+.eval-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--app-red-600);
 }
-.eval-textarea:focus { outline: none; border-color: var(--app-accent-border); }
-.eval-error { margin: 0; font-size: 12px; color: var(--app-red-600); }
-.eval-actions { display: flex; align-items: center; gap: 8px; }
-.eval-actions-hint { margin-right: auto; font-size: 11px; color: var(--app-text-5); }
+.eval-error::before {
+  content: "!";
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--app-red-600);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .eval-btn {
   height: 30px;
@@ -1665,7 +1680,12 @@ onBeforeUnmount(() => {
 .eval-btn--ghost:disabled { opacity: 0.45; cursor: default; }
 
 /* 评论条目 */
-.eval-comments { list-style: none; margin: 0; padding: 0 20px; }
+.eval-comments {
+  list-style: none;
+  margin: 0;
+  padding: 2px 20px 4px;
+  border-top: 1px solid var(--app-border-soft);
+}
 .eval-comment {
   display: flex;
   gap: 16px;
@@ -1675,7 +1695,7 @@ onBeforeUnmount(() => {
 .eval-comment:first-child { border-top: none; }
 .eval-comment-body { flex: 1 1 auto; min-width: 0; }
 .eval-comment-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.eval-comment-name { font-size: 13px; font-weight: 500; color: var(--app-text-3); }
+.eval-comment-name { font-size: 13.5px; font-weight: 600; color: var(--app-text-2); }
 .eval-comment-badge {
   padding: 0 4px;
   border-radius: 3px;
@@ -1733,7 +1753,16 @@ onBeforeUnmount(() => {
   transition: color 0.15s ease;
 }
 .eval-comment-act:hover { color: var(--app-accent-deep); }
-.eval-empty { margin: 0; padding: 16px 20px 22px; font-size: 13px; color: var(--app-text-4); }
+.eval-comment-act--quiet { color: var(--app-text-5); }
+.eval-comment-act--quiet:hover { color: var(--app-text-3); }
+.eval-comment-foot .eval-comment-act--quiet { margin-left: auto; }
+.eval-empty {
+  margin: 0;
+  padding: 20px 20px 24px;
+  border-top: 1px solid var(--app-border-soft);
+  font-size: 13px;
+  color: var(--app-text-4);
+}
 
 /* 分页（哔哩哔哩式页码） */
 .eval-pager {
