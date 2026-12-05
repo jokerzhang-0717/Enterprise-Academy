@@ -11,7 +11,8 @@
 
   <select id="selectCourseEvaluations" resultType="java.util.Map">
     SELECT e.id, e.user_id AS userId, e.rating, e.content, e.suggestion, e.created_at AS createdAt,
-           u.name AS userName, u.employee_no AS employeeNo, d.name AS department
+           u.name AS userName, u.employee_no AS employeeNo, d.name AS department,
+           u.avatar_url AS avatarUrl
     FROM course_evaluation e
     JOIN sys_user u ON u.id = e.user_id
     LEFT JOIN department d ON d.id = u.department_id

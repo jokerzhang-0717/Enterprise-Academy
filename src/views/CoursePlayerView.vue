@@ -110,7 +110,10 @@
 
           <!-- 发表区：头像 + 一行输入框 + 右侧发布按钮，星级显示在下面一行 -->
           <div class="eval-editor">
-            <span class="eval-avatar eval-avatar--me">{{ initialOf(user && user.name) }}</span>
+            <span class="eval-avatar eval-avatar--me">
+              <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
+              <template v-else>{{ initialOf(user && user.name) }}</template>
+            </span>
             <form class="eval-composer" @submit.prevent="submitEvaluation">
               <div class="eval-composer-row">
                 <textarea
@@ -150,7 +153,15 @@
 
           <ul v-if="pageItems.length" class="eval-comments">
             <li v-for="item in pageItems" :key="item.id" class="eval-comment">
-              <span class="eval-avatar">{{ initialOf(item.mine ? (user && user.name) : item.userName) }}</span>
+              <span class="eval-avatar">
+                <img
+                  v-if="item.mine ? (user && user.avatarUrl) : item.avatarUrl"
+                  :src="item.mine ? user.avatarUrl : item.avatarUrl"
+                  alt=""
+                  class="eval-avatar-img"
+                />
+                <template v-else>{{ initialOf(item.mine ? (user && user.name) : item.userName) }}</template>
+              </span>
               <div class="eval-comment-body">
                 <div class="eval-comment-top">
                   <span class="eval-comment-name">{{ item.mine ? (user && user.name) || '我' : item.userName }}</span>
@@ -1571,6 +1582,7 @@ onBeforeUnmount(() => {
   background: var(--app-accent-soft);
   user-select: none;
 }
+.eval-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .eval-avatar--me { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
 
 /* 发表入口 */
