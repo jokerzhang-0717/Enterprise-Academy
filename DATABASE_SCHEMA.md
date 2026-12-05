@@ -4,7 +4,7 @@
 > 数据源：[`sql/database.sql`](./sql/database.sql) 的 DDL 部分（唯一基准）  
 > 数据库：`enterprise_academy`，MySQL 8.0+ / InnoDB / utf8mb4
 
-本文档描述当前生产结构的最终状态：**22 张业务表 + 6 个在用视图**。历史统计视图 `v_department_stats` 因无任何代码引用已删除；部门/学员统计由管理端接口直接查询业务表获得。
+本文档描述当前生产结构的最终状态：**23 张业务表 + 6 个在用视图**。历史统计视图 `v_department_stats` 因无任何代码引用已删除；部门/学员统计由管理端接口直接查询业务表获得。
 
 ---
 
@@ -43,14 +43,14 @@
 | --- | --- | --- |
 | 组织与账号 | 3 | 1 |
 | 课程目录 | 3 | 1 |
-| 学习过程 | 3 | 1 |
+| 学习过程 | 4 | 1 |
 | 考试与题库 | 6 | 2 |
 | 证书 | 2 | 0 |
 | 公告与消息 | 2 | 0 |
 | 考勤与请假 | 2 | 0 |
 | 操作日志 | 1 | 0 |
 | 系统与管理 | 0 | 1 |
-| **合计** | **22** | **6** |
+| **合计** | **23** | **6** |
 
 ### 表清单
 
@@ -65,6 +65,7 @@
 | `enrollment` | 学习过程 | 选课与学习进度 |
 | `lesson_progress` | 学习过程 | 课时级完成明细 |
 | `study_session` | 学习过程 | 学时流水（个人看板月度趋势的数据源） |
+| `course_evaluation` | 学习过程 | 培训评价（一人一课一条，重复提交视为修改） |
 | `exam` | 考试与题库 | 考试/测评 |
 | `exam_question` | 考试与题库 | 题目 |
 | `question_option` | 考试与题库 | 题目选项 |
@@ -106,6 +107,8 @@ erDiagram
   course_lesson ||--o{ lesson_progress : "lesson_id"
   sys_user ||--o{ study_session : "user_id"
   course ||--o{ study_session : "course_id"
+  sys_user ||--o{ course_evaluation : "user_id"
+  course ||--o{ course_evaluation : "course_id"
   exam ||--o{ exam_question : "exam_id"
   exam_question ||--o{ question_option : "question_id"
   exam ||--o{ exam_assignment : "exam_id"
@@ -341,6 +344,32 @@ KEY idx_session_user_lesson (user_id, lesson_id)
 CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE
 CONSTRAINT fk_session_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE SET NULL
 ```
+
+#### `course_evaluation` — 培训评价（一人一课一条，重复提交视为修改）
+
+| 字段 | 类型 / 约束 | 可空 | 说明 |
+| --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
+| `course_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 课程 ID |
+| `user_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 评价学员 ID |
+| `rating` | `TINYINT          NOT NULL` | 否 | 评分：1-5 星 |
+| `content` | `VARCHAR(500)     NOT NULL` | 否 | 评价内容：课程内容与培训效果 |
+| `suggestion` | `VARCHAR(500)     NULL` | 是 | 改进建议，可为空 |
+| `created_at` | `DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP` | 否 | 首次评价时间 |
+| `updated_at` | `DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` | 否 | 最近修改时间 |
+
+**主键 / 索引 / 外键**
+
+```sql
+PRIMARY KEY (id)
+UNIQUE KEY uk_course_evaluation (course_id, user_id)
+KEY idx_course_evaluation_course (course_id)
+KEY idx_course_evaluation_user (user_id)
+CONSTRAINT fk_course_evaluation_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE
+CONSTRAINT fk_course_evaluation_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE
+```
+
+> 唯一键 `(course_id, user_id)` 保证一人一课只有一条评价，再次提交走更新；评价不参与软删除，管理端删除即物理删除。评分分布、平均分、好评课程 Top5 均由接口实时聚合，不冗余存储。
 
 ### 4.4 考试与题库
 
@@ -839,6 +868,8 @@ SELECT
 ---
 
 ## 六、变更记录
+
+- **2026-12-05 新增培训评价**：新建 `course_evaluation`（一人一课一条，唯一键 `(course_id, user_id)`，重复提交视为修改），补齐开题报告「培训评价」模块；学员端在播放页提交评分与意见，管理端 `/admin/evaluations` 提供列表筛选、评分分布、好评课程 Top5 与删除。业务表 22 → 23。
 
 - **2026-12-05 合并课程二级分类**：`course.subcategory_label` 已删除，课程分类只保留 `course.category_id`（联 `course_category.label` 展示与筛选）；学员端卡片标签与分类标签页改为只读 `categoryLabel`（`src/api/adapters.js`），导入脚本与建库脚本同步移除该列，`course` 表字段 11 个。
 

@@ -489,6 +489,27 @@ export const adaptExamSession = (session) => {
   };
 };
 
+export const adaptAdminEvaluation = (item) => {
+  if (!item) return null;
+  return {
+    ...item,
+    id: toId(item.id),
+    numericId: item.id,
+    courseId: toId(item.courseId),
+    courseTitle: item.courseTitle || '',
+    rating: Number(item.rating || 0),
+    content: item.content || '',
+    suggestion: item.suggestion || '',
+    userName: item.userName || '',
+    name: item.userName || '',
+    employeeNo: item.employeeNo || '',
+    employeeId: item.employeeNo || '',
+    department: item.department || '',
+    createdAt: formatDateTime(item.createdAt),
+    updatedAt: item.updatedAt ? formatDateTime(item.updatedAt) : '',
+  };
+};
+
 export const adaptExamPaper = (paper) => {
   if (!paper) return null;
   return {

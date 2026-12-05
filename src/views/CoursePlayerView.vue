@@ -157,6 +157,89 @@
             </div>
           </div>
         </div>
+
+        <!-- 培训评价：一人一课一条，重复提交视为修改 -->
+        <section class="bili-panel eval-panel">
+          <div class="bili-panel-head eval-head">
+            <h2 class="bili-head-title">课程评价</h2>
+            <span v-if="evaluation.evaluationCount" class="eval-avg">
+              {{ evaluation.averageRating }} 分 · {{ evaluation.evaluationCount }} 人评价
+            </span>
+          </div>
+
+          <p v-if="!evaluation.evaluationCount" class="bili-empty eval-empty">
+            还没有人评价这门课，学完欢迎说说感受。
+          </p>
+
+          <ul v-else class="eval-recent">
+            <li v-for="item in evaluation.recent" :key="item.id" class="eval-recent-item">
+              <div class="eval-recent-head">
+                <span class="eval-recent-name">{{ item.userName }}</span>
+                <span class="eval-stars" :aria-label="`${item.rating} 星`">
+                  <span
+                    v-for="n in 5"
+                    :key="n"
+                    class="eval-star"
+                    :class="{ 'eval-star--on': n <= item.rating }"
+                  >★</span>
+                </span>
+                <span class="eval-recent-time">{{ formatEvalTime(item.createdAt) }}</span>
+              </div>
+              <p class="eval-recent-text">{{ item.content }}</p>
+            </li>
+          </ul>
+
+          <div class="eval-foot">
+            <button v-if="!evalOpen" type="button" class="eval-btn eval-btn--primary" @click="openEvaluation">
+              {{ evaluation.myRating ? '修改我的评价' : '写下我的评价' }}
+            </button>
+
+            <form v-else class="eval-form" @submit.prevent="submitEvaluation">
+              <div class="eval-rating" role="radiogroup" aria-label="评分">
+                <button
+                  v-for="n in 5"
+                  :key="n"
+                  type="button"
+                  class="eval-star-btn"
+                  :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
+                  :aria-label="`${n} 星`"
+                  :aria-checked="n === evalForm.rating"
+                  @click="evalForm.rating = n"
+                >★</button>
+                <span class="eval-rating-text">{{ evalRatingText }}</span>
+              </div>
+
+              <label class="eval-label" for="eval-content">课程内容与培训效果 <em>*</em></label>
+              <textarea
+                id="eval-content"
+                v-model="evalForm.content"
+                class="eval-textarea"
+                rows="3"
+                maxlength="500"
+                placeholder="课程内容是否实用、讲解是否清楚、对工作有没有帮助"
+              ></textarea>
+
+              <label class="eval-label" for="eval-suggestion">意见与建议</label>
+              <textarea
+                id="eval-suggestion"
+                v-model="evalForm.suggestion"
+                class="eval-textarea"
+                rows="2"
+                maxlength="500"
+                placeholder="选填：希望补充的内容、可以改进的地方"
+              ></textarea>
+
+              <p v-if="evalError" class="eval-error">{{ evalError }}</p>
+
+              <div class="eval-actions">
+                <button type="button" class="eval-btn eval-btn--ghost" @click="closeEvaluation">取消</button>
+                <button type="submit" class="eval-btn eval-btn--primary" :disabled="evalSubmitting">
+                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '提交评价') }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
       </aside>
     </div>
   </div>
@@ -168,10 +251,12 @@ import { ArrowLeft, FileText } from 'lucide-vue-next';
 import { learnerStore } from '../learnerStore.js';
 import {
   fetchCourse,
+  fetchCourseEvaluations,
   heartbeatStudySession,
   saveLessonProgress,
   startStudySession as startStudySessionApi,
   stopStudySession as stopStudySessionApi,
+  submitCourseEvaluation,
 } from '../api/index.js';
 import { useToast } from '../composables/useToast.js';
 
@@ -193,6 +278,88 @@ const videoEl = ref(null);
 const elapsedSeconds = ref(0);
 const savingProgress = ref(false);
 const { show: showToast } = useToast();
+
+/* ---------------------------------------------------------------- 培训评价 */
+const EMPTY_EVALUATION = {
+  evaluationCount: 0,
+  averageRating: 0,
+  canEvaluate: false,
+  myRating: 0,
+  myContent: '',
+  mySuggestion: '',
+  recent: [],
+};
+const evaluation = ref({ ...EMPTY_EVALUATION });
+const evalOpen = ref(false);
+const evalSubmitting = ref(false);
+const evalError = ref('');
+const evalForm = ref({ rating: 5, content: '', suggestion: '' });
+const EVAL_RATING_TEXT = ['', '很差', '一般', '还行', '满意', '非常满意'];
+const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] || '');
+
+const formatEvalTime = (value) => {
+  if (!value) return '';
+  const text = String(value).replace('T', ' ');
+  return text.length >= 10 ? text.slice(0, 10) : text;
+};
+
+const loadEvaluation = async (courseId) => {
+  evaluation.value = { ...EMPTY_EVALUATION };
+  if (!courseId) return;
+  try {
+    const data = await fetchCourseEvaluations(courseId);
+    evaluation.value = {
+      ...EMPTY_EVALUATION,
+      ...data,
+      myRating: Number(data?.myRating || 0),
+      evaluationCount: Number(data?.evaluationCount || 0),
+      averageRating: Number(data?.averageRating || 0),
+      recent: data?.recent || [],
+    };
+  } catch {
+    // 评价加载失败只是少一块内容，不影响看视频
+  }
+};
+
+const openEvaluation = () => {
+  evalOpen.value = true;
+  evalError.value = '';
+  evalForm.value = {
+    rating: evaluation.value.myRating || 5,
+    content: evaluation.value.myContent || '',
+    suggestion: evaluation.value.mySuggestion || '',
+  };
+};
+
+const closeEvaluation = () => {
+  evalOpen.value = false;
+  evalError.value = '';
+};
+
+const submitEvaluation = async () => {
+  const content = String(evalForm.value.content || '').trim();
+  if (content.length < 2) {
+    evalError.value = '请至少写 2 个字，说说课程内容和培训效果。';
+    return;
+  }
+  evalSubmitting.value = true;
+  evalError.value = '';
+  const isUpdate = Boolean(evaluation.value.myRating);
+  try {
+    await submitCourseEvaluation(props.courseId, {
+      rating: evalForm.value.rating,
+      content,
+      suggestion: String(evalForm.value.suggestion || '').trim(),
+    });
+    evalOpen.value = false;
+    showToast(isUpdate ? '评价已更新，感谢反馈。' : '评价已提交，感谢反馈。', 'success');
+    await loadEvaluation(props.courseId);
+  } catch (error) {
+    evalError.value = error?.message || '评价提交失败，请稍后重试。';
+  } finally {
+    evalSubmitting.value = false;
+  }
+};
 // 鼠标在播放器上移动时显示控制按钮，停止移动后自动隐藏
 const cursorActive = ref(false);
 let cursorIdleTimer = null;
@@ -319,6 +486,9 @@ watch(
   async (id) => {
     detail.value = null;
     loadError.value = '';
+    evalOpen.value = false;
+    evalError.value = '';
+    loadEvaluation(id);
     if (!id) {
       loadError.value = '课程不存在或已下架';
       return;
@@ -1230,6 +1400,104 @@ onBeforeUnmount(() => {
   color: var(--app-text-3);
   flex: 0 0 auto;
 }
+
+/* ------------------------------------------------------------ 培训评价面板 */
+.eval-panel { padding-bottom: 14px; }
+.eval-head { flex-wrap: wrap; row-gap: 4px; }
+.eval-avg {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-amber-fg);
+  background: var(--app-accent-soft);
+}
+.eval-empty { padding: 0 16px 4px; }
+.eval-recent {
+  list-style: none;
+  margin: 0;
+  padding: 2px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.eval-recent-item { padding-bottom: 9px; border-bottom: 1px solid var(--app-border-soft); }
+.eval-recent-item:last-child { padding-bottom: 0; border-bottom: none; }
+.eval-recent-head { display: flex; align-items: center; gap: 7px; }
+.eval-recent-name { font-size: 12.5px; font-weight: 600; color: var(--app-heading); }
+.eval-stars { display: inline-flex; gap: 1px; line-height: 1; }
+.eval-star { font-size: 12px; color: var(--app-border); }
+.eval-star--on { color: #F5A623; }
+.eval-recent-time { margin-left: auto; font-size: 11px; color: var(--app-text-4); }
+.eval-recent-text {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--app-text-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.eval-foot { padding: 12px 16px 0; }
+.eval-form { display: flex; flex-direction: column; gap: 7px; }
+.eval-rating { display: flex; align-items: center; gap: 3px; margin-bottom: 2px; }
+.eval-star-btn {
+  border: none;
+  background: none;
+  padding: 0 1px;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--app-border);
+  cursor: pointer;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+.eval-star-btn:hover { transform: translateY(-1px); }
+.eval-star-btn--on { color: #F5A623; }
+.eval-rating-text { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--app-text-4); }
+.eval-label { font-size: 12px; font-weight: 600; color: var(--app-text-3); }
+.eval-label em { font-style: normal; color: var(--app-danger); }
+.eval-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.eval-textarea:focus {
+  outline: none;
+  border-color: var(--app-accent);
+  box-shadow: 0 0 0 3px var(--app-accent-soft);
+}
+.eval-error { margin: 0; font-size: 12px; color: var(--app-danger); }
+.eval-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.eval-btn {
+  border-radius: 9px;
+  border: 1px solid transparent;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.eval-btn--primary { background: var(--app-accent); color: var(--app-on-accent-solid); }
+.eval-btn--primary:hover { background: var(--app-accent-deep); }
+.eval-btn--primary:disabled { opacity: 0.6; cursor: default; }
+.eval-btn--ghost {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text-3);
+}
+.eval-btn--ghost:hover { border-color: var(--app-accent-line); color: var(--app-accent-deep); }
+.eval-foot > .eval-btn { width: 100%; }
 
 @media (max-width: 640px) {
   .top-bar { padding: 14px; gap: 10px; }

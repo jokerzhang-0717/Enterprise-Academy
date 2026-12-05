@@ -40,6 +40,7 @@ const routes = [
   { path: '/admin/checkin', name: 'admin-checkin', component: Empty, meta: { adminOnly: true } },
   { path: '/admin/certificates', name: 'admin-certificates', component: Empty, meta: { adminOnly: true } },
   { path: '/admin/announcements', name: 'admin-announcements', component: Empty, meta: { adminOnly: true } },
+  { path: '/admin/evaluations', name: 'admin-evaluations', component: Empty, meta: { adminOnly: true } },
   { path: '/admin/profile', name: 'admin-profile', component: Empty, meta: { adminOnly: true } },
 
   { path: '/:pathMatch(.*)*', redirect: '/' },

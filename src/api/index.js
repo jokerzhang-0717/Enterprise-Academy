@@ -6,6 +6,7 @@ import {
   adaptAdminCheckin,
   adaptAdminCourse,
   adaptAdminDepartment,
+  adaptAdminEvaluation,
   adaptAdminExam,
   adaptAnnouncementMessage,
   adaptCertificate,
@@ -373,6 +374,23 @@ export const sha256Hex = async (file) => {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0')).join('');
 };
+
+/** 课程评价：某门课的汇总 + 我的评价 + 最近几条（脱敏）评价 */
+export const fetchCourseEvaluations = (courseId) => http.get(`/courses/${courseId}/evaluations`);
+
+/** 课程评价：提交（一人一课一条，重复提交视为修改） */
+export const submitCourseEvaluation = (courseId, payload) =>
+  http.post(`/courses/${courseId}/evaluations`, payload);
+
+/** 管理端培训评价分页 */
+export const fetchAdminEvaluations = (params = {}) =>
+  fetchAdminList('/admin/evaluations', params, adaptAdminEvaluation);
+
+/** 管理端培训评价统计概览 */
+export const fetchAdminEvaluationOverview = () => http.get('/admin/evaluations/overview');
+
+/** 管理端删除一条评价 */
+export const deleteAdminEvaluation = (id) => http.delete(`/admin/evaluations/${id}`);
 
 export const presignUploadFile = async (file, folder = 'common', courseCode = null, episode = null) => {
   const sha256 = await sha256Hex(file);

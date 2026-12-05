@@ -74,6 +74,7 @@ import {
   OfficeBuilding,
   Clock,
   Memo,
+  Star,
   User
 } from '@element-plus/icons-vue';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next';
@@ -104,6 +105,7 @@ const navItems = [
   { id: 'admin-checkin',        label: '签到记录',   icon: Clock },
   { id: 'admin-certificates',   label: '证书管理',   icon: Medal },
   { id: 'admin-announcements',  label: '公告管理',   icon: Promotion },
+  { id: 'admin-evaluations',    label: '培训评价',   icon: Star },
   { id: 'admin-profile',        label: '个人信息',   icon: User }
 ];
 

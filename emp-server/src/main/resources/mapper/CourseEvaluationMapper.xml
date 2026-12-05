@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joker.emp.mapper.CourseEvaluationMapper">
+
+  <select id="selectCourseSummary" resultType="java.util.Map">
+    SELECT COUNT(*) AS evaluationCount,
+           ROUND(AVG(rating), 1) AS averageRating
+    FROM course_evaluation
+    WHERE course_id = #{courseId}
+  </select>
+
+  <select id="selectCourseEvaluations" resultType="java.util.Map">
+    SELECT e.id, e.rating, e.content, e.suggestion, e.created_at AS createdAt,
+           u.name AS userName, u.employee_no AS employeeNo, d.name AS department
+    FROM course_evaluation e
+    JOIN sys_user u ON u.id = e.user_id
+    LEFT JOIN department d ON d.id = u.department_id
+    WHERE e.course_id = #{courseId}
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectOverview" resultType="java.util.Map">
+    SELECT COUNT(*) AS totalCount,
+           ROUND(AVG(rating), 1) AS averageRating,
+           COUNT(DISTINCT course_id) AS ratedCourses,
+           COUNT(DISTINCT user_id) AS ratedUsers
+    FROM course_evaluation
+  </select>
+
+  <select id="selectRatingDistribution" resultType="java.util.Map">
+    SELECT rating, COUNT(*) AS count
+    FROM course_evaluation
+    GROUP BY rating
+  </select>
+
+  <select id="selectTopCourses" resultType="java.util.Map">
+    SELECT c.id AS courseId, c.title AS courseTitle,
+           COUNT(*) AS evaluationCount, ROUND(AVG(e.rating), 1) AS averageRating
+    FROM course_evaluation e
+    JOIN course c ON c.id = e.course_id
+    GROUP BY c.id, c.title
+    ORDER BY averageRating DESC, evaluationCount DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectAdminPage" resultType="java.util.Map">
+    SELECT e.id, e.course_id AS courseId, c.title AS courseTitle,
+           e.user_id AS userId, u.name AS userName, u.employee_no AS employeeNo,
+           u.avatar_url AS avatarUrl, d.name AS department,
+           e.rating, e.content, e.suggestion,
+           e.created_at AS createdAt, e.updated_at AS updatedAt
+    FROM course_evaluation e
+    JOIN course c ON c.id = e.course_id
+    JOIN sys_user u ON u.id = e.user_id
+    LEFT JOIN department d ON d.id = u.department_id
+    WHERE 1 = 1
+    <if test="courseId != null">AND e.course_id = #{courseId}</if>
+    <if test="rating != null">AND e.rating = #{rating}</if>
+    <if test="keyword != null and keyword != ''">
+      AND (c.title LIKE CONCAT('%', #{keyword}, '%')
+        OR u.name LIKE CONCAT('%', #{keyword}, '%')
+        OR u.employee_no LIKE CONCAT('%', #{keyword}, '%')
+        OR d.name LIKE CONCAT('%', #{keyword}, '%')
+        OR e.content LIKE CONCAT('%', #{keyword}, '%'))
+    </if>
+    ORDER BY e.created_at DESC, e.id DESC
+  </select>
+
+</mapper>

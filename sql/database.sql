@@ -203,6 +203,23 @@ CREATE TABLE study_session (
   CONSTRAINT fk_session_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE SET NULL
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学时流水（个人看板月度趋势的数据源）';
 
+CREATE TABLE course_evaluation (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
+  course_id  BIGINT UNSIGNED NOT NULL COMMENT '课程 ID',
+  user_id    BIGINT UNSIGNED NOT NULL COMMENT '评价学员 ID',
+  rating     TINYINT         NOT NULL COMMENT '评分：1-5 星',
+  content    VARCHAR(500)    NOT NULL COMMENT '评价内容：课程内容与培训效果',
+  suggestion VARCHAR(500)    NULL COMMENT '改进建议，可为空',
+  created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '首次评价时间',
+  updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最近修改时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_course_evaluation (course_id, user_id),
+  KEY idx_course_evaluation_course (course_id),
+  KEY idx_course_evaluation_user (user_id),
+  CONSTRAINT fk_course_evaluation_course FOREIGN KEY (course_id) REFERENCES course (id) ON DELETE CASCADE,
+  CONSTRAINT fk_course_evaluation_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '培训评价（一人一课一条，重复提交视为修改）';
+
 -- -----------------------------------------------------------------------------
 -- 4. 考试与题库
 -- -----------------------------------------------------------------------------

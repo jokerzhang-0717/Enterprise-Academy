@@ -1,6 +1,6 @@
 # 云舒艺境 · 企业数字化智能人才培养平台
 
-基于 **Spring Boot + Vue 3** 的企业培训一体化平台，覆盖课程学习、在线考试、考勤签到、请假审批、证书发放、公告通知与运营看板。
+基于 **Spring Boot + Vue 3** 的企业培训一体化平台，覆盖课程学习、在线考试、考勤签到、请假审批、证书发放、公告通知、培训评价与运营看板。
 
 > 仓库地址：<https://github.com/jokerzhang-0717/Enterprise-Academy>
 >
@@ -20,7 +20,7 @@
 
 - **首页看板**：学习统计、待办事项、公告、今日考勤、推荐课程。
 - **课程中心**：课程分类、搜索、课程详情、报名、章节/课时学习。
-- **课程播放器**：视频播放、学习进度、学习时长心跳、断点续学。
+- **课程播放器**：视频播放、学习进度、学习时长心跳、断点续学、课程评价（1-5 星评分 + 意见与建议，一人一课一条，可修改）。
 - **在线考试**：我的考试、开始答题、逐题保存、切屏记录、交卷、往期成绩；历史成绩（含待人工评分）可随时查看，剩余考试机会可重考
 - **考勤签到**：今日状态、签到/签退、历史记录。
 - **请假申请**：提交、修改、撤销、审批进度。
@@ -39,6 +39,7 @@
 - **考勤管理**：签到记录查询、状态维护。
 - **证书管理**：证书模板、签发、编辑、撤销。
 - **公告管理**：草稿、发布、置顶、附件。
+- **培训评价**：评价列表（按课程/评分/关键词筛选）、评分分布、好评课程 Top5、删除不当评价。
 
 ---
 
@@ -52,7 +53,7 @@
 | 缓存 / 会话 | Redis（API 读缓存、学习计时会话） |
 | 文件存储 | MinIO（S3 兼容对象存储） |
 | 构建 | npm / Vite、Maven |
-| API 文档 | OpenAPI 3.0（Apifox / Swagger Editor 可导入） |
+| 接口文档 | 见 [`emp-server/README.md`](./emp-server/README.md) 的接口分组 |
 
 ---
 
@@ -89,7 +90,6 @@ flowchart LR
 │  └─ main.js                  # 前端入口
 ├─ public/                     # 静态资源
 ├─ emp-server/                 # Spring Boot 后端
-│  ├─ docs/                    # OpenAPI 文档与校验脚本
 │  ├─ src/main/java/com/joker/emp/
 │  │  ├─ common/               # 统一响应、分页、异常
 │  │  ├─ config/               # MyBatis-Plus、CORS、缓存、MinIO
@@ -132,7 +132,7 @@ flowchart LR
 mysql -uroot -p < sql/database.sql
 ```
 
-> `sql/database.sql` 是仓库中唯一的 SQL 脚本，包含 22 张业务表、6 个视图和全部演示数据。
+> `sql/database.sql` 是仓库中唯一的 SQL 脚本，包含 23 张业务表、6 个视图和全部演示数据。
 >
 > 执行会 `DROP` 全部业务表并重新写入演示数据，仅用于新环境初始化或演示环境重建；已有数据的环境请先备份，不要重复执行。
 >
@@ -296,13 +296,9 @@ Authorization: Bearer <token>
 
 ---
 
-## 📚 API 文档
+## 📚 接口约定
 
-完整的 OpenAPI 3.0 文档位于：
-
-- [`emp-server/docs/openapi.yaml`](./emp-server/docs/openapi.yaml)：推荐，导入 Apifox / Swagger Editor。
-- [`emp-server/docs/openapi.json`](./emp-server/docs/openapi.json)：JSON 版本。
-- [`emp-server/docs/README.md`](./emp-server/docs/README.md)：Apifox 导入步骤、鉴权配置、建议测试顺序。
+完整的接口分组见 [`emp-server/README.md`](./emp-server/README.md)；仓库不再随包 OpenAPI 导出文件，接口以 `emp-server/src/main/java/com/joker/emp/controller/` 下的代码为准。
 
 统一响应格式：
 
@@ -334,14 +330,6 @@ Authorization: Bearer <token>
 - 账号停用、密码修改后旧令牌立即失效
 - 管理端接口要求 `role = 2`，否则返回 `403`
 - 无需登录：`/auth/login`、`/auth/register`、`/auth/refresh`、`/auth/logout`、`/files/view/**`、`/certificates/verify/**`
-
-修改接口后，可在 `emp-server` 目录下校验文档与路由：
-
-```bash
-cd emp-server
-python docs/compare_routes.py
-python docs/validate_openapi.py
-```
 
 ---
 
@@ -415,8 +403,6 @@ mvn test
 | `cd emp-server && mvn spring-boot:run` | 启动后端 |
 | `cd emp-server && mvn -DskipTests package` | 打包后端 |
 | `cd emp-server && mvn test` | 运行后端测试 |
-| `cd emp-server && python docs/compare_routes.py` | 比对 OpenAPI 与 Controller 路由 |
-| `cd emp-server && python docs/validate_openapi.py` | 校验 OpenAPI 语法与 `$ref` |
 
 ---
 

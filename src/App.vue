@@ -110,6 +110,10 @@
                 v-else-if="currentView === 'admin-announcements'"
               />
 
+              <AdminEvaluationsView
+                v-else-if="currentView === 'admin-evaluations'"
+              />
+
               <ProfileView
                 v-else-if="currentView === 'admin-profile'"
                 :user="currentUser"
@@ -277,6 +281,7 @@ import AdminLeaveApprovalView from './views/admin/AdminLeaveApprovalView.vue';
 import AdminCheckinRecordsView from './views/admin/AdminCheckinRecordsView.vue';
 import AdminCertificatesView from './views/admin/AdminCertificatesView.vue';
 import AdminAnnouncementsView from './views/admin/AdminAnnouncementsView.vue';
+import AdminEvaluationsView from './views/admin/AdminEvaluationsView.vue';
 import { useToast } from './composables/useToast.js';
 import { useMessages, resetMessages, loadMessages, markMessageRead } from './composables/useMessages.js';
 import { useAttendance, resetAttendance, loadAttendance } from './composables/useAttendance.js';
