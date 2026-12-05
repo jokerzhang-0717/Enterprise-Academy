@@ -482,15 +482,13 @@ const measureOverflow = () => {
       found.push(id);
       return;
     }
-    // -webkit-line-clamp 会把 scrollHeight 也压到可视高度，只能拿一份「不截断」的副本比高
-    const probe = document.createElement('div');
-    probe.className = 'eval-comment-text eval-probe';
-    probe.textContent = el.textContent || '';
-    probe.style.width = el.clientWidth + 'px';
-    el.parentElement.appendChild(probe);
-    const full = probe.scrollHeight;
-    probe.remove();
-    if (full - el.clientHeight > 1) found.push(id);
+    // -webkit-line-clamp 下 scrollHeight 不可靠（有时等于可视高度），
+    // 直接摘掉截断类量一次真实高度，再戴回去，几行 DOM 的代价可以接受
+    el.classList.remove('eval-comment-text--clamp');
+    const fullHeight = el.offsetHeight;
+    el.classList.add('eval-comment-text--clamp');
+    const clampedHeight = el.offsetHeight;
+    if (fullHeight - clampedHeight > 1) found.push(id);
   });
   overflowIds.value = Array.from(new Set(found));
 };
@@ -506,6 +504,7 @@ const toggleExpand = (id) => {
 watch(pageItems, () => {
   nextTick(() => {
     measureOverflow();
+    window.setTimeout(measureOverflow, 160);
   });
 }, { immediate: true });
 
@@ -1883,14 +1882,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .eval-comment-text--full { white-space: pre-wrap; }
-/* 仅用于测量溢出高度，不参与布局 */
-.eval-probe {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
+
 .eval-comment-toggle {
   margin-top: 2px;
   border: none;
