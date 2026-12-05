@@ -107,8 +107,31 @@
             <span class="eval-head-count">{{ evaluation.evaluationCount }} 条</span>
           </div>
 
+          <!-- 已评价：不再重复摆发表框，只给一行「我的评价」提示，点修改才展开 -->
+          <div v-if="!composerOpen" class="eval-mine-bar">
+            <span class="eval-avatar eval-avatar--me">
+              <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
+              <template v-else>{{ initialOf(user && user.name) }}</template>
+            </span>
+            <div class="eval-mine-bar-text">
+              <span class="eval-mine-bar-tip">你已经评价过这门课</span>
+              <span class="eval-mine-bar-stars">
+                <span
+                  v-for="n in 5"
+                  :key="n"
+                  class="eval-star"
+                  :class="{ 'eval-star--on': n <= evaluation.myRating }"
+                >★</span>
+                <span class="eval-mine-bar-score">{{ evalRatingWords(evaluation.myRating) }}</span>
+              </span>
+            </div>
+            <button type="button" class="eval-btn eval-btn--ghost eval-mine-bar-btn" @click="focusComposer">
+              修改评价
+            </button>
+          </div>
+
           <!-- 发表区：头像 + 一行输入框 + 右侧发布按钮，星级显示在下面一行 -->
-          <div class="eval-editor">
+          <div v-else class="eval-editor">
             <span class="eval-avatar eval-avatar--me">
               <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
               <template v-else>{{ initialOf(user && user.name) }}</template>
@@ -150,7 +173,7 @@
             </form>
           </div>
 
-          <ul v-if="pageItems.length" class="eval-comments">
+          <ul v-if="pageItems.length" ref="evalListRef" class="eval-comments">
             <li v-for="item in pageItems" :key="item.id" class="eval-comment">
               <span class="eval-avatar">
                 <img
@@ -169,6 +192,7 @@
                 <p
                   class="eval-comment-text"
                   :class="{ 'eval-comment-text--clamp': !isExpanded(item.id) }"
+                  :data-eval-id="String(item.id)"
                 >{{ item.content }}</p>
                 <div class="eval-comment-foot">
                   <span class="eval-stars" aria-hidden="true">
@@ -181,7 +205,7 @@
                   </span>
                   <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
                   <button
-                    v-if="isLong(item.content)"
+                    v-if="isOverflowing(item)"
                     type="button"
                     class="eval-comment-act eval-comment-act--quiet"
                     @click="toggleExpand(item.id)"
@@ -443,13 +467,54 @@ const initialOf = (name) => {
   const text = String(name || '').replace(/\*/g, '').trim();
   return text ? text.slice(0, 1) : '学';
 };
-const isLong = (text) => String(text || '').length > 60;
+/* 是否显示「展开」：按真实排版测量（文字被 4 行截断才显示），不靠字数猜 */
+const overflowIds = ref([]);
+const evalListRef = ref(null);
+const measureOverflow = () => {
+  const root = evalListRef.value;
+  if (!root) return;
+  const found = [];
+  root.querySelectorAll('.eval-comment-text').forEach((el) => {
+    const id = el.dataset.evalId;
+    if (!id) return;
+    // 已展开的条目测不到溢出，沿用上一轮判定，避免「收起」按钮消失
+    if (!el.classList.contains('eval-comment-text--clamp') && overflowIds.value.includes(id)) {
+      found.push(id);
+      return;
+    }
+    // -webkit-line-clamp 会把 scrollHeight 也压到可视高度，只能拿一份「不截断」的副本比高
+    const probe = document.createElement('div');
+    probe.className = 'eval-comment-text eval-probe';
+    probe.textContent = el.textContent || '';
+    probe.style.width = el.clientWidth + 'px';
+    el.parentElement.appendChild(probe);
+    const full = probe.scrollHeight;
+    probe.remove();
+    if (full - el.clientHeight > 1) found.push(id);
+  });
+  overflowIds.value = Array.from(new Set(found));
+};
+const isOverflowing = (item) => overflowIds.value.includes(String(item.id));
 const isExpanded = (id) => expandedIds.value.includes(id);
 const toggleExpand = (id) => {
   expandedIds.value = isExpanded(id)
     ? expandedIds.value.filter((item) => item !== id)
     : [...expandedIds.value, id];
+  nextTick(measureOverflow);
 };
+
+watch(pageItems, () => {
+  nextTick(() => {
+    measureOverflow();
+  });
+}, { immediate: true });
+
+const onEvalResize = () => {
+  measureOverflow();
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', onEvalResize);
+}
 
 /* 时间按哔哩哔哩评论区的写法展示：2026-12-05 10:20 */
 const formatEvalTime = (value) => {
@@ -492,18 +557,28 @@ const growInput = () => {
   el.style.overflowY = el.scrollHeight > MAX ? 'auto' : 'hidden';
 };
 
-const syncComposer = (prefill = false) => {
+const EVAL_RATING_WORDS = ['', '很差', '一般', '还行', '满意', '非常满意'];
+const evalRatingWords = (rating) => EVAL_RATING_WORDS[Number(rating) || 0] || '';
+
+const composerOpen = ref(true);
+
+const syncComposer = (prefill = false, keepOpen = false) => {
   evalForm.value = {
     rating: evaluation.value.myRating || 5,
     content: prefill ? evaluation.value.myContent || '' : '',
   };
+  // 已经评过就默认收起，避免看着像「可以再评一次」；用户点「修改」时保持展开
+  if (!keepOpen) {
+    composerOpen.value = !evaluation.value.myRating;
+  }
   nextTick(growInput);
 };
 
 /* 点自己那条评价的「修改」时，把光标送进输入框 */
 const focusComposer = () => {
   evalError.value = '';
-  syncComposer(true);
+  syncComposer(true, true);
+  composerOpen.value = true;
   nextTick(() => {
     const el = evalInput.value;
     if (!el) return;
@@ -556,6 +631,7 @@ const submitEvaluation = async () => {
     showToast(isUpdate ? '评价已更新，感谢反馈。' : '评价已提交，感谢反馈。', 'success');
     await loadEvaluation(props.courseId);
     syncComposer();
+    nextTick(measureOverflow);
   } catch (error) {
     evalError.value = error?.message || '评价提交失败，请稍后重试。';
   } finally {
@@ -1104,6 +1180,9 @@ watch(isPlaying, (playingNow) => {
 });
 
 onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', onEvalResize);
+  }
   if (cursorIdleTimer) {
     window.clearTimeout(cursorIdleTimer);
     cursorIdleTimer = null;
@@ -1804,6 +1883,14 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .eval-comment-text--full { white-space: pre-wrap; }
+/* 仅用于测量溢出高度，不参与布局 */
+.eval-probe {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .eval-comment-toggle {
   margin-top: 2px;
   border: none;
@@ -1841,6 +1928,49 @@ onBeforeUnmount(() => {
 .eval-comment-act--quiet { color: var(--app-text-5); }
 .eval-comment-act--danger { color: var(--app-red-600, #d64545); }
 .eval-comment-act--danger:hover { color: var(--app-red-600, #d64545); text-decoration: underline; }
+
+.eval-mine-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: 12px;
+  background: var(--app-surface-2, var(--app-wash-hover));
+}
+
+.eval-mine-bar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.eval-mine-bar-tip {
+  font-size: 13px;
+  color: var(--app-text-3);
+}
+
+.eval-mine-bar-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eval-mine-bar-score {
+  margin-left: 4px;
+  font-size: 12.5px;
+  color: var(--app-text-4);
+}
+
+.eval-mine-bar-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 8px;
+}
 
 .eval-dialog-mask {
   position: fixed;
