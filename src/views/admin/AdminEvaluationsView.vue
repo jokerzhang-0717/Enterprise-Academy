@@ -41,7 +41,7 @@
       <span class="filter-count">共 {{ rows.length }} 条</span>
     </div>
 
-    <div class="table-wrap">
+    <div v-if="rows.length || hasFilter" class="table-wrap">
       <table class="data-table eval-table">
         <thead>
           <tr>
@@ -54,7 +54,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in pagedRows" :key="row.id">
+          <tr v-for="row in pagedRows" :key="row.id" class="eval-row" @click="openDetail(row)">
             <td>
               <div class="cell-user">
                 <span class="cell-avatar">{{ (row.userName || '?').slice(0, 1) }}</span>
@@ -73,14 +73,17 @@
             <td class="cell-muted eval-col-time">{{ row.createdAt }}</td>
             <td class="ops eval-col-ops">
               <div class="row-actions">
-                <button class="icon-btn icon-btn--danger" title="删除评价" type="button" @click="askRemove(row)">
+                <button class="icon-btn icon-btn--danger" title="删除评价" type="button" @click.stop="askRemove(row)">
                   <Trash2 class="btn-icon" />
                 </button>
               </div>
             </td>
           </tr>
           <tr v-if="!pagedRows.length">
-            <td colspan="6" class="empty-cell">还没有符合条件的评价</td>
+            <td colspan="6" class="empty-cell">
+              <span class="empty-filter-text">没有符合当前筛选条件的评价</span>
+              <button type="button" class="text-btn eval-clear-inline" @click="clearFilters">清除筛选</button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -91,7 +94,7 @@
       />
     </div>
 
-    <div class="eval-insights">
+    <div v-if="rows.length || hasFilter" class="eval-insights">
       <section class="side-card">
         <h2 class="side-title">评分分布</h2>
         <div class="dist-grid">
@@ -115,6 +118,73 @@
       </section>
     </div>
 
+    <section v-if="!rows.length && !hasFilter" class="eval-blank">
+      <span class="eval-blank-icon" aria-hidden="true"><ChatDotSquare /></span>
+      <h2 class="eval-blank-title">还没有学员提交评价</h2>
+      <p class="eval-blank-text">
+        学员在课程播放页学完后，可以给课程打 1-5 星、写下对课程内容和培训效果的评价以及改进建议；
+        提交后会出现在这里，一人一课只有一条，可随时修改。
+      </p>
+      <div class="eval-blank-steps">
+        <span class="eval-blank-step"><b>1</b>学员进入课程播放页</span>
+        <span class="eval-blank-step"><b>2</b>在「课程评价」里打分填写</span>
+        <span class="eval-blank-step"><b>3</b>这里查看、筛选与统计</span>
+      </div>
+    </section>
+
+    <div v-if="detail" class="modal-backdrop" @click.self="closeDetail">
+      <div class="modal eval-detail">
+        <div class="modal-head">
+          <h2 class="modal-title">评价详情</h2>
+          <button type="button" class="modal-close" aria-label="关闭" @click="closeDetail"><Close /></button>
+        </div>
+        <div class="modal-body">
+          <div class="detail-user">
+            <span class="cell-avatar detail-avatar">{{ (detail.userName || '?').slice(0, 1) }}</span>
+            <div class="eval-user-text">
+              <span class="detail-name">{{ detail.userName || '未知学员' }}</span>
+              <span class="cell-meta">{{ detail.employeeNo }}<template v-if="detail.department"> · {{ detail.department }}</template></span>
+            </div>
+            <span class="detail-stars" :title="`${detail.rating} 星`">
+              <Star
+                v-for="n in 5"
+                :key="n"
+                class="detail-star"
+                :class="{ 'detail-star--on': n <= detail.rating }"
+              />
+            </span>
+          </div>
+          <dl class="detail-grid">
+            <div class="detail-row">
+              <dt>课程</dt>
+              <dd>{{ detail.courseTitle }}</dd>
+            </div>
+            <div class="detail-row">
+              <dt>提交时间</dt>
+              <dd>{{ detail.createdAt }}</dd>
+            </div>
+            <div class="detail-row">
+              <dt>最近修改</dt>
+              <dd>{{ detail.updatedAt || detail.createdAt }}</dd>
+            </div>
+          </dl>
+          <div class="detail-block">
+            <span class="detail-label">评价内容</span>
+            <p class="detail-text">{{ detail.content }}</p>
+          </div>
+          <div class="detail-block">
+            <span class="detail-label">改进建议</span>
+            <p v-if="detail.suggestion" class="detail-text">{{ detail.suggestion }}</p>
+            <p v-else class="detail-text detail-text--empty">学员未填写改进建议</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn--ghost eval-detail-delete" @click="removeFromDetail">删除评价</button>
+            <button type="button" class="btn btn--primary" @click="closeDetail">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <ConfirmDialog
       v-if="removing"
       title="删除评价"
@@ -133,6 +203,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import { ChatDotSquare, Close, Star } from '@element-plus/icons-vue';
 import { Trash2 } from 'lucide-vue-next';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
@@ -157,6 +228,7 @@ const ratingFilter = ref('');
 const page = ref(1);
 const pageSize = 8;
 const removing = ref(null);
+const detail = ref(null);
 const loading = ref(false);
 
 const hasFilter = computed(
@@ -237,8 +309,22 @@ const clearFilters = () => {
   ratingFilter.value = '';
 };
 
+const openDetail = (row) => {
+  detail.value = row;
+};
+
+const closeDetail = () => {
+  detail.value = null;
+};
+
 const askRemove = (row) => {
   removing.value = row;
+};
+
+const removeFromDetail = () => {
+  const target = detail.value;
+  closeDetail();
+  if (target) removing.value = target;
 };
 
 const confirmRemove = async () => {
@@ -395,6 +481,7 @@ onMounted(() => {
 }
 .eval-content {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--app-text-2);
@@ -405,6 +492,7 @@ onMounted(() => {
 }
 .eval-suggestion {
   margin: 3px 0 0;
+  overflow-wrap: anywhere;
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--app-text-4);
@@ -477,11 +565,137 @@ onMounted(() => {
 }
 .top-score { flex: 0 0 auto; color: var(--app-text-4); }
 
+/* ── 空态：库里还没有任何评价时，用一张引导卡替代空表 + 空统计 ── */
+.empty-filter-text { margin-right: 8px; }
+.eval-clear-inline {
+  color: var(--app-accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.eval-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 56px 24px 60px;
+  text-align: center;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+}
+.eval-blank-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  color: var(--app-accent-deep);
+  background: var(--app-accent-soft);
+  border-radius: 50%;
+}
+.eval-blank-icon svg { width: 26px; height: 26px; }
+.eval-blank-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--app-heading);
+}
+.eval-blank-text {
+  max-width: 540px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--app-text-3);
+}
+.eval-blank-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.eval-blank-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--app-text-3);
+  background: var(--app-surface-2);
+  border: 1px solid var(--app-border-soft);
+  border-radius: 999px;
+}
+.eval-blank-step b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  color: var(--app-accent-deep);
+  background: var(--app-accent-soft);
+  border-radius: 50%;
+}
+
+/* ── 评价详情弹窗 ── */
+.modal {
+  width: 100%;
+  max-width: 580px;
+  background: var(--app-surface);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px rgba(15, 30, 51, 0.25);
+  overflow: hidden;
+  animation: modal-in 0.22s ease-out;
+}
+.detail-user { display: flex; align-items: center; gap: 12px; }
+.detail-avatar { width: 40px; height: 40px; font-size: 15px; }
+.detail-name { font-size: 14px; font-weight: 700; color: var(--app-heading); }
+.detail-stars { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+.detail-star { width: 17px; height: 17px; color: var(--app-border); }
+.detail-star--on { color: var(--app-brand); }
+.detail-star--on svg { fill: currentColor; }
+.detail-grid {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--app-surface-2);
+  border-radius: 10px;
+}
+.detail-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.detail-row dt { color: var(--app-text-4); }
+.detail-row dd { margin: 0; color: var(--app-text-2); overflow-wrap: anywhere; }
+.detail-block { display: flex; flex-direction: column; gap: 6px; }
+.detail-label { font-size: 12px; font-weight: 600; color: var(--app-text-4); }
+.detail-text {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--app-text);
+  background: var(--app-surface-2);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.detail-text--empty { color: var(--app-text-5); }
+.eval-detail-delete { color: var(--app-rose-fg); border-color: var(--app-rose-line); }
+.eval-detail-delete:hover { background: var(--app-rose-bg); color: var(--app-rose-fg); }
+
 @media (max-width: 1180px) {
   .eval-insights { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
   .overview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eval-blank { padding: 40px 20px 44px; }
+  .eval-blank-steps { flex-direction: column; align-items: stretch; }
+  .eval-blank-step { justify-content: flex-start; }
   .filter-toolbar {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     row-gap: 10px;
