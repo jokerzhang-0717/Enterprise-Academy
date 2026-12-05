@@ -1,6 +1,6 @@
 # 云舒艺境 · 数据库表结构文档
 
-> 生成日期：2026-11-22  
+> 生成日期：2026-11-22（最近校对：2026-12-05，已与库中实际结构逐字段比对）  
 > 数据源：[`sql/database.sql`](./sql/database.sql) 的 DDL 部分（唯一基准）  
 > 数据库：`enterprise_academy`，MySQL 8.0+ / InnoDB / utf8mb4
 
@@ -42,7 +42,7 @@
 | 分组 | 业务表 | 视图 |
 | --- | --- | --- |
 | 组织与账号 | 3 | 1 |
-| 课程目录 | 4 | 1 |
+| 课程目录 | 3 | 1 |
 | 学习过程 | 3 | 1 |
 | 考试与题库 | 6 | 2 |
 | 证书 | 2 | 0 |
@@ -50,7 +50,7 @@
 | 考勤与请假 | 2 | 0 |
 | 操作日志 | 1 | 0 |
 | 系统与管理 | 0 | 1 |
-| **合计** | **23** | **6** |
+| **合计** | **22** | **6** |
 
 ### 表清单
 
@@ -172,6 +172,7 @@ KEY idx_department_status (status, deleted_at)
 | `email` | `VARCHAR(128)    NULL` | 是 | 邮箱 |
 | `role` | `TINYINT         NOT NULL DEFAULT 1` | 否 | 1 学员 2 管理员 |
 | `account_status` | `TINYINT         NOT NULL DEFAULT 1` | 否 | 1 正常 2 禁用 |
+| `must_change_password` | `TINYINT(1)      NOT NULL DEFAULT 0` | 否 | 1 = 下次登录必须改密（初始口令 / 管理员重置后） |
 | `last_active_at` | `DATETIME        NULL` | 是 | 最近活跃时间 |
 | `onboarding_completed_at` | `DATETIME NULL` | 是 | 入职手册阅读完成时间，NULL = 未完成 |
 | `created_at` | `DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP` | 否 | 创建时间 |
@@ -229,8 +230,8 @@ UNIQUE KEY uk_course_category_code (code)
 | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
 | `title` | `VARCHAR(200)    NOT NULL` | 否 | 课程名称 |
+| `course_code` | `VARCHAR(64)     NULL` | 是 | 课程代号（视频存储目录名 `video/import/<code>/P<n>.mp4`）；允许中英文、数字、下划线、短横线，如 `Java入门` |
 | `category_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 一级分类 ID |
-| `subcategory_label` | `VARCHAR(64)     NULL` | 是 | 课程卡片上展示的二级标签，如 Java 开发 / Redis / 数据库；学员端分类筛选按此字段聚合 |
 | `instructor_id` | `BIGINT UNSIGNED NULL` | 是 | 讲师 ID |
 | `thumbnail_url` | `VARCHAR(512)    NULL` | 是 | 封面图地址 |
 | `summary` | `VARCHAR(500)    NULL` | 是 | 一句话简介 |
@@ -376,6 +377,7 @@ KEY idx_exam_status (status, deleted_at, end_at)
 | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
 | `exam_id` | `BIGINT UNSIGNED NULL` | 是 | 为空 = 未组卷的备用题 |
+| `source_id` | `BIGINT UNSIGNED NULL` | 是 | 复制来源：卷面题指回的题库题 id；NULL = 本身是题库题或历史未回填数据 |
 | `question_no` | `SMALLINT UNSIGNED NOT NULL DEFAULT 0` | 否 | 题号 |
 | `type` | `TINYINT         NOT NULL DEFAULT 1` | 否 | 1 单选 2 多选 3 判断 4 应用/简答 |
 | `score` | `DECIMAL(5,1)    NOT NULL DEFAULT 2` | 否 | 题目分值：单选 2 / 多选 4 / 判断 2 / 应用题 8 |
@@ -451,6 +453,7 @@ CONSTRAINT fk_assignment_user FOREIGN KEY (user_id) REFERENCES sys_user (id) ON 
 | `started_at` | `DATETIME        NULL` | 是 | 开始作答时间 |
 | `submitted_at` | `DATETIME        NULL` | 是 | 交卷时间，未交卷为 NULL |
 | `remaining_seconds` | `INT UNSIGNED   NULL` | 是 | 作答中用于断点续考 |
+| `session_id` | `VARCHAR(64)     NULL` | 是 | 作答会话 ID：只有持有它的窗口能写答案，防多标签页串写 |
 | `objective_score` | `DECIMAL(5,1)    NULL` | 是 | 客观题得分 |
 | `subjective_score` | `DECIMAL(5,1)    NULL` | 是 | 主观题得分 |
 | `total_score` | `DECIMAL(5,1)    NULL` | 是 | 总得分 |
@@ -837,8 +840,11 @@ SELECT
 
 ## 六、变更记录
 
+- **2026-12-05 合并课程二级分类**：`course.subcategory_label` 已删除，课程分类只保留 `course.category_id`（联 `course_category.label` 展示与筛选）；学员端卡片标签与分类标签页改为只读 `categoryLabel`（`src/api/adapters.js`），导入脚本与建库脚本同步移除该列，`course` 表字段 11 个。
+
 - 2026-11-22：删除未被引用的统计视图 `v_department_stats`；DDL 增加重建时的 `DROP VIEW IF EXISTS` 保护。
 - 2026-11-23：`sql/schema.sql`、`sql/seed.sql`、3 个 `migrate_*.sql` 与 `add_exam_questions.sql` 合并为唯一的 `sql/database.sql`，一次执行完成建库、建表和演示数据写入。
 - 2026-11-23：种子账号 `password_hash` 改为 BCrypt；后端本地默认开启演示模式、MinIO 公共读默认关闭，生产需显式关闭演示模式并配置独立 JWT 密钥，关闭演示模式或使用 `prod` profile 时拒绝使用内置开发 JWT 密钥。
 - 题目难度分类 `exam_question.difficulty` 已从结构中移除，当前表不包含该字段。
 - 入职手册完成时间 `sys_user.onboarding_completed_at` 已纳入 `sys_user` 表结构。
+- 2026-12-05：与库中实际结构逐字段比对，补记 4 个在用但文档缺漏的字段 —— `course.course_code`（视频存储目录名）、`exam_question.source_id`（卷面题回填题库题 id，带 `idx_question_source`）、`exam_attempt.session_id`（作答窗口令牌）、`sys_user.must_change_password`（强制改密标记）；同时给 `sql/database.sql` 的 `course` 建表补上 `course_code`，保证新环境重建后文档、DDL、代码三者一致。

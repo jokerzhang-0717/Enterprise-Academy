@@ -110,9 +110,9 @@ export const adaptLesson = (lesson) => ({
   lastStudiedAt: lesson.lastStudiedAt || null,
 });
 
-// 旧数据的“二级标签”直接提升为唯一分类字段；不再在界面里区分一级/二级
+// 分类只有一个来源：course_category.label（后端按 category_id 联表得出）
 const categoryLabelOf = (course) =>
-  (course?.subcategoryLabel || course?.categoryLabel || '').trim() || '视频课程';
+  (course?.categoryLabel || '').trim() || '视频课程';
 
 export const adaptCourse = (course) => {
   if (!course) return null;

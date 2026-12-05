@@ -138,13 +138,22 @@ mysql -uroot -p < sql/database.sql
 >
 > 脚本内库名写死为 `enterprise_academy`。如需导入到其它库名，请先复制该文件并替换其中的 `CREATE DATABASE ... enterprise_academy` 与 `USE enterprise_academy;`，否则即使命令行指定了库名，脚本仍会切换到 `enterprise_academy` 执行。
 
-**已有环境的增量迁移**（在旧库上执行，可重复跑）：
+**已有环境的增量字段**（`sql/database.sql` 已包含下列结构；旧库需手工补齐，每列只执行一次，已存在则跳过）：
 
-```bash
-mysql -uroot -p enterprise_academy < sql/migrations/20261204_exam_question_source_id.sql
+| 表 | 字段 | 用途 |
+| --- | --- | --- |
+| `exam_question` | `source_id`（+ `idx_question_source`） | 卷面题指回的题库题 id，编辑/删题时据此判断是否影响在用试卷 |
+| `exam_attempt` | `session_id` | 作答窗口令牌，只有持有它的窗口能写答案，防多标签页串写 |
+| `sys_user` | `must_change_password` | 初始口令或管理员重置后，下次登录强制改密 |
+| `course` | `course_code` | 视频存储目录名（可用中文，如 `Java入门`），对应 `video/import/<code>/P<n>.mp4` |
+
+```sql
+ALTER TABLE exam_question ADD COLUMN source_id BIGINT UNSIGNED NULL COMMENT '复制来源：卷面题指回的题库题 id' AFTER id,
+                           ADD KEY idx_question_source (source_id);
+ALTER TABLE exam_attempt  ADD COLUMN session_id VARCHAR(64) NULL COMMENT '作答会话 ID' AFTER remaining_seconds;
+ALTER TABLE sys_user      ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = 下次登录必须改密' AFTER account_status;
+ALTER TABLE course        ADD COLUMN course_code VARCHAR(64) NULL COMMENT '课程代号（视频存储目录名）' AFTER title;
 ```
-
-> 该迁移给 `exam_question` 增加 `source_id`（卷面题指回的题库题 id）与对应索引，并按题型+分值+题干+答案把历史卷面题回填 1:1 的来源；执行完会打印 `library_questions / paper_questions / paper_questions_with_source` 三个计数用于核对。
 
 ### 3. 启动依赖服务
 

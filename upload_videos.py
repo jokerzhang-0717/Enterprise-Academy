@@ -49,10 +49,10 @@ VIDEO_EXTS = {".mp4"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 TEMP_MARK = ".bilibili-video-downloader"
 
-COURSE_ID_START = 13       # 从 13 开始（10-12 是已有课程）
-LESSON_ID_START = 40000
-CATEGORY_ID = 2
-CATEGORY_LABEL = "编程开发"
+# 主键不写死：课程/课时都交给 AUTO_INCREMENT，写库时用 LAST_INSERT_ID() 回填，
+# 避免像以前那样把 id 段开在 202 / 40000 造成中间空一大片。
+CATEGORY_ID = 15          # course_category.code='dev'（编程开发），旧值 2 已不存在，会撞外键
+CATEGORY_LABEL = "编程开发"  # 仅用于打印提示，不再写入数据库
 
 session = requests.Session()
 
@@ -171,11 +171,18 @@ def upload_large(path, code=None, episode=None, retries=6):
 
 
 def parse_lesson(filename):
+    """文件名 -> (集号, 标题)。
+
+    标题只保留 "P<集号> <分区间-小节名>"，前面的整段课程名不重复带进标题
+    （如 "课程名-P2 基础篇-01.Redis入门课程介绍" -> "P2 基础篇-01.Redis入门课程介绍"）。
+    """
     stem = os.path.splitext(filename)[0]
     m = re.match(r".*-P(\d+)\s*(.*)$", stem)
     if not m:
         return 0, stem
-    return int(m.group(1)), (m.group(2) or stem).strip()
+    idx = int(m.group(1))
+    rest = (m.group(2) or stem).strip()
+    return idx, "P%d %s" % (idx, rest)
 
 
 def load_manifest():
@@ -343,31 +350,33 @@ def run(root, apply_, limit, skip_db, delete_after):
 
     if not skip_db:
         sql = []
-        cid = COURSE_ID_START
-        lid = LESSON_ID_START
+        titles = []
         for cname in all_courses:
             rec = manifest[cname]
             lessons = rec.get("lessons", [])
             if not lessons:
                 continue
+            titles.append(cname)
             sql.append(
-                "INSERT INTO course (id,title,category_id,subcategory_label,thumbnail_url,summary,status,created_at,updated_at) "
-                "VALUES (%d,'%s',%d,'%s','%s','%s',2,NOW(),NOW());" %
-                (cid, esc(cname), CATEGORY_ID, esc(CATEGORY_LABEL),
+                "INSERT INTO course (title,category_id,thumbnail_url,summary,status,created_at,updated_at) "
+                "VALUES ('%s',%d,'%s','%s',2,NOW(),NOW());" %
+                (esc(cname), CATEGORY_ID,
                  esc(rec.get("cover", "")), esc("共 %d 节课程视频" % len(lessons))))
+            # 拿到刚插入的课程 id，课时挂在它下面
+            sql.append("SET @cid := LAST_INSERT_ID();")
             for l in lessons:
-                lid += 1
                 sql.append(
-                    "INSERT INTO course_lesson (id,course_id,title,duration_seconds,video_url,sort_no,created_at,updated_at) "
-                    "VALUES (%d,%d,'%s',%d,'%s',%d,NOW(),NOW());" %
-                    (lid, cid, esc(l["title"]), l.get("duration", 0),
+                    "INSERT INTO course_lesson (course_id,title,duration_seconds,video_url,sort_no,created_at,updated_at) "
+                    "VALUES (@cid,'%s',%d,'%s',%d,NOW(),NOW());" %
+                    (esc(l["title"]), l.get("duration", 0),
                      esc(l["url"]), l.get("idx", 1) or 1))
-            cid += 1
-        cleanup = (
-            "DELETE FROM course_lesson WHERE course_id BETWEEN %d AND %d;\n"
-            "DELETE FROM course WHERE id BETWEEN %d AND %d;\n" %
-            (COURSE_ID_START, cid - 1, COURSE_ID_START, cid - 1))
-        out = import_sql(cleanup + "\n".join(sql))
+        if titles:
+            # 幂等覆盖：先按课程名清掉上一次导入的行（课时跟着删），再重新插入
+            quoted = ",".join("'%s'" % esc(t) for t in titles)
+            cleanup = (
+                "DELETE FROM course_lesson WHERE course_id IN (SELECT id FROM course WHERE title IN (%s));\n"
+                "DELETE FROM course WHERE title IN (%s);\n" % (quoted, quoted))
+            out = import_sql(cleanup + "\n".join(sql))
         log("数据库导入完成: " + (out or "ok"))
     log("\n全部完成。")
 

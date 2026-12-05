@@ -62,6 +62,24 @@
         </button>
       </label>
       <span class="filter-count">{{ filteredRecords.length }} 条记录</span>
+      <label class="filter-month">
+        <span class="filter-month-label">导出月份</span>
+        <input
+          v-model="monthValue"
+          class="filter-select filter-date"
+          type="month"
+          aria-label="选择导出月份"
+        />
+      </label>
+      <button
+        type="button"
+        class="btn btn--primary btn--small export-btn"
+        :disabled="exporting"
+        @click="exportMonth"
+      >
+        <Download />
+        {{ exporting ? '导出中…' : '导出 CSV' }}
+      </button>
     </div>
 
     <div class="table-wrap">
@@ -211,9 +229,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { onMounted } from 'vue';
-import { Close, EditPen } from '@element-plus/icons-vue';
+import { Close, Download, EditPen } from '@element-plus/icons-vue';
 import { adminStore, loadCheckins } from '../../adminStore.js';
-import { createAdminCheckin, fetchAdminCheckins, updateAdminCheckin } from '../../api/index.js';
+import {
+  createAdminCheckin,
+  fetchAdminCheckinRange,
+  fetchAdminCheckins,
+  updateAdminCheckin,
+} from '../../api/index.js';
 import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
@@ -324,6 +347,89 @@ const statusLabel = (status) => statusLabelMap[status] || status;
 const detailRecord = ref(null);
 const openDetail = (record) => { detailRecord.value = record; };
 
+// ——— 导出当月签到明细（CSV，Excel 双击可开） ———
+const monthValue = ref((dateFilter.value || localDate()).slice(0, 7));
+const exporting = ref(false);
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+const downloadCsv = (filename, rows) => {
+  const body = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+  // BOM 让 Excel 按 UTF-8 打开，否则中文变乱码。
+  const blob = new Blob([`\uFEFF${body}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+const monthRange = (month) => {
+  const [year, mon] = month.split('-').map(Number);
+  const lastDay = new Date(year, mon, 0).getDate();
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` };
+};
+
+const exportMonth = async () => {
+  const month = monthValue.value || localDate().slice(0, 7);
+  const { from, to } = monthRange(month);
+  exporting.value = true;
+  try {
+    const rows = await fetchAdminCheckinRange({ from, to });
+    const search = keyword.value.toLowerCase();
+    const picked = rows.filter((record) => {
+      const matchesDepartment = !departmentFilter.value || record.department === departmentFilter.value;
+      const matchesStatus = !statusFilter.value || record.status === statusFilter.value;
+      const matchesKeyword = !search ||
+        `${record.name} ${record.employeeId} ${record.department}`.toLowerCase().includes(search);
+      return matchesDepartment && matchesStatus && matchesKeyword;
+    });
+    if (!picked.length) {
+      showToast(`${month} 没有可导出的签到记录。`, 'info');
+      return;
+    }
+    const detail = [
+      ['工号', '姓名', '部门', '日期', '签到时间', '签退时间', '状态'],
+      ...picked.map(record => [
+        record.employeeId,
+        record.name,
+        record.department,
+        record.checkinDate || '',
+        record.checkInTime || '',
+        record.checkOutTime || '',
+        statusLabel(record.status),
+      ]),
+    ];
+    const perUser = new Map();
+    for (const record of picked) {
+      const key = record.employeeId || record.name;
+      if (!perUser.has(key)) {
+        perUser.set(key, { name: record.name, department: record.department, total: 0, normal: 0, late: 0, early: 0, missing: 0 });
+      }
+      const stat = perUser.get(key);
+      stat.total += 1;
+      if (stat[record.status] !== undefined) stat[record.status] += 1;
+    }
+    const summary = [
+      [],
+      ['月统计', `${month} 按人汇总`],
+      ['工号', '姓名', '部门', '记录数', '正常', '迟到', '早退', '未签到'],
+      ...[...perUser.entries()]
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([employeeId, s]) => [employeeId, s.name, s.department, s.total, s.normal, s.late, s.early, s.missing]),
+    ];
+    downloadCsv(`签到记录_${month}.csv`, [...detail, ...summary]);
+    showToast(`已导出 ${month} 共 ${picked.length} 条签到记录。`, 'success');
+  } catch (error) {
+    showToast(error?.message || '导出失败，请稍后重试。', 'error');
+  } finally {
+    exporting.value = false;
+  }
+};
+
 const editingRecord = ref(null);
 const savingRecord = ref(false);
 const editForm = reactive({
@@ -427,7 +533,7 @@ const saveRecord = async () => {
 
 .filter-toolbar {
   display: grid;
-  grid-template-columns: minmax(160px, 190px) minmax(140px, 180px) minmax(130px, 160px) minmax(180px, 1fr) auto;
+  grid-template-columns: minmax(150px, 180px) minmax(130px, 170px) minmax(120px, 150px) minmax(160px, 1fr) auto auto auto;
   align-items: center;
   gap: 12px;
   min-height: 64px;
@@ -453,6 +559,18 @@ const saveRecord = async () => {
   color: var(--app-accent-deep); background: var(--app-accent-soft);
   border-radius: 999px; white-space: nowrap;
 }
+/* 导出区：月份选择 + 一键导出，和筛选条同一行，窄屏时整体落到下一行靠左。 */
+.filter-month {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap;
+}
+.filter-month-label { font-size: 12px; font-weight: 600; color: var(--app-text-4); }
+.filter-month .filter-date { width: 132px; height: 36px; font-size: 12px; }
+.export-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.export-btn svg { width: 15px; height: 15px; }
+.export-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 
 
@@ -659,10 +777,15 @@ const saveRecord = async () => {
   .filter-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .filter-search, .filter-count { grid-column: 1 / -1; }
   .filter-count { justify-self: start; }
+  .filter-month { grid-column: 1; }
+  .filter-month .filter-date { width: 100%; }
+  .export-btn { grid-column: 2; justify-self: start; }
 }
 
 @media (max-width: 420px) {
   .filter-toolbar { grid-template-columns: minmax(0, 1fr); }
   .filter-select, .filter-search, .filter-count { grid-column: 1; }
+  .filter-month, .export-btn { grid-column: 1; justify-self: stretch; }
+  .export-btn { justify-content: center; }
 }
 </style>

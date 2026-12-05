@@ -47,6 +47,16 @@ public class CheckinService {
         result.getRecords());
   }
 
+  /** 区间导出：按日期范围一次性取回签到明细，供管理端「导出本月」使用。 */
+  public List<Map<String, Object>> range(LocalDate from, LocalDate to, Integer status,
+      String keyword) {
+    List<Map<String, Object>> rows = checkinMapper.selectAdminRange(from, to, status, keyword);
+    for (Map<String, Object> row : rows) {
+      row.put("statusLabel", statusText(row.get("status")));
+    }
+    return rows;
+  }
+
   public List<Map<String, Object>> myList(LocalDate from, LocalDate to) {
     List<Map<String, Object>> rows = checkinMapper.selectMyList(AuthContext.userId(), from, to);
     for (Map<String, Object> row : rows) {

@@ -83,8 +83,7 @@ public class CourseService {
             .eq(status != null, Course::getStatus, status)
             .and(keyword != null && !keyword.isBlank(), w -> w
                 .like(Course::getTitle, keyword)
-                .or().like(Course::getSummary, keyword)
-                .or().like(Course::getSubcategoryLabel, keyword))
+                .or().like(Course::getSummary, keyword))
             .orderByDesc(Course::getUpdatedAt)
             .orderByDesc(Course::getId));
 
@@ -730,11 +729,20 @@ public class CourseService {
     }
   }
 
+  /** 课程代号会写进 MinIO 目录名（video/import/&lt;code&gt;/P&lt;n&gt;.mp4）：允许中英文、数字、下划线、短横线，
+   *  其余字符剔除；清空后按「无代号」处理，上传走内容寻址路径。 */
+  private String normalizeCourseCode(String raw) {
+    String code = raw == null ? "" : raw.trim().replaceAll("[^\\p{L}\\p{N}_-]", "");
+    if (code.isEmpty()) {
+      return null;
+    }
+    return code.length() > 64 ? code.substring(0, 64) : code;
+  }
+
   private void apply(Course course, CourseSaveRequest request) {
     if (request.title() != null) course.setTitle(request.title());
-    if (request.courseCode() != null) course.setCourseCode(request.courseCode());
+    if (request.courseCode() != null) course.setCourseCode(normalizeCourseCode(request.courseCode()));
     if (request.categoryId() != null) course.setCategoryId(request.categoryId());
-    if (request.subcategoryLabel() != null) course.setSubcategoryLabel(request.subcategoryLabel());
     if (request.instructorId() != null) course.setInstructorId(request.instructorId());
     if (request.thumbnailUrl() != null) course.setThumbnailUrl(request.thumbnailUrl());
     if (request.summary() != null) course.setSummary(request.summary());
@@ -858,7 +866,6 @@ public class CourseService {
     item.put("category", category == null ? null : category.getCode());
     item.put("categoryCode", category == null ? null : category.getCode());
     item.put("categoryLabel", category == null ? null : category.getLabel());
-    item.put("subcategoryLabel", course.getSubcategoryLabel());
     item.put("instructorId", course.getInstructorId());
     item.put("instructor", instructor == null ? null : toInstructorItem(instructor));
     item.put("thumbnail", course.getThumbnailUrl());
@@ -901,8 +908,7 @@ public class CourseService {
   }
 
   public record CourseSaveRequest(String title, String courseCode, Long categoryId,
-      String subcategoryLabel, Long instructorId, String thumbnailUrl, String summary,
-      Integer status) {
+      Long instructorId, String thumbnailUrl, String summary, Integer status) {
   }
 
   public record LessonSaveRequest(String title, Integer durationSeconds, String videoUrl,

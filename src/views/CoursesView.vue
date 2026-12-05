@@ -101,8 +101,19 @@ const props = defineProps({
 });
 defineEmits(['open-course']);
 
-const activeCategory = ref('all');
-const keyword = ref('');
+const CATEGORY_KEY = 'emp_course_center_category';
+const KEYWORD_KEY = 'emp_course_center_keyword';
+
+const readStored = (key) => {
+  try {
+    return sessionStorage.getItem(key) || '';
+  } catch (error) {
+    return '';
+  }
+};
+
+const activeCategory = ref(readStored(CATEGORY_KEY) || 'all');
+const keyword = ref(readStored(KEYWORD_KEY));
 const categoryNav = ref(null);
 
 const courses = computed(() => learnerStore.courses.filter(c => c.published));
@@ -156,6 +167,15 @@ const filteredCourses = computed(() => {
     list = list.filter(course => (course.categoryLabel || '通识课程') === activeCategory.value);
   }
   return list;
+});
+
+watch([activeCategory, keyword], ([category, search]) => {
+  try {
+    sessionStorage.setItem(CATEGORY_KEY, category);
+    sessionStorage.setItem(KEYWORD_KEY, search);
+  } catch (error) {
+    // 隐私模式下 sessionStorage 可能不可写，忽略即可
+  }
 });
 
 watch(

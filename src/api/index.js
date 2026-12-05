@@ -307,6 +307,11 @@ export const approveAdminLeave = (id, status, remark = '') =>
 export const fetchAdminCheckins = (params = {}) =>
   fetchAdminList('/admin/checkins', params, adaptAdminCheckin);
 
+// 区间导出：一次取回整月签到明细，前端拼 CSV 下载（不依赖分页）。
+export const fetchAdminCheckinRange = (params = {}) =>
+  http.get('/admin/checkins/range', params)
+    .then((data) => (Array.isArray(data) ? data : (data?.records || [])).map(adaptAdminCheckin));
+
 export const createAdminCheckin = (payload) => http.post('/admin/checkins', payload);
 
 export const updateAdminCheckin = (id, payload) => http.put(`/admin/checkins/${id}`, payload);

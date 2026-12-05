@@ -312,12 +312,14 @@ public class StorageService {
     return "video/import/" + sha256 + "-" + size + ext;
   }
 
+  /** 课程代号直接作为 MinIO 目录名，因此允许中英文、数字、下划线与短横线，
+   *  其余字符（空格、斜杠、标点等）一律剔除；超长截断到列宽 64。 */
   private String sanitizeCourseCode(String courseCode) {
-    String code = courseCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
+    String code = courseCode.trim().replaceAll("[^\\p{L}\\p{N}_-]", "");
     if (code.isEmpty()) {
-      throw new BizException("课程代号只能包含字母、数字、下划线或短横线");
+      throw new BizException("课程代号请填写中英文、数字、下划线或短横线，例如 Java入门 或 java2026");
     }
-    return code;
+    return code.length() > 64 ? code.substring(0, 64) : code;
   }
 
   /** 课程封面固定路径：video/import/<code>/cover<ext>，可覆盖上传，与历史导入数据一致。 */

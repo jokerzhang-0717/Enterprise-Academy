@@ -41,6 +41,15 @@ public class AdminCheckinController {
     return ApiResponse.ok(checkinService.page(page, size, date, status, keyword));
   }
 
+  @GetMapping("/range")
+  public ApiResponse<java.util.List<Map<String, Object>>> range(
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+      @RequestParam(required = false) Integer status,
+      @RequestParam(required = false) String keyword) {
+    return ApiResponse.ok(checkinService.range(from, to, status, keyword));
+  }
+
   @PostMapping
   public ApiResponse<Map<String, Object>> create(@Valid @RequestBody CheckinSaveRequest request) {
     return ApiResponse.ok(checkinService.create(request));

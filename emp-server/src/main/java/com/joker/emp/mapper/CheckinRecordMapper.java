@@ -19,4 +19,8 @@ public interface CheckinRecordMapper extends BaseMapper<CheckinRecord> {
 
   List<Map<String, Object>> selectMyList(@Param("userId") Long userId,
       @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+  List<Map<String, Object>> selectAdminRange(@Param("from") LocalDate from,
+      @Param("to") LocalDate to, @Param("status") Integer status,
+      @Param("keyword") String keyword);
 }

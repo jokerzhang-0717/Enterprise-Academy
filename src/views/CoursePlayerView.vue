@@ -71,15 +71,12 @@
           </button>
 
           <template v-else>
-            <img class="cover" :src="courseCover" alt="" />
+            <img class="cover" :class="{ 'cover--poster': currentLesson && !hasVideo }" :src="courseCover" alt="" />
             <div v-if="!currentLesson" class="empty-player" role="status">
               <FileText class="empty-player__icon" />
               <strong>课程内容正在准备中</strong>
               <span>当前课程还没有可播放的小节，请稍后再来学习。</span>
             </div>
-            <p v-else class="notice">
-              <span class="notice-dot"></span>本节尚未上传视频
-            </p>
           </template>
         </div>
 
@@ -1016,30 +1013,8 @@ onBeforeUnmount(() => {
   opacity: 0.32;
 }
 
-.notice {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 5px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: rgba(6, 12, 24, 0.6);
-  backdrop-filter: blur(12px);
-  color: #f8fafc;
-  font-size: 11px;
-}
-
-.notice-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+.cover--poster {
+  opacity: 0.75;
 }
 
 .empty-player {

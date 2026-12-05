@@ -130,8 +130,8 @@
                 <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入课程名称" />
               </label>
               <label class="field">
-                <span class="field-label">课程代号 *（MinIO 存储目录名，如 java2026）</span>
-                <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="英文、数字、下划线或短横线，如 java2026" />
+                <span class="field-label">课程代号 *（MinIO 存储目录名，可用中文，如 Java零基础）</span>
+                <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="中英文、数字、下划线或短横线，如 Java入门" />
               </label>
               <div class="field-row">
                 <label class="field">
@@ -194,11 +194,34 @@
               <span class="section-dot section-dot--green"></span>
               <span class="section-title">分集列表</span>
               <span class="section-badge">{{ lessonCount }} 集</span>
+              <label v-if="flatLessons.length" class="syl-select-all">
+                <input
+                  type="checkbox"
+                  class="checkbox"
+                  :checked="allLessonsSelected"
+                  @change="toggleSelectAll"
+                />
+                全选
+              </label>
+              <button
+                v-if="selectedLessonIds.length"
+                type="button"
+                class="btn btn--small syl-batch-del"
+                @click="removeSelectedLessons"
+              >
+                <Delete class="del-lesson-icon" /> 删除所选（{{ selectedLessonIds.length }}）
+              </button>
             </div>
 
             <p v-if="loadingDetail" class="video-empty">正在读取分集列表…</p>
             <div v-else-if="flatLessons.length" class="syl-editor">
               <div v-for="item in flatLessons" :key="item.lesson.id" class="syl-episode">
+                <input
+                  type="checkbox"
+                  class="checkbox syl-pick"
+                  :checked="selectedLessonIds.includes(item.lesson.id)"
+                  @change="toggleLessonSelected(item.lesson.id)"
+                />
                 <span class="syl-lesson-no">P{{ item.no }}</span>
                 <input
                   v-model.trim="item.lesson.name"
@@ -407,6 +430,7 @@ const openCreate = () => {
   editingId.value = null;
   formError.value = '';
   savedSyllabus = [];
+  selectedLessonIds.value = [];
   form.value = {
     // 默认取第一个有课程的分类，避免写死已删除的分类名
     title: '', courseCode: '', categoryLabel: (categoryLabelOptions.value[0] || ''), instructorName: '', summary: '', published: true,
@@ -423,6 +447,7 @@ const openEdit = async (course) => {
   editingId.value = course.id;
   formError.value = '';
   savedSyllabus = [];
+  selectedLessonIds.value = [];
   form.value = {
     title: course.title,
     courseCode: course.courseCode || '',
@@ -456,6 +481,7 @@ const closeModal = () => {
   loadingDetail.value = false;
   modalOpen.value = false;
   formError.value = '';
+  selectedLessonIds.value = [];
 };
 
 const syncSyllabus = async (courseId, lessons) => {
@@ -585,9 +611,9 @@ const probeLessonDuration = (lesson, file) => {
 
 const requireValidCourseCode = () => {
   const raw = form.value.courseCode?.trim() || '';
-  const code = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+  const code = raw.replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 64);
   if (!code) {
-    const msg = '请先填写课程代号（英文、数字、下划线或短横线，如 java2026），再上传封面或视频。';
+    const msg = '请先填写课程代号（中英文、数字、下划线或短横线，如 Java入门），再上传封面或视频。';
     formError.value = msg;
     showToast(msg, 'error');
     return '';
@@ -717,6 +743,32 @@ const handleDrop = (e) => {
 const removeEpisode = (item) => {
   if (!item?.lesson) return;
   form.value.syllabus = form.value.syllabus.filter(ls => ls.id !== item.lesson.id);
+  selectedLessonIds.value = selectedLessonIds.value.filter(id => id !== item.lesson.id);
+};
+
+const selectedLessonIds = ref([]);
+
+const allLessonsSelected = computed(() => flatLessons.value.length > 0
+  && selectedLessonIds.value.length === flatLessons.value.length);
+
+const toggleSelectAll = () => {
+  selectedLessonIds.value = allLessonsSelected.value
+    ? []
+    : flatLessons.value.map(item => item.lesson.id);
+};
+
+const toggleLessonSelected = (lessonId) => {
+  selectedLessonIds.value = selectedLessonIds.value.includes(lessonId)
+    ? selectedLessonIds.value.filter(id => id !== lessonId)
+    : [...selectedLessonIds.value, lessonId];
+};
+
+const removeSelectedLessons = () => {
+  const ids = new Set(selectedLessonIds.value);
+  if (!ids.size) return;
+  form.value.syllabus = form.value.syllabus.filter(lesson => !ids.has(lesson.id));
+  selectedLessonIds.value = [];
+  showToast(`已移除 ${ids.size} 集，保存后生效。`, 'success');
 };
 
 const handleCoverUpload = async (e) => {
@@ -1080,6 +1132,37 @@ button, input, select, textarea { font-family: inherit; }
   align-items: center;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.syl-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--app-text-3);
+  cursor: pointer;
+  user-select: none;
+}
+
+.syl-batch-del {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--app-danger, #dc2626);
+  background: var(--app-surface);
+  border: 1px solid var(--app-danger-border, rgba(220, 38, 38, 0.32));
+  border-radius: 8px;
+}
+
+.syl-batch-del:hover {
+  background: var(--app-danger-soft, rgba(220, 38, 38, 0.08));
+}
+
+.syl-pick {
+  flex: 0 0 auto;
+  margin: 0 2px 0 0;
 }
 
 .section-dot {

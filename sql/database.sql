@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 云舒艺境 ENTERPRISE ACADEMY · 数据库初始化脚本（单文件）
--- 内容：建库 + 23 张业务表 + 6 个视图 + 完整演示数据
+-- 内容：建库 + 22 张业务表 + 6 个视图 + 完整演示数据
 --
 -- 执行：mysql -uroot -p < sql/database.sql
 --   脚本内置 CREATE DATABASE 与 USE；命令行不需要再指定数据库。
@@ -121,8 +121,8 @@ CREATE TABLE course_category (
 CREATE TABLE course (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
   title               VARCHAR(200)    NOT NULL COMMENT '课程名称',
+  course_code         VARCHAR(64)     NULL COMMENT '课程代号（视频存储目录名，可用中文，如 Java入门）',
   category_id         BIGINT UNSIGNED NOT NULL COMMENT '一级分类 ID',
-  subcategory_label   VARCHAR(64)     NULL COMMENT '课程卡片上展示的二级标签，如 Java 开发 / Redis / 数据库；学员端分类筛选按此字段聚合',
   instructor_id       BIGINT UNSIGNED NULL COMMENT '讲师 ID',
   thumbnail_url       VARCHAR(512)    NULL COMMENT '封面图地址',
   summary             VARCHAR(500)    NULL COMMENT '一句话简介',
