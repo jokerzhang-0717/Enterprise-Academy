@@ -167,12 +167,32 @@
             </span>
           </div>
 
+          <div v-if="evaluation.myRating" class="eval-mine">
+            <div class="eval-mine-head">
+              <span class="eval-mine-label">我的评价</span>
+                <span class="eval-stars" :aria-label="`${evaluation.myRating} 星`">
+                  <span
+                    v-for="n in 5"
+                    :key="n"
+                    class="eval-star"
+                    :class="{ 'eval-star--on': n <= evaluation.myRating }"
+                  >★</span>
+                </span>
+              <span class="eval-mine-time">{{ formatEvalTime(evaluation.myUpdatedAt) }}</span>
+            </div>
+            <p class="eval-mine-text">{{ evaluation.myContent }}</p>
+            <p v-if="evaluation.mySuggestion" class="eval-mine-suggestion">建议：{{ evaluation.mySuggestion }}</p>
+          </div>
+
           <p v-if="!evaluation.evaluationCount" class="bili-empty eval-empty">
             还没有人评价这门课，学完欢迎说说感受。
           </p>
+          <p v-else-if="!otherEvaluations.length" class="bili-empty eval-empty">
+            目前只有你的评价，等同学来补充。
+          </p>
 
-          <ul v-else class="eval-recent">
-            <li v-for="item in evaluation.recent" :key="item.id" class="eval-recent-item">
+          <ul v-if="previewEvaluations.length" class="eval-recent">
+            <li v-for="item in previewEvaluations" :key="item.id" class="eval-recent-item">
               <div class="eval-recent-head">
                 <span class="eval-recent-name">{{ item.userName }}</span>
                 <span class="eval-stars" :aria-label="`${item.rating} 星`">
@@ -190,11 +210,7 @@
           </ul>
 
           <div class="eval-foot">
-            <button v-if="!evalOpen" type="button" class="eval-btn eval-btn--primary" @click="openEvaluation">
-              {{ evaluation.myRating ? '修改我的评价' : '写下我的评价' }}
-            </button>
-
-            <form v-else class="eval-form" @submit.prevent="submitEvaluation">
+            <form v-if="evalOpen" class="eval-form" @submit.prevent="submitEvaluation">
               <div class="eval-rating" role="radiogroup" aria-label="评分">
                 <button
                   v-for="n in 5"
@@ -238,9 +254,75 @@
                 </button>
               </div>
             </form>
+
+            <template v-else>
+              <button type="button" class="eval-btn eval-btn--primary" @click="openEvaluation">
+                {{ evaluation.myRating ? '修改我的评价' : '写下我的评价' }}
+              </button>
+              <button
+                v-if="otherEvaluations.length > PREVIEW_COUNT"
+                type="button"
+                class="eval-btn eval-btn--ghost eval-btn--all"
+                @click="openAllEvaluations"
+              >
+                查看全部 {{ otherEvaluations.length }} 条评价
+              </button>
+            </template>
           </div>
         </section>
       </aside>
+    </div>
+
+    <div
+      v-if="allOpen"
+      class="eval-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="全部课程评价"
+      @click.self="closeAllEvaluations"
+    >
+      <div class="eval-modal-card">
+        <div class="eval-modal-head">
+          <h3 class="eval-modal-title">全部评价</h3>
+          <span class="eval-modal-sub">{{ evaluation.averageRating }} 分 · {{ evaluation.evaluationCount }} 人评价</span>
+          <button type="button" class="eval-modal-close" aria-label="关闭" @click="closeAllEvaluations">×</button>
+        </div>
+        <ul class="eval-modal-list">
+          <li v-for="item in allPageItems" :key="item.id" class="eval-modal-item">
+            <div class="eval-modal-item-head">
+              <span class="eval-recent-name">{{ item.userName }}</span>
+                <span class="eval-stars" :aria-label="`${item.rating} 星`">
+                  <span
+                    v-for="n in 5"
+                    :key="n"
+                    class="eval-star"
+                    :class="{ 'eval-star--on': n <= item.rating }"
+                  >★</span>
+                </span>
+              <span class="eval-recent-time">{{ formatEvalTime(item.createdAt) }}</span>
+            </div>
+            <p class="eval-modal-text">{{ item.content }}</p>
+            <p v-if="item.suggestion" class="eval-modal-suggestion">建议：{{ item.suggestion }}</p>
+          </li>
+        </ul>
+        <div class="eval-modal-foot">
+          <span class="eval-modal-count">第 {{ allPage }} / {{ allTotalPages }} 页 · 同学评价 {{ otherEvaluations.length }} 条</span>
+          <div class="eval-modal-actions">
+            <button
+              type="button"
+              class="eval-btn eval-btn--ghost"
+              :disabled="allPage <= 1"
+              @click="allPage -= 1"
+            >上一页</button>
+            <button
+              type="button"
+              class="eval-btn eval-btn--ghost"
+              :disabled="allPage >= allTotalPages"
+              @click="allPage += 1"
+            >下一页</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -287,7 +369,8 @@ const EMPTY_EVALUATION = {
   myRating: 0,
   myContent: '',
   mySuggestion: '',
-  recent: [],
+  myUpdatedAt: '',
+  list: [],
 };
 const evaluation = ref({ ...EMPTY_EVALUATION });
 const evalOpen = ref(false);
@@ -296,6 +379,28 @@ const evalError = ref('');
 const evalForm = ref({ rating: 5, content: '', suggestion: '' });
 const EVAL_RATING_TEXT = ['', '很差', '一般', '还行', '满意', '非常满意'];
 const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] || '');
+
+/* 面板里只放最新 3 条，其余进「查看全部」弹窗，避免人多了无限堆叠 */
+const PREVIEW_COUNT = 3;
+const ALL_PAGE_SIZE = 5;
+const allOpen = ref(false);
+const allPage = ref(1);
+const currentUserId = computed(() => Number(props.user?.id || 0));
+const otherEvaluations = computed(() => (evaluation.value.list || [])
+  .filter((item) => Number(item.userId || 0) !== currentUserId.value));
+const previewEvaluations = computed(() => otherEvaluations.value.slice(0, PREVIEW_COUNT));
+const allTotalPages = computed(() => Math.max(1, Math.ceil(otherEvaluations.value.length / ALL_PAGE_SIZE)));
+const allPageItems = computed(() => {
+  const start = (allPage.value - 1) * ALL_PAGE_SIZE;
+  return otherEvaluations.value.slice(start, start + ALL_PAGE_SIZE);
+});
+const openAllEvaluations = () => {
+  allPage.value = 1;
+  allOpen.value = true;
+};
+const closeAllEvaluations = () => {
+  allOpen.value = false;
+};
 
 const formatEvalTime = (value) => {
   if (!value) return '';
@@ -314,7 +419,7 @@ const loadEvaluation = async (courseId) => {
       myRating: Number(data?.myRating || 0),
       evaluationCount: Number(data?.evaluationCount || 0),
       averageRating: Number(data?.averageRating || 0),
-      recent: data?.recent || [],
+      list: data?.list || [],
     };
   } catch {
     // 评价加载失败只是少一块内容，不影响看视频
@@ -1440,7 +1545,13 @@ onBeforeUnmount(() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.eval-foot { padding: 12px 16px 0; }
+.eval-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+.eval-btn--all { width: 100%; }
 .eval-form { display: flex; flex-direction: column; gap: 7px; }
 .eval-rating { display: flex; align-items: center; gap: 3px; margin-bottom: 2px; }
 .eval-star-btn {
@@ -1488,8 +1599,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.eval-btn--primary { background: var(--app-accent); color: var(--app-on-accent-solid); }
-.eval-btn--primary:hover { background: var(--app-accent-deep); }
+/* 主按钮固定深青底 + 白字：不依赖可变的 accent 令牌，任何主题下都看得清 */
+.eval-btn--primary { background: #0f5d78; color: #ffffff; }
+.eval-btn--primary:hover { background: #0b4a60; color: #ffffff; }
+.eval-btn--primary:focus-visible { outline: 2px solid #0f5d78; outline-offset: 2px; }
 .eval-btn--primary:disabled { opacity: 0.6; cursor: default; }
 .eval-btn--ghost {
   background: var(--app-surface);
@@ -1498,6 +1611,119 @@ onBeforeUnmount(() => {
 }
 .eval-btn--ghost:hover { border-color: var(--app-accent-line); color: var(--app-accent-deep); }
 .eval-foot > .eval-btn { width: 100%; }
+
+.eval-mine {
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--app-accent-soft);
+  border: 1px solid var(--app-accent-line);
+}
+.eval-mine-head { display: flex; align-items: center; gap: 7px; }
+.eval-mine-label { font-size: 12px; font-weight: 600; color: var(--app-accent-deep); }
+.eval-mine-time { margin-left: auto; font-size: 11px; color: var(--app-text-4); }
+.eval-mine-text {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--app-text-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.eval-mine-suggestion {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--app-text-4);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.eval-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(12, 26, 38, 0.45);
+  backdrop-filter: blur(2px);
+}
+.eval-modal-card {
+  width: 100%;
+  max-width: 620px;
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--app-surface);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px rgba(15, 30, 51, 0.28);
+  overflow: hidden;
+}
+.eval-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--app-border-soft);
+}
+.eval-modal-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--app-heading); }
+.eval-modal-sub { font-size: 12px; color: var(--app-text-4); }
+.eval-modal-close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-text-3);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.eval-modal-close:hover { background: var(--app-hover, rgba(15, 30, 51, 0.06)); color: var(--app-heading); }
+.eval-modal-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.eval-modal-item { padding: 12px 0; border-bottom: 1px solid var(--app-border-soft); }
+.eval-modal-item:last-child { border-bottom: none; }
+.eval-modal-item-head { display: flex; align-items: center; gap: 7px; }
+.eval-modal-text {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--app-text-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.eval-modal-suggestion {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-text-4);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.eval-modal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--app-border-soft);
+}
+.eval-modal-count { font-size: 12px; color: var(--app-text-4); }
+.eval-modal-actions { display: flex; gap: 8px; margin-left: auto; }
 
 @media (max-width: 640px) {
   .top-bar { padding: 14px; gap: 10px; }

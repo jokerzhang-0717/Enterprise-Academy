@@ -28,7 +28,7 @@ public class CourseEvaluationService {
 
   private static final int CONTENT_MIN = 2;
   private static final int CONTENT_MAX = 500;
-  private static final int RECENT_LIMIT = 5;
+  private static final int LIST_LIMIT = 50;
   private static final int TOP_LIMIT = 5;
 
   private final CourseEvaluationMapper evaluationMapper;
@@ -59,11 +59,11 @@ public class CourseEvaluationService {
     result.put("mySuggestion", mine == null ? null : mine.getSuggestion());
     result.put("myUpdatedAt", mine == null ? null : mine.getUpdatedAt());
 
-    List<Map<String, Object>> recent = evaluationMapper.selectCourseEvaluations(courseId, RECENT_LIMIT);
-    for (Map<String, Object> row : recent) {
+    List<Map<String, Object>> list = evaluationMapper.selectCourseEvaluations(courseId, LIST_LIMIT);
+    for (Map<String, Object> row : list) {
       row.put("userName", maskName(row.get("userName")));
     }
-    result.put("recent", recent);
+    result.put("list", list);
     return result;
   }
 
