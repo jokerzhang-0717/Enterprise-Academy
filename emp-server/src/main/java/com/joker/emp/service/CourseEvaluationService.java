@@ -159,6 +159,17 @@ public class CourseEvaluationService {
     logService.record("course", "删除课程评价 #" + id, "course_evaluation", id);
   }
 
+  /** 学员删除自己发布的评价。 */
+  @Transactional
+  public void deleteMine(Long courseId) {
+    CourseEvaluation mine = findMine(courseId, AuthContext.userId());
+    if (mine == null) {
+      throw new BizException("你还没有评价过这门课");
+    }
+    evaluationMapper.deleteById(mine.getId());
+    logService.record("course", "撤回课程评价 #" + mine.getId(), "course_evaluation", mine.getId());
+  }
+
   private CourseEvaluation findMine(Long courseId, Long userId) {
     return evaluationMapper.selectOne(Wrappers.<CourseEvaluation>lambdaQuery()
         .eq(CourseEvaluation::getCourseId, courseId)

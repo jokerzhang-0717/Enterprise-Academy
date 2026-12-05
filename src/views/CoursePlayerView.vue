@@ -192,6 +192,13 @@
                     class="eval-comment-act"
                     @click="focusComposer"
                   >修改</button>
+                  <button
+                    v-if="item.mine"
+                    type="button"
+                    class="eval-comment-act eval-comment-act--danger"
+                    :disabled="evalSubmitting"
+                    @click="deleteMyEvaluation"
+                  >删除</button>
                 </div>
               </div>
             </li>
@@ -303,6 +310,7 @@ import {
   startStudySession as startStudySessionApi,
   stopStudySession as stopStudySessionApi,
   submitCourseEvaluation,
+  deleteCourseEvaluation,
 } from '../api/index.js';
 import { useToast } from '../composables/useToast.js';
 
@@ -476,6 +484,21 @@ const focusComposer = () => {
     el.setSelectionRange(el.value.length, el.value.length);
     growInput();
   });
+};
+
+const deleteMyEvaluation = async () => {
+  if (!window.confirm('确定删除你发表的这条评价吗？')) return;
+  evalSubmitting.value = true;
+  evalError.value = '';
+  try {
+    await deleteCourseEvaluation(props.courseId);
+    showToast('评价已删除。', 'success');
+    await loadEvaluation(props.courseId);
+  } catch (err) {
+    showToast(err?.message || '删除失败，请稍后再试。', 'error');
+  } finally {
+    evalSubmitting.value = false;
+  }
 };
 
 const submitEvaluation = async () => {
@@ -1778,6 +1801,8 @@ onBeforeUnmount(() => {
 }
 .eval-comment-act:hover { color: var(--app-accent-deep); }
 .eval-comment-act--quiet { color: var(--app-text-5); }
+.eval-comment-act--danger { color: var(--app-red-600, #d64545); }
+.eval-comment-act--danger:hover { color: var(--app-red-600, #d64545); text-decoration: underline; }
 .eval-comment-act--quiet:hover { color: var(--app-text-3); }
 .eval-comment-foot .eval-comment-act--quiet { margin-left: auto; }
 .eval-empty {

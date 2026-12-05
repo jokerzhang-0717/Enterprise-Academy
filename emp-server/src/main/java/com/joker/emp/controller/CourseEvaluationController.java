@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +37,12 @@ public class CourseEvaluationController {
     return ApiResponse.ok(
         evaluationService.save(courseId, request.rating(), request.content(),
             request.suggestion()));
+  }
+
+  @DeleteMapping
+  public ApiResponse<Void> remove(@PathVariable Long courseId) {
+    evaluationService.deleteMine(courseId);
+    return ApiResponse.ok(null);
   }
 
   public record EvaluationRequest(

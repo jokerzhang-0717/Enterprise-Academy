@@ -392,6 +392,9 @@ export const fetchAdminEvaluationOverview = () => http.get('/admin/evaluations/o
 /** 管理端删除一条评价 */
 export const deleteAdminEvaluation = (id) => http.delete(`/admin/evaluations/${id}`);
 
+/** 学员删除自己发布的课程评价 */
+export const deleteCourseEvaluation = (courseId) => http.delete(`/courses/${courseId}/evaluations`);
+
 export const presignUploadFile = async (file, folder = 'common', courseCode = null, episode = null) => {
   const sha256 = await sha256Hex(file);
   const result = await http.post('/files/presign-upload', {
