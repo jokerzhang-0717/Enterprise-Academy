@@ -173,8 +173,8 @@
             </form>
           </div>
 
-          <ul v-if="commentItems.length" class="eval-comments">
-            <li v-for="item in commentItems" :key="item.id" class="eval-comment">
+          <ul v-if="pageItems.length" class="eval-comments">
+            <li v-for="item in pageItems" :key="item.id" class="eval-comment">
               <span class="eval-avatar">{{ initialOf(item.mine ? (user && user.name) : item.userName) }}</span>
               <div class="eval-comment-body">
                 <div class="eval-comment-top">
@@ -214,10 +214,32 @@
           </ul>
           <p v-else class="eval-empty">还没有人评价这门课，学完欢迎说说感受。</p>
 
-          <div v-if="otherCount > PREVIEW_COUNT" class="eval-foot">
-            <button type="button" class="eval-btn eval-btn--ghost eval-btn--all" @click="openAllEvaluations">
-              查看全部 {{ otherCount }} 条评价
-            </button>
+          <div v-if="totalPages > 1" class="eval-pager">
+            <button
+              type="button"
+              class="eval-pager-btn"
+              :disabled="evalPage <= 1"
+              aria-label="上一页"
+              @click="goEvalPage(evalPage - 1)"
+            >‹</button>
+            <template v-for="entry in pagerItems" :key="entry.key">
+              <span v-if="entry.gap" class="eval-pager-gap">…</span>
+              <button
+                v-else
+                type="button"
+                class="eval-pager-btn"
+                :class="{ 'eval-pager-btn--on': entry.page === evalPage }"
+                :aria-current="entry.page === evalPage"
+                @click="goEvalPage(entry.page)"
+              >{{ entry.page }}</button>
+            </template>
+            <button
+              type="button"
+              class="eval-pager-btn"
+              :disabled="evalPage >= totalPages"
+              aria-label="下一页"
+              @click="goEvalPage(evalPage + 1)"
+            >›</button>
           </div>
         </section>
       </div>
@@ -282,66 +304,6 @@
     </div>
 
 
-    <Teleport to="body">
-      <div
-        v-if="allOpen"
-        class="eval-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="全部课程评价"
-      @click.self="closeAllEvaluations"
-    >
-      <div class="eval-modal-card">
-        <div class="eval-modal-head">
-          <h3 class="eval-modal-title">全部评价</h3>
-          <span class="eval-modal-sub">
-            {{ evaluation.averageRating }} 分 · 同学评价 {{ otherCount }} 条
-          </span>
-          <button type="button" class="eval-modal-close" aria-label="关闭" @click="closeAllEvaluations">×</button>
-        </div>
-        <ul class="eval-modal-list">
-          <li v-for="item in allPageItems" :key="item.id" class="eval-comment eval-comment--modal">
-            <span class="eval-avatar">{{ initialOf(item.userName) }}</span>
-            <div class="eval-comment-body">
-              <div class="eval-comment-top">
-                <span class="eval-comment-name">{{ item.userName }}</span>
-              </div>
-              <p class="eval-comment-text eval-comment-text--full">{{ item.content }}</p>
-              <p v-if="item.suggestion" class="eval-comment-suggestion">建议：{{ item.suggestion }}</p>
-              <div class="eval-comment-foot">
-                <span class="eval-stars" aria-hidden="true">
-                  <span
-                    v-for="n in 5"
-                    :key="n"
-                    class="eval-star"
-                    :class="{ 'eval-star--on': n <= item.rating }"
-                  >★</span>
-                </span>
-                <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
-              </div>
-            </div>
-          </li>
-        </ul>
-        <div class="eval-modal-foot">
-          <span class="eval-modal-count">第 {{ allPage }} / {{ allTotalPages }} 页</span>
-          <div class="eval-modal-actions">
-            <button
-              type="button"
-              class="eval-btn eval-btn--ghost"
-              :disabled="allPage <= 1"
-              @click="allPage -= 1"
-            >上一页</button>
-            <button
-              type="button"
-              class="eval-btn eval-btn--ghost"
-              :disabled="allPage >= allTotalPages"
-              @click="allPage += 1"
-            >下一页</button>
-          </div>
-        </div>
-      </div>
-      </div>
-    </Teleport>
   </div>
 </template>
 
@@ -398,13 +360,11 @@ const evalForm = ref({ rating: 5, content: '', suggestion: '' });
 const EVAL_RATING_TEXT = ['', '很差', '一般', '还行', '满意', '非常满意'];
 const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] || '');
 
-/* 面板里只放最新 3 条，其余进「查看全部」弹窗，避免人多了无限堆叠 */
-const PREVIEW_COUNT = 3;
-const ALL_PAGE_SIZE = 5;
+/* 直接铺在视频下方，按哔哩哔哩那样分页展示，每页 10 条 */
+const EVAL_PAGE_SIZE = 10;
 const EVAL_SORTS = [{ key: 'rating', label: '最热' }, { key: 'latest', label: '最新' }];
 const evalSort = ref('rating');
-const allOpen = ref(false);
-const allPage = ref(1);
+const evalPage = ref(1);
 const expandedIds = ref([]);
 const currentUserId = computed(() => Number(props.user?.id || 0));
 const evalTimeValue = (item) => {
@@ -429,14 +389,45 @@ const myEvaluationItem = computed(() => (evaluation.value.myRating ? {
   suggestion: evaluation.value.mySuggestion,
   createdAt: evaluation.value.myUpdatedAt,
 } : null));
-const commentItems = computed(() => {
-  const preview = otherEvaluations.value.slice(0, PREVIEW_COUNT);
-  return myEvaluationItem.value ? [myEvaluationItem.value, ...preview] : preview;
+const allCommentItems = computed(() => {
+  const rows = otherEvaluations.value;
+  return myEvaluationItem.value ? [myEvaluationItem.value, ...rows] : rows;
 });
-const allTotalPages = computed(() => Math.max(1, Math.ceil(otherEvaluations.value.length / ALL_PAGE_SIZE)));
-const allPageItems = computed(() => {
-  const start = (allPage.value - 1) * ALL_PAGE_SIZE;
-  return otherEvaluations.value.slice(start, start + ALL_PAGE_SIZE);
+const totalPages = computed(() => Math.max(1, Math.ceil(allCommentItems.value.length / EVAL_PAGE_SIZE)));
+const pageItems = computed(() => {
+  const start = (evalPage.value - 1) * EVAL_PAGE_SIZE;
+  return allCommentItems.value.slice(start, start + EVAL_PAGE_SIZE);
+});
+/* 页码：首尾页 + 当前页附近，中间用省略号，跟哔哩哔哩一致 */
+const pagerItems = computed(() => {
+  const total = totalPages.value;
+  const current = evalPage.value;
+  const items = [];
+  const push = (page) => items.push({ key: 'p' + page, page: page, gap: false });
+  const pushGap = (index) => items.push({ key: 'g' + index, page: null, gap: true });
+  if (total <= 7) {
+    for (let i = 1; i <= total; i += 1) push(i);
+    return items;
+  }
+  push(1);
+  if (current > 3) pushGap(1);
+  const from = Math.max(2, current - 1);
+  const to = Math.min(total - 1, current + 1);
+  for (let i = from; i <= to; i += 1) push(i);
+  if (current < total - 2) pushGap(2);
+  push(total);
+  return items;
+});
+const goEvalPage = (page) => {
+  const target = Math.min(Math.max(1, page), totalPages.value);
+  if (target === evalPage.value) return;
+  evalPage.value = target;
+  const box = document.querySelector('.eval-panel');
+  if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+watch(evalSort, () => { evalPage.value = 1; });
+watch(totalPages, (value) => {
+  if (evalPage.value > value) evalPage.value = value;
 });
 const initialOf = (name) => {
   const text = String(name || '').replace(/\*/g, '').trim();
@@ -448,13 +439,6 @@ const toggleExpand = (id) => {
   expandedIds.value = isExpanded(id)
     ? expandedIds.value.filter((item) => item !== id)
     : [...expandedIds.value, id];
-};
-const openAllEvaluations = () => {
-  allPage.value = 1;
-  allOpen.value = true;
-};
-const closeAllEvaluations = () => {
-  allOpen.value = false;
 };
 
 /* 时间按哔哩哔哩评论区的写法展示：2026-12-05 10:20 */
@@ -470,7 +454,7 @@ const formatEvalTime = (value) => {
 const loadEvaluation = async (courseId) => {
   evaluation.value = { ...EMPTY_EVALUATION };
   expandedIds.value = [];
-  allPage.value = 1;
+  evalPage.value = 1;
   if (!courseId) return;
   try {
     const data = await fetchCourseEvaluations(courseId);
@@ -1759,66 +1743,37 @@ onBeforeUnmount(() => {
 }
 .eval-comment-act:hover { color: var(--app-accent-deep); }
 .eval-empty { margin: 0; padding: 16px 20px 22px; font-size: 13px; color: var(--app-text-4); }
-.eval-foot { padding: 0 20px 14px; }
-.eval-btn--all { width: 100%; height: 34px; }
 
-/* 全部评价弹窗 */
-.eval-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+/* 分页（哔哩哔哩式页码） */
+.eval-pager {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background: rgba(8, 20, 30, 0.55);
-}
-.eval-modal-card {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 640px;
-  max-height: min(80vh, 720px);
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--app-surface);
-  box-shadow: 0 24px 48px rgba(15, 30, 51, 0.25);
-}
-.eval-modal-head {
-  display: flex;
-  align-items: baseline;
   gap: 8px;
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid var(--app-border-soft);
+  padding: 4px 20px 18px;
 }
-.eval-modal-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--app-heading); }
-.eval-modal-sub { font-size: 12px; color: var(--app-text-4); }
-.eval-modal-close {
-  margin-left: auto;
-  width: 26px;
-  height: 26px;
-  border: none;
+.eval-pager-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--app-border-soft);
   border-radius: 6px;
-  background: none;
-  color: var(--app-text-4);
-  font-size: 18px;
-  line-height: 1;
+  background: var(--app-surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--app-text-3);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
-.eval-modal-close:hover { background: var(--app-surface-2); color: var(--app-heading); }
-.eval-modal-list { list-style: none; margin: 0; padding: 0 20px; overflow-y: auto; flex: 1 1 auto; }
-.eval-comment--modal { padding: 16px 0; }
-.eval-comment--modal .eval-avatar { width: 40px; height: 40px; font-size: 15px; }
-.eval-modal-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--app-border-soft);
+.eval-pager-btn:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
+.eval-pager-btn:disabled { opacity: 0.4; cursor: default; }
+.eval-pager-btn--on {
+  border-color: var(--app-accent-deep);
+  background: var(--app-accent-soft);
+  color: var(--app-accent-deep);
+  font-weight: 700;
 }
-.eval-modal-count { font-size: 12px; color: var(--app-text-4); }
-.eval-modal-actions { display: flex; gap: 8px; margin-left: auto; }
+.eval-pager-gap { color: var(--app-text-5); font-size: 13px; }
 
 @media (max-width: 640px) {
   .top-bar { padding: 14px; gap: 10px; }
