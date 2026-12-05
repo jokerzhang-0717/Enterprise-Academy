@@ -115,7 +115,7 @@
               <template v-else>{{ initialOf(user && user.name) }}</template>
             </span>
             <form class="eval-composer" @submit.prevent="submitEvaluation">
-              <div class="eval-composer-row">
+              <div class="eval-input-box">
                 <textarea
                   id="eval-content"
                   ref="evalInput"
@@ -126,9 +126,6 @@
                   :placeholder="evaluation.myRating ? '补充或修改我发表过的评价…' : '说说这门课讲得怎么样…'"
                   @input="growInput"
                 ></textarea>
-                <button type="submit" class="eval-btn eval-btn--primary eval-publish" :disabled="evalSubmitting">
-                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
-                </button>
               </div>
 
               <p v-if="evalError" class="eval-error">{{ evalError }}</p>
@@ -147,6 +144,9 @@
                   >★</button>
                 </div>
                 <span class="eval-rating-text">{{ evalRatingText }}</span>
+                <button type="submit" class="eval-btn eval-btn--primary eval-publish" :disabled="evalSubmitting">
+                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
+                </button>
               </div>
             </form>
           </div>
@@ -1598,14 +1598,17 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px 12px 8px;
+  gap: 8px;
+}
+.eval-input-box {
+  display: flex;
+  padding: 8px 12px;
   border: 1px solid var(--app-border-soft);
   border-radius: 12px;
   background: var(--app-surface);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.eval-composer:focus-within {
+.eval-input-box:focus-within {
   border-color: var(--app-accent-border);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
@@ -1636,6 +1639,7 @@ onBeforeUnmount(() => {
 }
 
 .eval-composer-foot { display: flex; align-items: center; gap: 8px; }
+.eval-composer-foot .eval-publish { margin-left: auto; }
 .eval-rating { display: flex; align-items: center; gap: 1px; margin-left: -2px; }
 .eval-star-btn {
   border: none;
