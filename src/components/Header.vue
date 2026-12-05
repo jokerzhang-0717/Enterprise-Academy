@@ -782,4 +782,11 @@ input {
     height: 32px;
   }
 }
+
+/* 管理端顶栏内边距与内容列（App.vue: #app .app-viewport--admin-wide 的 1560px）对齐，
+   窗口再宽，右上角的时钟/头像也不会飘到内容列外面去 */
+.app-header--admin {
+  padding-left: max(16px, calc((100% - 1560px) / 2));
+  padding-right: max(16px, calc((100% - 1560px) / 2));
+}
 </style>

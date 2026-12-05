@@ -296,32 +296,31 @@ button, input, textarea { font-family: inherit; }
 }
 
 .notice-card {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: stretch;
+  gap: 20px;
+  min-height: 104px;
+  padding: 18px 20px;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-left: 4px solid var(--app-border-strong);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(15, 30, 51, 0.04);
   cursor: pointer;
-  transition: background 0.15s, box-shadow 0.15s, border-color 0.15s;
+  transition: box-shadow 0.15s, border-color 0.15s;
 }
 
-.notice-card--published { border-left-color: #2FBF8F; }
+/* 状态交给右侧胶囊表达，左边条只标记置顶，别让两种强调色打架 */
 .notice-card--top { border-left-color: var(--app-brand); }
-.notice-card--draft { background: var(--app-surface); }
 
 .notice-card:hover {
-  background: var(--app-accent-soft);
-
-  border-top-color: var(--app-accent-border);
-  border-right-color: var(--app-accent-border);
-  border-bottom-color: var(--app-accent-border);
+  border-color: var(--app-accent-border);
+  border-left-color: var(--app-accent-border);
   box-shadow: 0 6px 18px var(--app-accent-a20);
 }
+
+.notice-card--top:hover { border-left-color: var(--app-brand); }
 .notice-card:hover .notice-title { color: var(--app-accent-deep); }
 
 .notice-card:hover .text-btn--primary { background: var(--app-surface); }
@@ -352,10 +351,10 @@ button, input, textarea { font-family: inherit; }
 }
 
 .notice-content {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--app-text-3);
+  color: var(--app-text-2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -364,20 +363,35 @@ button, input, textarea { font-family: inherit; }
 
 .notice-meta {
   margin-top: 10px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-5);
 }
 
 .meta-sep { margin: 0 6px; }
 
+/* 状态胶囊贴标题基线，操作行贴署名基线：右侧只有上下两条对齐线 */
 .notice-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: space-between;
   gap: 10px;
-  flex-shrink: 0;
-}.status-pill--on    { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }.text-btn--primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+  min-width: 0;
+}
+
+.notice-side .row-actions > * { flex-shrink: 0; }
+
+.status-pill--on    { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }/* 文字动作和图标按钮等高同基线，右侧不再参差 */
+.text-btn--primary, .text-btn--ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 28px;
+  padding: 0 10px;
+}
+.text-btn--primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
 .text-btn--primary:hover { background: var(--app-accent-hover); }
 .text-btn--ghost { color: var(--app-text-4); background: var(--app-surface-3); }
 .text-btn--ghost:hover { background: var(--app-chip); }

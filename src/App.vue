@@ -1347,11 +1347,14 @@ textarea {
   padding: 0;
 }
 
-/* 管理端全宽：宽屏下内容撑满工作区，与顶栏左右对齐，不再留居中留白 */
+/* 管理端内容列：固定 1560px 居中，折叠侧栏只是把两侧留白变宽，
+   卡片本身不会跟着拉长；窗口窄于该宽度时由左右内边距接管 */
 #app .app-viewport--admin-wide {
-  max-width: none;
-  padding-left: clamp(12px, 1.4vw, 28px);
-  padding-right: clamp(12px, 1.4vw, 28px);
+  max-width: 1560px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(16px, 1.6vw, 32px);
+  padding-right: clamp(16px, 1.6vw, 32px);
 }
 
 #app .app-viewport--admin {
