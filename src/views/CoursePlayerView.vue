@@ -120,47 +120,50 @@
             </div>
           </div>
 
-          <!-- 发表入口：头像 + 灰底输入条，展开后是完整表单 -->
-          <div class="eval-editor" :class="{ 'eval-editor--open': evalOpen }">
+          <!-- 发表入口：头像常驻左侧，右侧是输入条 / 展开后的表单（1 个输入框，星级放在框下面） -->
+          <div class="eval-editor">
             <span class="eval-avatar eval-avatar--me">{{ initialOf(user && user.name) }}</span>
-            <button v-if="!evalOpen" type="button" class="eval-editor-box" @click="openEvaluation">
-              {{ evaluation.myRating ? '修改我发表过的评价' : '说说这门课讲得怎么样…' }}
-            </button>
+            <div class="eval-editor-main">
+              <button v-if="!evalOpen" type="button" class="eval-editor-box" @click="openEvaluation">
+                {{ evaluation.myRating ? '修改我发表过的评价' : '说说这门课讲得怎么样…' }}
+              </button>
 
-            <form v-else class="eval-form" @submit.prevent="submitEvaluation">
-              <div class="eval-rating" role="radiogroup" aria-label="评分">
-                <button
-                  v-for="n in 5"
-                  :key="n"
-                  type="button"
-                  class="eval-star-btn"
-                  :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
-                  :aria-label="`${n} 星`"
-                  :aria-checked="n === evalForm.rating"
-                  @click="evalForm.rating = n"
-                >★</button>
-                <span class="eval-rating-text">{{ evalRatingText }}</span>
-              </div>
+              <form v-else class="eval-form" @submit.prevent="submitEvaluation">
+                <textarea
+                  id="eval-content"
+                  v-model="evalForm.content"
+                  class="eval-textarea"
+                  rows="3"
+                  maxlength="500"
+                  placeholder="说说这门课讲得怎么样，内容和培训效果都可以聊，至少 2 个字"
+                ></textarea>
 
-              <textarea
-                id="eval-content"
-                v-model="evalForm.content"
-                class="eval-textarea"
-                rows="3"
-                maxlength="500"
-                placeholder="说说这门课讲得怎么样，内容和培训效果都可以聊，至少 2 个字"
-              ></textarea>
+                <p v-if="evalError" class="eval-error">{{ evalError }}</p>
 
-              <p v-if="evalError" class="eval-error">{{ evalError }}</p>
-
-              <div class="eval-actions">
-                <span class="eval-actions-hint">友善的交流更容易被采纳</span>
-                <button type="button" class="eval-btn eval-btn--ghost" @click="closeEvaluation">取消</button>
-                <button type="submit" class="eval-btn eval-btn--primary" :disabled="evalSubmitting">
-                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
-                </button>
-              </div>
-            </form>
+                <div class="eval-form-foot">
+                  <div class="eval-rating" role="radiogroup" aria-label="评分">
+                    <button
+                      v-for="n in 5"
+                      :key="n"
+                      type="button"
+                      class="eval-star-btn"
+                      :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
+                      :aria-label="`${n} 星`"
+                      :aria-checked="n === evalForm.rating"
+                      @click="evalForm.rating = n"
+                    >★</button>
+                    <span class="eval-rating-text">{{ evalRatingText }}</span>
+                  </div>
+                  <div class="eval-actions">
+                    <span class="eval-actions-hint">友善的交流更容易被采纳</span>
+                    <button type="button" class="eval-btn eval-btn--ghost" @click="closeEvaluation">取消</button>
+                    <button type="submit" class="eval-btn eval-btn--primary" :disabled="evalSubmitting">
+                      {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
           </div>
 
           <ul v-if="pageItems.length" class="eval-comments">
@@ -1583,8 +1586,7 @@ onBeforeUnmount(() => {
 
 /* 发表入口 */
 .eval-editor { display: flex; align-items: flex-start; gap: 16px; padding: 4px 20px 18px; }
-.eval-editor--open { flex-direction: column; gap: 10px; }
-.eval-editor--open > .eval-avatar { display: none; }
+.eval-editor-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .eval-editor-box {
   flex: 1 1 auto;
   height: 56px;
@@ -1601,7 +1603,9 @@ onBeforeUnmount(() => {
 }
 .eval-editor-box:hover { border-color: var(--app-accent-border); color: var(--app-text-3); }
 
-.eval-form { display: flex; flex-direction: column; gap: 7px; width: 100%; }
+.eval-form { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.eval-form-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.eval-form-foot .eval-actions { margin-left: auto; }
 .eval-rating { display: flex; align-items: center; gap: 3px; }
 .eval-star-btn {
   border: none;
