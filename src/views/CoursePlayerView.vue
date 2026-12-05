@@ -106,64 +106,46 @@
             <h2 class="eval-head-title">评价</h2>
             <span class="eval-head-count">{{ evaluation.evaluationCount }}</span>
             <span v-if="evaluation.evaluationCount" class="eval-head-score">{{ evaluation.averageRating }} 分</span>
-            <div class="eval-tabs" role="tablist" aria-label="评价排序">
-              <button
-                v-for="tab in EVAL_SORTS"
-                :key="tab.key"
-                type="button"
-                role="tab"
-                class="eval-tab"
-                :class="{ 'eval-tab--on': evalSort === tab.key }"
-                :aria-selected="evalSort === tab.key"
-                @click="evalSort = tab.key"
-              >{{ tab.label }}</button>
-            </div>
           </div>
 
-          <!-- 发表入口：头像常驻左侧，右侧是输入条 / 展开后的表单（1 个输入框，星级放在框下面） -->
+          <!-- 发表区：头像 + 一行输入框 + 右侧发布按钮，星级显示在下面一行 -->
           <div class="eval-editor">
             <span class="eval-avatar eval-avatar--me">{{ initialOf(user && user.name) }}</span>
-            <div class="eval-editor-main">
-              <button v-if="!evalOpen" type="button" class="eval-editor-box" @click="openEvaluation">
-                {{ evaluation.myRating ? '修改我发表过的评价' : '说说这门课讲得怎么样…' }}
-              </button>
-
-              <form v-else class="eval-form" @submit.prevent="submitEvaluation">
+            <form class="eval-composer" @submit.prevent="submitEvaluation">
+              <div class="eval-composer-row">
                 <textarea
                   id="eval-content"
+                  ref="evalInput"
                   v-model="evalForm.content"
-                  class="eval-textarea"
-                  rows="3"
+                  class="eval-inline-input"
+                  rows="1"
                   maxlength="500"
-                  placeholder="说说这门课讲得怎么样，内容和培训效果都可以聊，至少 2 个字"
+                  :placeholder="evaluation.myRating ? '补充或修改我发表过的评价…' : '说说这门课讲得怎么样…'"
+                  @input="growInput"
                 ></textarea>
+                <button type="submit" class="eval-btn eval-btn--primary eval-publish" :disabled="evalSubmitting">
+                  {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
+                </button>
+              </div>
 
-                <p v-if="evalError" class="eval-error">{{ evalError }}</p>
-
-                <div class="eval-form-foot">
-                  <div class="eval-rating" role="radiogroup" aria-label="评分">
-                    <button
-                      v-for="n in 5"
-                      :key="n"
-                      type="button"
-                      class="eval-star-btn"
-                      :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
-                      :aria-label="`${n} 星`"
-                      :aria-checked="n === evalForm.rating"
-                      @click="evalForm.rating = n"
-                    >★</button>
-                    <span class="eval-rating-text">{{ evalRatingText }}</span>
-                  </div>
-                  <div class="eval-actions">
-                    <span class="eval-actions-hint">友善的交流更容易被采纳</span>
-                    <button type="button" class="eval-btn eval-btn--ghost" @click="closeEvaluation">取消</button>
-                    <button type="submit" class="eval-btn eval-btn--primary" :disabled="evalSubmitting">
-                      {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
-                    </button>
-                  </div>
+              <div class="eval-composer-foot">
+                <div class="eval-rating" role="radiogroup" aria-label="评分">
+                  <button
+                    v-for="n in 5"
+                    :key="n"
+                    type="button"
+                    class="eval-star-btn"
+                    :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
+                    :aria-label="`${n} 星`"
+                    :aria-checked="n === evalForm.rating"
+                    @click="evalForm.rating = n"
+                  >★</button>
                 </div>
-              </form>
-            </div>
+                <span class="eval-rating-text">{{ evalRatingText }}</span>
+                <span class="eval-actions-hint">友善的交流更容易被采纳</span>
+              </div>
+              <p v-if="evalError" class="eval-error">{{ evalError }}</p>
+            </form>
           </div>
 
           <ul v-if="pageItems.length" class="eval-comments">
@@ -198,7 +180,7 @@
                     v-if="item.mine"
                     type="button"
                     class="eval-comment-act"
-                    @click="openEvaluation"
+                    @click="focusComposer"
                   >修改</button>
                 </div>
               </div>
@@ -345,7 +327,7 @@ const EMPTY_EVALUATION = {
   list: [],
 };
 const evaluation = ref({ ...EMPTY_EVALUATION });
-const evalOpen = ref(false);
+const evalInput = ref(null);
 const evalSubmitting = ref(false);
 const evalError = ref('');
 const evalForm = ref({ rating: 5, content: '' });
@@ -354,8 +336,6 @@ const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] ||
 
 /* 直接铺在视频下方，按哔哩哔哩那样分页展示，每页 10 条 */
 const EVAL_PAGE_SIZE = 10;
-const EVAL_SORTS = [{ key: 'rating', label: '最热' }, { key: 'latest', label: '最新' }];
-const evalSort = ref('rating');
 const evalPage = ref(1);
 const expandedIds = ref([]);
 const currentUserId = computed(() => Number(props.user?.id || 0));
@@ -366,13 +346,8 @@ const evalTimeValue = (item) => {
 const others = computed(() => (evaluation.value.list || [])
   .filter((item) => Number(item.userId || 0) !== currentUserId.value));
 const otherCount = computed(() => others.value.length);
-const otherEvaluations = computed(() => {
-  const rows = others.value.slice();
-  if (evalSort.value === 'rating') {
-    return rows.sort((a, b) => (Number(b.rating) - Number(a.rating)) || (evalTimeValue(b) - evalTimeValue(a)));
-  }
-  return rows.sort((a, b) => evalTimeValue(b) - evalTimeValue(a));
-});
+const otherEvaluations = computed(() => others.value.slice()
+  .sort((a, b) => evalTimeValue(b) - evalTimeValue(a)));
 const myEvaluationItem = computed(() => (evaluation.value.myRating ? {
   id: 'mine',
   mine: true,
@@ -417,7 +392,6 @@ const goEvalPage = (page) => {
   const box = document.querySelector('.eval-panel');
   if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
-watch(evalSort, () => { evalPage.value = 1; });
 watch(totalPages, (value) => {
   if (evalPage.value > value) evalPage.value = value;
 });
@@ -461,20 +435,36 @@ const loadEvaluation = async (courseId) => {
   } catch {
     // 评价加载失败只是少一块内容，不影响看视频
   }
+  syncComposer();
 };
 
-const openEvaluation = () => {
-  evalOpen.value = true;
-  evalError.value = '';
+/* 输入框随内容长高，默认就是一行高度，不主动撑开会话区 */
+const growInput = () => {
+  const el = evalInput.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 168) + 'px';
+};
+
+const syncComposer = () => {
   evalForm.value = {
     rating: evaluation.value.myRating || 5,
     content: evaluation.value.myContent || '',
   };
+  nextTick(growInput);
 };
 
-const closeEvaluation = () => {
-  evalOpen.value = false;
+/* 点自己那条评价的「修改」时，把光标送进输入框 */
+const focusComposer = () => {
   evalError.value = '';
+  syncComposer();
+  nextTick(() => {
+    const el = evalInput.value;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    growInput();
+  });
 };
 
 const submitEvaluation = async () => {
@@ -491,9 +481,9 @@ const submitEvaluation = async () => {
       rating: evalForm.value.rating,
       content,
     });
-    evalOpen.value = false;
     showToast(isUpdate ? '评价已更新，感谢反馈。' : '评价已提交，感谢反馈。', 'success');
     await loadEvaluation(props.courseId);
+    syncComposer();
   } catch (error) {
     evalError.value = error?.message || '评价提交失败，请稍后重试。';
   } finally {
@@ -626,7 +616,6 @@ watch(
   async (id) => {
     detail.value = null;
     loadError.value = '';
-    evalOpen.value = false;
     evalError.value = '';
     loadEvaluation(id);
     if (!id) {
@@ -1586,7 +1575,28 @@ onBeforeUnmount(() => {
 
 /* 发表入口 */
 .eval-editor { display: flex; align-items: flex-start; gap: 16px; padding: 4px 20px 18px; }
-.eval-editor-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.eval-composer { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.eval-composer-row { display: flex; align-items: flex-start; gap: 12px; }
+.eval-inline-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface-2);
+  color: var(--app-text-1);
+  font-size: 13.5px;
+  line-height: 22px;
+  font-family: inherit;
+  resize: none;
+  overflow-y: auto;
+  transition: border-color .18s ease, background .18s ease;
+}
+.eval-inline-input:focus { outline: none; border-color: var(--app-accent-border); background: var(--app-surface); }
+.eval-inline-input::placeholder { color: var(--app-text-5); }
+.eval-publish { flex: 0 0 auto; height: 46px; min-width: 84px; }
+.eval-composer-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .eval-editor-box {
   flex: 1 1 auto;
   height: 56px;
@@ -1604,8 +1614,6 @@ onBeforeUnmount(() => {
 .eval-editor-box:hover { border-color: var(--app-accent-border); color: var(--app-text-3); }
 
 .eval-form { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.eval-form-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.eval-form-foot .eval-actions { margin-left: auto; }
 .eval-rating { display: flex; align-items: center; gap: 3px; }
 .eval-star-btn {
   border: none;
