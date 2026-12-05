@@ -100,64 +100,6 @@
             {{ savingProgress ? '正在保存...' : '完成本节并记录学时' }}
           </button>
         </section>
-      </div>
-
-      <!-- 右栏：始终显示。多视频=选集；单视频=课程信息 + 更多课程 -->
-      <aside class="col-side">
-        <!-- 多视频才显示选集面板；单视频时右栏只留推荐 -->
-        <div v-if="!isSingleLesson" class="bili-panel">
-          <div class="bili-panel-head">
-            <h2 class="bili-head-title">视频选集</h2>
-            <span v-if="totalLessons" class="bili-head-count">{{ currentGlobalIndex }}/{{ totalLessons }}</span>
-          </div>
-
-          <p v-if="!flatLessons.length" class="bili-empty">
-            这门课还没有小节，请到管理端 · 课程管理里编排目录。
-          </p>
-
-          <div ref="episodesBox" class="bili-episodes">
-            <div
-              v-for="item in flatLessons"
-              :key="item.lesson.id"
-              class="bili-episode"
-              :class="{ 'bili-episode-active': isCurrent(item.ci, item.li) }"
-              @click="handleLessonClick(item.ci, item.li)"
-            >
-              <span class="bili-episode-name" :title="item.lesson.name">{{ lessonLabel(item.lesson.name) }}</span>
-              <span class="bili-episode-dur">{{ episodeDuration(item.lesson) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 单视频课程：课程信息放在推荐列表上方 -->
-        <section v-if="isSingleLesson" class="video-info">
-          <h2 class="vi-title">{{ courseTitle }}</h2>
-          <p class="vi-desc">{{ courseSummary }}</p>
-          <div class="vi-tags">
-            <span class="vi-tag">{{ course?.categoryLabel || '视频课程' }}</span>
-            <span class="vi-tag">企业培训</span>
-          </div>
-        </section>
-
-        <!-- 更多推荐课程 -->
-        <div class="bili-panel rec-panel">
-          <div class="bili-panel-head"><h2 class="bili-head-title">更多课程</h2></div>
-          <div class="rec-list">
-            <div
-              v-for="item in relatedCourses"
-              :key="item.id"
-              class="rec-item"
-              @click="$emit('navigate', 'course-player', { courseId: item.id })"
-            >
-              <div class="rec-cover"><img :src="item.thumbnail" alt="" /><span>{{ item.lessonCount || '' }}</span></div>
-              <div class="rec-text">
-                <span class="rec-title">{{ item.title }}</span>
-                <span class="rec-up">{{ item.instructor?.name || '云舒艺境' }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <!-- 培训评价：一人一课一条，重复提交视为修改 -->
         <section class="bili-panel eval-panel">
           <div class="eval-head">
@@ -278,6 +220,64 @@
             </button>
           </div>
         </section>
+      </div>
+
+      <!-- 右栏：始终显示。多视频=选集；单视频=课程信息 + 更多课程 -->
+      <aside class="col-side">
+        <!-- 多视频才显示选集面板；单视频时右栏只留推荐 -->
+        <div v-if="!isSingleLesson" class="bili-panel">
+          <div class="bili-panel-head">
+            <h2 class="bili-head-title">视频选集</h2>
+            <span v-if="totalLessons" class="bili-head-count">{{ currentGlobalIndex }}/{{ totalLessons }}</span>
+          </div>
+
+          <p v-if="!flatLessons.length" class="bili-empty">
+            这门课还没有小节，请到管理端 · 课程管理里编排目录。
+          </p>
+
+          <div ref="episodesBox" class="bili-episodes">
+            <div
+              v-for="item in flatLessons"
+              :key="item.lesson.id"
+              class="bili-episode"
+              :class="{ 'bili-episode-active': isCurrent(item.ci, item.li) }"
+              @click="handleLessonClick(item.ci, item.li)"
+            >
+              <span class="bili-episode-name" :title="item.lesson.name">{{ lessonLabel(item.lesson.name) }}</span>
+              <span class="bili-episode-dur">{{ episodeDuration(item.lesson) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 单视频课程：课程信息放在推荐列表上方 -->
+        <section v-if="isSingleLesson" class="video-info">
+          <h2 class="vi-title">{{ courseTitle }}</h2>
+          <p class="vi-desc">{{ courseSummary }}</p>
+          <div class="vi-tags">
+            <span class="vi-tag">{{ course?.categoryLabel || '视频课程' }}</span>
+            <span class="vi-tag">企业培训</span>
+          </div>
+        </section>
+
+        <!-- 更多推荐课程 -->
+        <div class="bili-panel rec-panel">
+          <div class="bili-panel-head"><h2 class="bili-head-title">更多课程</h2></div>
+          <div class="rec-list">
+            <div
+              v-for="item in relatedCourses"
+              :key="item.id"
+              class="rec-item"
+              @click="$emit('navigate', 'course-player', { courseId: item.id })"
+            >
+              <div class="rec-cover"><img :src="item.thumbnail" alt="" /><span>{{ item.lessonCount || '' }}</span></div>
+              <div class="rec-text">
+                <span class="rec-title">{{ item.title }}</span>
+                <span class="rec-up">{{ item.instructor?.name || '云舒艺境' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </aside>
     </div>
 
@@ -1568,7 +1568,7 @@ onBeforeUnmount(() => {
 }
 
 /* ------------------------------------------------- 培训评价（哔哩哔哩评论区式） */
-.eval-panel { padding-bottom: 6px; }
+.eval-panel { margin-top: 16px; padding-bottom: 6px; }
 
 .eval-head {
   display: flex;
