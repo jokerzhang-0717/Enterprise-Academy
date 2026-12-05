@@ -74,6 +74,8 @@ mysql -uroot -p < ../sql/database.sql
 | `MINIO_BUCKET` | `emp-academy` | 存储桶，启动时自动创建 |
 | `MINIO_PUBLIC_READ` | `false` | 是否给桶设置公共只读；`/files/view/**` 需要登录后下发的媒体 Cookie，敏感文件另用预签名 URL |
 
+登录 / 注册限流与刷新令牌相关变量（默认值见根目录 README 的同名表）：`AUTH_REFRESH_TOKEN_DAYS`（7 天）、`AUTH_MAX_LOGIN_ATTEMPTS`（5，同一「工号 + IP」）、`AUTH_MAX_LOGIN_IP_ATTEMPTS`（60）、`AUTH_MAX_LOGIN_ACCOUNT_ATTEMPTS`（30，同一工号跨 IP）、`AUTH_LOGIN_WINDOW_MINUTES`（15）、`AUTH_MAX_REGISTER_ATTEMPTS`（5）、`AUTH_REGISTER_WINDOW_MINUTES`（60）。
+
 数据库连接、端口等其余配置见 `src/main/resources/application.yml`。服务默认端口 `8080`，上下文路径 `/api`。
 课程播放期间需要 Redis 记录活跃会话，学习时长心跳会同步写入 MySQL；请先启动 Redis 服务。
 
@@ -101,7 +103,7 @@ mvn spring-boot:run
 4. 退出登录调用 `POST /api/auth/logout`，同时吊销访问令牌（Redis 黑名单）与刷新令牌；账号停用、密码修改后旧令牌立即失效。
 5. 服务端每次请求都会查询数据库校验账号状态、角色与凭证指纹，因此停用账号或调整角色可立即生效。
 6. 管理端接口额外要求 `role = 2`，否则返回 403。
-7. 无需登录的白名单：`/auth/login`、`/auth/register`、`/auth/refresh`、`/auth/logout`、`/files/view/**`、`/certificates/verify/**`。
+7. 无需登录的白名单：`/auth/login`、`/auth/register`、`/auth/refresh`、`/auth/logout`、`/certificates/verify/**`。`/files/view/**` 不在 Bearer 主校验里拦，但需要登录下发的 HttpOnly `emp_media` Cookie（见「文件存储」）。
 8. 登录 / 注册带 Redis 限流：同一工号 15 分钟内连续失败 5 次，或同一 IP 注册过于频繁，会返回 429。
 
 演示账号（`sql/database.sql`）：
@@ -163,19 +165,24 @@ mvn spring-boot:run
 
 ## 接口清单
 
-上两张表即当前全部接口分组（Controller 中共 126 个 `@*Mapping` 方法）；仓库不再提供独立的 OpenAPI 导出文件，接口以 `controller/` 下的代码为准。需要导入 Apifox / Swagger 时，接入 springdoc 后由运行时生成。
+上两张表即当前全部接口分组（Controller 中共 127 个 `@*Mapping` 方法：GET 51、POST 36、PUT 23、DELETE 17）；仓库不再提供独立的 OpenAPI 导出文件，接口以 `controller/` 下的代码为准。需要导入 Apifox / Swagger 时，接入 springdoc 后由运行时生成。
 
 ## 文件存储
 
 - 小文件：`POST /api/files/upload`（multipart，字段 `file`，可选 `folder`）。
-- 大文件：`POST /api/files/presign-upload` 获取预签名 PUT 地址，前端直传 MinIO；请求需带 `sha256`（文件内容 SHA-256）和 `size`（字节数）。
-- 稳定访问：`GET /api/files/view/{objectName}`（公开，可直接用于 `<img>` / `<video>` / 下载链接）。
+- 大文件：`POST /api/files/presign-upload` 获取预签名 PUT 地址，前端直传 MinIO；请求需带 `sha256`（文件内容 SHA-256）和 `size`（字节数）；课程视频/封面可再带 `courseCode` + `episode`，改用固定路径存放。
+- 稳定访问：`GET /api/files/view/{objectName}`（需登录态：浏览器走登录下发的 HttpOnly `emp_media` Cookie，接口调用走 Bearer；课程视频另校验报名与上架），支持 Range 分段读取，可直接用于 `<img>` / `<video>` / 下载链接。
 - 预签名下载：`GET /api/files/presign?objectName=...`。
-- 删除：`DELETE /api/files?objectName=...`；`sha256/` 目录下的去重对象可能被多处引用，删除引用时不会移除物理文件。
+- 当前没有删除对象名的接口；`video/import/`、`cover/import/` 下的内容去重对象可能被多处引用，业务记录删除时一律不动物理文件。
 
-两种上传方式都按 `SHA-256 + 字节数 + 扩展名` 生成对象名（`sha256/前两位/<哈希>-<字节数><扩展名>`）。同内容重复上传时直接复用已有对象，响应 `deduplicated=true`，服务端不再写入 MinIO，直传场景也不会返回 `uploadUrl`。共享对象保留是为了避免删除某个业务记录时破坏其它引用。前端直传可直接使用 `src/api/index.js` 导出的 `presignUploadFile`，它会自动计算 SHA-256 并在复用时跳过 PUT。
+对象命名分两种：
 
-启动时自动创建 `MINIO_BUCKET`；默认 `MINIO_PUBLIC_READ=false`，不为桶设置公共只读策略。注意 `/files/view/**` 是鉴权白名单中的公开稳定地址（供 `<img>` / `<video>` 直接访问），敏感文件应改用短时预签名 URL，不要把 MinIO 控制台暴露到公网。
+- 内容寻址（默认）：`video/import/<sha256>-<字节数><扩展名>`（头像为 `cover/import/<sha256>-<字节数><扩展名>`），同内容重复上传直接复用已有对象，响应 `deduplicated=true`，服务端不再写入 MinIO，直传场景也不会返回 `uploadUrl`。没有 `sha256/` 前缀或哈希前两位子目录。
+- 结构化路径（带 `courseCode`）：封面 `video/import/<code>/cover<扩展名>`、分集 `video/import/<code>/P001<扩展名>`（集号三位补零），固定路径可覆盖上传、不参与去重。
+
+前端直传可直接使用 `src/api/index.js` 导出的 `presignUploadFile`，它会自动计算 SHA-256 并在复用时跳过 PUT。
+
+启动时自动创建 `MINIO_BUCKET`；默认 `MINIO_PUBLIC_READ=false`，不为桶设置公共只读策略。`/files/view/**` 不在 Bearer 拦截器的免登录名单里做完整放行——它依赖登录下发的媒体 Cookie 二次校验，所以前端与后端必须同源或经同域反向代理；敏感文件仍建议改用短时预签名 URL，不要把 MinIO 控制台暴露到公网。
 
 ## 常用命令
 

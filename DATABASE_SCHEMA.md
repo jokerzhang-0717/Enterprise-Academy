@@ -233,7 +233,7 @@ UNIQUE KEY uk_course_category_code (code)
 | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED NOT NULL AUTO_INCREMENT` | 否 | 主键 ID |
 | `title` | `VARCHAR(200)    NOT NULL` | 否 | 课程名称 |
-| `course_code` | `VARCHAR(64)     NULL` | 是 | 课程代号（视频存储目录名 `video/import/<code>/P<n>.mp4`）；允许中英文、数字、下划线、短横线，如 `Java入门` |
+| `course_code` | `VARCHAR(64)     NULL` | 是 | 课程代号（视频存储目录名 `video/import/<code>/P001.mp4`，集号三位补零）；允许中英文、数字、下划线、短横线，如 `Java入门` |
 | `category_id` | `BIGINT UNSIGNED NOT NULL` | 否 | 一级分类 ID |
 | `instructor_id` | `BIGINT UNSIGNED NULL` | 是 | 讲师 ID |
 | `thumbnail_url` | `VARCHAR(512)    NULL` | 是 | 封面图地址 |
@@ -424,6 +424,7 @@ KEY idx_exam_status (status, deleted_at, end_at)
 PRIMARY KEY (id)
 KEY idx_question_exam (exam_id, question_no)
 KEY idx_question_type (type)
+KEY idx_question_source (source_id)
 CONSTRAINT fk_question_exam FOREIGN KEY (exam_id) REFERENCES exam (id) ON DELETE CASCADE
 ```
 
@@ -868,6 +869,8 @@ SELECT
 ---
 
 ## 六、变更记录
+
+- **2026-12-05 文档校正**：`exam_question` 索引块补回 `idx_question_source`（库中一直存在，2026-12-05 补记字段时漏写索引，README 与本节变更记录均已提到该索引）；`course.course_code` 的目录示例按代码实际命名改为 `video/import/<code>/P001.mp4`（`StorageService.buildEpisodeObjectName` 用 `P%03d` 三位补零，不是 `P<n>`）。另记一条默认值变更：`EMP_DEMO_MODE` 已改为默认 `false`（`application.yml`），下方 2026-11-23 条目描述的「本地默认开启演示模式」仅保留为历史状态。
 
 - **2026-12-05 新增培训评价**：新建 `course_evaluation`（一人一课一条，唯一键 `(course_id, user_id)`，重复提交视为修改），补齐开题报告「培训评价」模块；学员端在播放页提交评分与意见，管理端 `/admin/evaluations` 提供列表筛选、评分分布、好评课程 Top5 与删除。业务表 22 → 23。
 

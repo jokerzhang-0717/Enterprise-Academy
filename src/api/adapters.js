@@ -468,7 +468,9 @@ export const adaptAttemptAnswer = (answer) => {
     referenceAnswer: answer.referenceAnswer || '',
     analysis: answer.analysis || '',
     selectedKeys: answer.selectedKeys || '',
-    selectedList: String(answer.selectedKeys || '').replace(/[^A-Za-z]/g, '').split(''),
+    // 注意不能写成 '...'.split('')：空串会得到 ['']，考场据此认为该题「已作答」，
+    // 断点续答后未答题全被涂成已答，考生会以为做完而提前交卷。
+    selectedList: String(answer.selectedKeys || '').match(/[A-Za-z]/g) || [],
     answerText: answer.answerText || '',
     isFlagged: Boolean(answer.isFlagged),
   };

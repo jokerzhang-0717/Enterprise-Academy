@@ -47,7 +47,7 @@
 
 | 层级 | 技术 |
 | --- | --- |
-| 前端 | Vue 3.5、Vue Router 4.6、Vite 8、Element Plus 、Lucide Vue |
+| 前端 | Vue 3.5、Vue Router 4.6、Vite 8、Element Plus 图标（`@element-plus/icons-vue`）、Lucide Vue |
 | 后端 | Spring Boot 3.0、MyBatis-Plus 3.5、JWT、BCrypt |
 | 数据库 | MySQL 8.0 |
 | 缓存 / 会话 | Redis（API 读缓存、学习计时会话） |
@@ -118,7 +118,7 @@ flowchart LR
 | --- | --- | --- |
 | JDK | 17+ | 后端编译与运行 |
 | Maven | 3.8+ | 后端构建 |
-| Node.js | 20+（建议 22 LTS） | 前端开发与构建 |
+| Node.js | 20.19+ 或 22.12+（Vite 8 的 engines 要求，20.18 及以下装不上） | 前端开发与构建 |
 | npm | 9+ | 前端依赖管理 |
 | MySQL | 8.0+ | 业务数据库 |
 | Redis | 6+ | 学习计时与 API 缓存 |
@@ -270,6 +270,7 @@ Authorization: Bearer <token>
 | `EMP_JWT_EXPIRE_MINUTES` | `15` | 访问令牌有效期（分钟） |
 | `EMP_MEDIA_TOKEN_HOURS` | `12` | 媒体令牌有效期（小时）：登录后以 HttpOnly Cookie 下发，供 `/files/view/**` 的图片、视频、附件鉴权 |
 | `EMP_ALLOWED_ORIGINS` | 空（仅本机 3000/5173） | 允许跨域的前端地址，逗号分隔；生产按实际域名配置 |
+| `AUTH_TRUST_FORWARDED_HEADERS` | `false` | 仅在可信反向代理之后设为 `true`；开启后才采信 `X-Forwarded-For` / `X-Real-IP` 作为限流来源 IP，否则所有请求都算到代理 IP 上 |
 | `EMP_DEMO_MODE` | `false` | 演示数据环境标记，默认关闭；不参与口令校验（空的 `password_hash` 一律无法登录，新建/重置账号发一次性随机口令并强制首登改密），开启后只多打一条启动 WARN |
 | `AUTH_REFRESH_TOKEN_DAYS` | `7` | 刷新令牌有效期（天） |
 | `AUTH_MAX_LOGIN_ATTEMPTS` | `5` | 同一「工号 + 来源 IP」在窗口期内允许的登录失败次数（主闸门，别人拿你的工号输错不会锁住你） |
@@ -286,7 +287,7 @@ Authorization: Bearer <token>
 
 ### 前端
 
-前端环境变量放在仓库根目录的 `.env.local`（不要提交到 Git）。
+前端环境变量放在仓库根目录的 `.env.local`（不要提交到 Git）。注意 `VITE_API_BASE_URL` 走 `import.meta.env`，`.env.local` 生效；`VITE_API_PROXY_TARGET` 与 `DISABLE_HMR` 是 `vite.config.js` 里读 `process.env` 的**进程环境变量**，写进 `.env.local` 不会生效（Vite 配置阶段不加载 .env 文件），要么在启动前 `export`/`$env:` 设置，要么改成用 `loadEnv()` 读取。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -329,7 +330,8 @@ Authorization: Bearer <token>
 - 退出登录：`POST /api/auth/logout`，吊销访问令牌与刷新令牌
 - 账号停用、密码修改后旧令牌立即失效
 - 管理端接口要求 `role = 2`，否则返回 `403`
-- 无需登录：`/auth/login`、`/auth/register`、`/auth/refresh`、`/auth/logout`、`/files/view/**`、`/certificates/verify/**`
+- 无需登录：`/auth/login`、`/auth/register`、`/auth/refresh`、`/auth/logout`、`/certificates/verify/**`
+- `/files/view/**` **需要登录态**（不进 Bearer 拦截器的主校验，但由媒体鉴权二次校验）：浏览器 `<img>/<video>/<a download>` 无法带 Authorization 头，所以登录时后端同时下发 HttpOnly 的 `emp_media` Cookie，该路径按 Cookie 放行；课程视频还会校验报名与上架状态（`MediaAccessService`）。
 
 ---
 

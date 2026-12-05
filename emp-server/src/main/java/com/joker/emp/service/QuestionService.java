@@ -157,6 +157,7 @@ public class QuestionService {
     }
     questionMapper.insert(question);
     saveOptions(question.getId(), request.options());
+    validateStored(question);
     refreshExamSnapshot(question.getExamId());
     logService.record("exam", "新增题目：" + truncate(question.getTitle()), "question", question.getId());
     return detail(question.getId());
@@ -183,6 +184,10 @@ public class QuestionService {
     if (request.options() != null) {
       saveOptions(id, request.options());
     }
+    // update 是局部更新（未传的字段保持原值），不能像 create 那样只看请求体：
+    // 必须校验合并后的实体，否则能把客观题的正确答案清空 —— 判分按 correctAnswer 比较，
+    // 这题所有学员会永久判错，而且没有任何报错。
+    validateStored(question);
     if (examChanged) {
       if (requestedExamId == null) {
         // updateById 默认忽略 null 字段，撤题（examId=0）必须显式置空，否则接口成功但题目还挂在卷上。
@@ -700,6 +705,36 @@ public class QuestionService {
       throw new BizException("客观题必须设置正确答案");
     }
     if (request.type() <= 3 && (request.options() == null || request.options().isEmpty())) {
+      throw new BizException("客观题至少需要一个选项");
+    }
+  }
+
+  /**
+   * 落库后的实体一致性校验（create/update 共用）。
+   *
+   * <p>create 的 {@link #validate} 只看请求体，update 是局部更新，所以改为校验「合并后的题目」：
+   * 客观题必须有正确答案、至少有 1 个选项，分值必须在 (0, 100] 内。
+   * 没有正确答案的客观题在判分时恒为错（ExamService 比较 correctAnswer），
+   * 学生答对也拿不到分，而且接口不报错 —— 只能靠这里拦住。</p>
+   */
+  private void validateStored(ExamQuestion question) {
+    if (question.getType() == null) {
+      return;
+    }
+    if (question.getScore() == null
+        || question.getScore().compareTo(BigDecimal.ZERO) <= 0
+        || question.getScore().compareTo(BigDecimal.valueOf(100)) > 0) {
+      throw new BizException("题目分值必须在 0 到 100 之间");
+    }
+    if (question.getType() > 3) {
+      return;
+    }
+    if (question.getCorrectAnswer() == null || question.getCorrectAnswer().isBlank()) {
+      throw new BizException("客观题必须设置正确答案");
+    }
+    Long optionCount = optionMapper.selectCount(Wrappers.<QuestionOption>lambdaQuery()
+        .eq(QuestionOption::getQuestionId, question.getId()));
+    if (optionCount == null || optionCount == 0) {
       throw new BizException("客观题至少需要一个选项");
     }
   }

@@ -53,8 +53,20 @@
           </div>
         </div>
 
-        <div v-else-if="loading || !currentQuestion" class="exam-panel exam-state">
+        <div v-else-if="loading" class="exam-panel exam-state">
           <p class="exam-state__text">正在加载试卷与断点续答进度…</p>
+        </div>
+
+        <!-- 试卷组卷未完成（0 题）时 currentQuestion 为空：给出口而不是一直卡在“加载中” -->
+        <div v-else-if="!currentQuestion" class="exam-panel exam-state">
+          <h3 class="exam-state__title">试卷暂无题目</h3>
+          <p class="exam-state__text">这份试卷还没有配置试题，请联系管理员完成组卷后再进入考试。</p>
+          <div class="exam-state__actions">
+            <button type="button" class="exam-btn exam-btn--sky" @click="reclaimSession">重新加载</button>
+            <button type="button" class="exam-btn exam-btn--prev" @click="$emit('back')">
+              返回考试中心
+            </button>
+          </div>
         </div>
 
         <div v-else class="exam-panel">
@@ -431,9 +443,10 @@ const startCountdown = () => {
 
 const submitted = ref(false);
 
-// 刷新/关闭标签页时提示，防止误操作丢失答题进度
+// 刷新/关闭标签页时提示，防止误操作丢失答题进度。
+// 只有在「试卷已加载 + 尚未交卷」时才拦：加载失败或试卷无题时也拦会让人以为页面有问题。
 const handleBeforeUnload = (event) => {
-  if (submitted.value) return;
+  if (submitted.value || pageError.value || !exam.value) return undefined;
   event.preventDefault();
   event.returnValue = '';
   return '';
@@ -589,6 +602,9 @@ const reclaimSession = async () => {
 };
 
 const persist = (qNum, patch) => {
+  // 交卷请求在飞（或已交卷）时不再产生新的答案写入：
+  // 服务端此时一律 409「答卷已提交」，继续发只会把错误弹窗塞进交卷流程。
+  if (submitting.value) return Promise.resolve();
   const state = answers.value[qNum] || { selected: [], text: '' };
   answers.value = { ...answers.value, [qNum]: { ...state, ...patch } };
   saveChain = saveChain.then(() => sendAnswer(qNum));

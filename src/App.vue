@@ -191,7 +191,7 @@
 
               <AttendanceView
                 v-else-if="currentView === 'attendance'"
-                :employee-id="currentUser.employeeId"
+                :employee-id="currentUser?.employeeId"
               />
 
               <MessagesView
@@ -407,7 +407,16 @@ const readStoredExamId = () => {
     return '';
   }
 };
-const examLocked = ref(sessionStorage.getItem(EXAM_LOCK_KEY) === '1');
+// 存储被禁用（无痕/企业策略）时 getItem 会抛 SecurityError，按「未锁定」处理，
+// 否则整个应用启动即白屏（相邻的读考试 ID、写两个 key 都已这样兜底）。
+const readStoredExamLocked = () => {
+  try {
+    return sessionStorage.getItem(EXAM_LOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const examLocked = ref(readStoredExamLocked());
 
 watch(examLocked, (locked) => {
   try {
