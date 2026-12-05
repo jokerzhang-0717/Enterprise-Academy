@@ -453,8 +453,11 @@ const loadEvaluation = async (courseId) => {
 const growInput = () => {
   const el = evalInput.value;
   if (!el) return;
+  const MAX = 88; // 再高就在框内滚动，不往外顶
   el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 168) + 'px';
+  const next = Math.min(el.scrollHeight, MAX);
+  el.style.height = next + 'px';
+  el.style.overflowY = el.scrollHeight > MAX ? 'auto' : 'hidden';
 };
 
 const syncComposer = (prefill = false) => {
@@ -1617,6 +1620,7 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-width: 0;
   height: 42px;
+  max-height: 88px;
   padding: 10px 0;
   border: 0;
   background: transparent;
@@ -1626,7 +1630,11 @@ onBeforeUnmount(() => {
   line-height: 22px;
   resize: none;
   overflow-y: hidden;
+  scrollbar-width: thin;
 }
+.eval-inline-input::-webkit-scrollbar { width: 6px; }
+.eval-inline-input::-webkit-scrollbar-thumb { background: var(--app-border); border-radius: 999px; }
+.eval-inline-input::-webkit-scrollbar-track { background: transparent; }
 .eval-inline-input:focus { outline: none; }
 .eval-inline-input::placeholder { color: var(--app-text-5); }
 .eval-composer .eval-publish {
