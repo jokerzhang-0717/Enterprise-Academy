@@ -196,7 +196,6 @@
                     v-if="item.mine"
                     type="button"
                     class="eval-comment-act eval-comment-act--danger"
-                    :disabled="evalSubmitting"
                     @click="deleteMyEvaluation"
                   >删除</button>
                 </div>
@@ -232,6 +231,33 @@
               @click="goEvalPage(evalPage + 1)"
             >›</button>
           </div>
+
+          <Teleport to="body">
+            <div v-if="deleteConfirmOpen" class="eval-dialog-mask" @click.self="closeDeleteConfirm">
+              <div class="eval-dialog" role="dialog" aria-modal="true" aria-labelledby="eval-del-title">
+                <div class="eval-dialog-head">
+                  <span class="eval-dialog-icon">
+                    <Delete />
+                  </span>
+                  <div class="eval-dialog-text">
+                    <h3 id="eval-del-title" class="eval-dialog-title">删除这条评价？</h3>
+                    <p class="eval-dialog-desc">
+                      删除后你的「{{ evalForm.rating }} 星」评价和内容将不再显示，这门课的评分会重新统计。删除后可以重新发表。
+                    </p>
+                  </div>
+                </div>
+                <div class="eval-dialog-actions">
+                  <button type="button" class="eval-dialog-btn" @click="closeDeleteConfirm">取消</button>
+                  <button
+                    type="button"
+                    class="eval-dialog-btn eval-dialog-btn--danger"
+                    :disabled="evalSubmitting"
+                    @click="doDeleteEvaluation"
+                  >{{ evalSubmitting ? '删除中…' : '删除评价' }}</button>
+                </div>
+              </div>
+            </div>
+          </Teleport>
         </section>
       </div>
 
@@ -301,6 +327,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ArrowLeft, FileText } from 'lucide-vue-next';
+import { Delete } from '@element-plus/icons-vue';
 import { learnerStore } from '../learnerStore.js';
 import {
   fetchCourse,
@@ -486,12 +513,23 @@ const focusComposer = () => {
   });
 };
 
-const deleteMyEvaluation = async () => {
-  if (!window.confirm('确定删除你发表的这条评价吗？')) return;
+const deleteConfirmOpen = ref(false);
+
+const deleteMyEvaluation = () => {
+  if (!evaluation.value.myRating) return;
+  deleteConfirmOpen.value = true;
+};
+
+const closeDeleteConfirm = () => {
+  deleteConfirmOpen.value = false;
+};
+
+const doDeleteEvaluation = async () => {
   evalSubmitting.value = true;
   evalError.value = '';
   try {
     await deleteCourseEvaluation(props.courseId);
+    deleteConfirmOpen.value = false;
     showToast('评价已删除。', 'success');
     await loadEvaluation(props.courseId);
   } catch (err) {
@@ -1803,6 +1841,112 @@ onBeforeUnmount(() => {
 .eval-comment-act--quiet { color: var(--app-text-5); }
 .eval-comment-act--danger { color: var(--app-red-600, #d64545); }
 .eval-comment-act--danger:hover { color: var(--app-red-600, #d64545); text-decoration: underline; }
+
+.eval-dialog-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(12, 22, 34, 0.46);
+  animation: eval-mask-in .16s ease-out;
+}
+
+.eval-dialog {
+  width: 100%;
+  max-width: 432px;
+  padding: 20px 22px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--app-border-soft, #e2e9f1);
+  background: var(--app-surface, #fff);
+  box-shadow: 0 24px 56px rgba(15, 30, 51, 0.28);
+  animation: eval-dialog-in .2s cubic-bezier(.22, .61, .36, 1);
+}
+
+.eval-dialog-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.eval-dialog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--app-red-600, #d64545) 12%, transparent);
+  color: var(--app-red-600, #d64545);
+}
+
+.eval-dialog-icon svg { width: 17px; height: 17px; }
+
+.eval-dialog-text { min-width: 0; }
+
+.eval-dialog-title {
+  margin: 2px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--app-text-1);
+  line-height: 1.3;
+}
+
+.eval-dialog-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--app-text-4);
+}
+
+.eval-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.eval-dialog-btn {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 9px;
+  border: 1px solid var(--app-border, #d6e0ea);
+  background: var(--app-surface, #fff);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--app-text-2);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.eval-dialog-btn:hover { border-color: var(--app-accent-border, #9fd2f0); color: var(--app-accent-deep, #005576); }
+
+.eval-dialog-btn--danger {
+  border-color: transparent;
+  background: var(--app-red-600, #d64545);
+  color: #fff;
+}
+
+.eval-dialog-btn--danger:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--app-red-600, #d64545) 86%, #000);
+  color: #fff;
+}
+
+.eval-dialog-btn:disabled { opacity: .6; cursor: default; }
+
+@keyframes eval-dialog-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes eval-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .eval-comment-act--quiet:hover { color: var(--app-text-3); }
 .eval-comment-foot .eval-comment-act--quiet { margin-left: auto; }
 .eval-empty {
