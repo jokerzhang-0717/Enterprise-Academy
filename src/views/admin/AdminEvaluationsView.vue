@@ -45,78 +45,78 @@
       <span class="filter-count">共 {{ rows.length }} 条</span>
     </div>
 
-    <div class="eval-grid">
-      <div class="table-wrap">
-        <table class="data-table eval-table">
-          <thead>
-            <tr>
-              <th class="eval-col-user">学员</th>
-              <th class="eval-col-course">课程</th>
-              <th class="num eval-col-rating">评分</th>
-              <th>评价内容</th>
-              <th class="eval-col-time">提交时间</th>
-              <th class="ops eval-col-ops">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in pagedRows" :key="row.id">
-              <td>
-                <div class="cell-user">
-                  <span class="cell-avatar">{{ (row.userName || '?').slice(0, 1) }}</span>
-                  <div class="eval-user-text">
-                    <span class="cell-name">{{ row.userName || '未知学员' }}</span>
-                    <span class="cell-meta">{{ row.employeeNo }}<template v-if="row.department"> · {{ row.department }}</template></span>
-                  </div>
+    <div class="table-wrap">
+      <table class="data-table eval-table">
+        <thead>
+          <tr>
+            <th class="eval-col-user">学员</th>
+            <th class="eval-col-course">课程</th>
+            <th class="num eval-col-rating">评分</th>
+            <th>评价内容</th>
+            <th class="eval-col-time">提交时间</th>
+            <th class="ops eval-col-ops">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in pagedRows" :key="row.id">
+            <td>
+              <div class="cell-user">
+                <span class="cell-avatar">{{ (row.userName || '?').slice(0, 1) }}</span>
+                <div class="eval-user-text">
+                  <span class="cell-name">{{ row.userName || '未知学员' }}</span>
+                  <span class="cell-meta">{{ row.employeeNo }}<template v-if="row.department"> · {{ row.department }}</template></span>
                 </div>
-              </td>
-              <td class="eval-col-course">{{ row.courseTitle }}</td>
-              <td class="num eval-col-rating"><span class="rating-pill">{{ row.rating }} 星</span></td>
-              <td class="eval-col-content">
-                <p class="eval-content">{{ row.content }}</p>
-                <p v-if="row.suggestion" class="eval-suggestion">建议：{{ row.suggestion }}</p>
-              </td>
-              <td class="cell-muted eval-col-time">{{ row.createdAt }}</td>
-              <td class="ops eval-col-ops">
-                <div class="row-actions">
-                  <button class="icon-btn icon-btn--danger" title="删除评价" type="button" @click="askRemove(row)">
-                    <Trash2 class="btn-icon" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="!pagedRows.length">
-              <td colspan="6" class="empty-cell">还没有符合条件的评价</td>
-            </tr>
-          </tbody>
-        </table>
-        <AdminPager
-          v-model:page="page"
-          :total="rows.length"
-          :total-pages="totalPages"
-        />
-      </div>
+              </div>
+            </td>
+            <td class="eval-col-course"><span class="eval-course-text">{{ row.courseTitle }}</span></td>
+            <td class="num eval-col-rating"><span class="rating-pill">{{ row.rating }} 星</span></td>
+            <td class="eval-col-content">
+              <p class="eval-content">{{ row.content }}</p>
+              <p v-if="row.suggestion" class="eval-suggestion">建议：{{ row.suggestion }}</p>
+            </td>
+            <td class="cell-muted eval-col-time">{{ row.createdAt }}</td>
+            <td class="ops eval-col-ops">
+              <div class="row-actions">
+                <button class="icon-btn icon-btn--danger" title="删除评价" type="button" @click="askRemove(row)">
+                  <Trash2 class="btn-icon" />
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="!pagedRows.length">
+            <td colspan="6" class="empty-cell">还没有符合条件的评价</td>
+          </tr>
+        </tbody>
+      </table>
+      <AdminPager
+        v-model:page="page"
+        :total="rows.length"
+        :total-pages="totalPages"
+      />
+    </div>
 
-      <aside class="eval-side">
-        <div class="side-card">
-          <h2 class="side-title">评分分布</h2>
+    <div class="eval-insights">
+      <section class="side-card">
+        <h2 class="side-title">评分分布</h2>
+        <div class="dist-grid">
           <div v-for="item in distribution" :key="item.rating" class="dist-row">
             <span class="dist-star">{{ item.rating }} 星</span>
             <span class="dist-bar"><span class="dist-bar-fill" :style="{ width: `${item.percent}%` }"></span></span>
             <span class="dist-num">{{ item.count }}</span>
           </div>
         </div>
+      </section>
 
-        <div class="side-card">
-          <h2 class="side-title">好评课程 Top5</h2>
-          <p v-if="!topCourses.length" class="side-empty">暂无评价数据</p>
-          <ol v-else class="top-list">
-            <li v-for="item in topCourses" :key="item.courseId" class="top-item">
-              <span class="top-title">{{ item.courseTitle }}</span>
-              <span class="top-score">{{ item.averageRating }} 分 · {{ item.evaluationCount }} 人</span>
-            </li>
-          </ol>
-        </div>
-      </aside>
+      <section class="side-card">
+        <h2 class="side-title">好评课程 Top5</h2>
+        <p v-if="!topCourses.length" class="side-empty">暂无评价数据</p>
+        <ol v-else class="top-list">
+          <li v-for="item in topCourses" :key="item.courseId" class="top-item">
+            <span class="top-title">{{ item.courseTitle }}</span>
+            <span class="top-score">{{ item.averageRating }} 分 · {{ item.evaluationCount }} 人</span>
+          </li>
+        </ol>
+      </section>
     </div>
 
     <ConfirmDialog
@@ -360,28 +360,32 @@ onMounted(() => {
 .cell-name { font-weight: 600; white-space: nowrap; }
 .cell-meta { margin-top: 2px; font-size: 11px; color: var(--app-text-5); white-space: nowrap; }
 
-.eval-grid {
+.eval-insights {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .table-wrap { border-radius: 14px; }
 .eval-table { table-layout: fixed; width: 100%; }
-.eval-col-user { width: 176px; }
-.eval-col-course { width: 236px; }
-.eval-col-rating { width: 80px; }
-.eval-col-time { width: 124px; }
-.eval-col-ops { width: 64px; }
+.eval-col-user { width: 208px; }
+.eval-col-course { width: 296px; }
+.eval-col-rating { width: 92px; }
+.eval-col-time { width: 132px; }
+.eval-col-ops { width: 76px; }
 
 .eval-user-text { display: flex; flex-direction: column; line-height: 1.35; }
 .eval-col-course {
   font-size: 12.5px;
   color: var(--app-text-2);
+}
+.eval-course-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
 }
 .rating-pill {
   display: inline-block;
@@ -415,8 +419,9 @@ onMounted(() => {
 }
 .eval-col-time { font-size: 12px; white-space: nowrap; }
 
-.eval-side { display: flex; flex-direction: column; gap: 14px; }
 .side-card {
+  display: flex;
+  flex-direction: column;
   padding: 16px 18px;
   border: 1px solid var(--app-border-soft);
   border-radius: 14px;
@@ -429,6 +434,13 @@ onMounted(() => {
   color: var(--app-heading);
 }
 .side-empty { margin: 0; font-size: 12px; color: var(--app-text-4); }
+.dist-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, minmax(0, auto));
+  align-content: start;
+  gap: 10px 28px;
+}
 .dist-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 30px;
@@ -437,7 +449,6 @@ onMounted(() => {
   font-size: 12px;
   color: var(--app-text-3);
 }
-.dist-row + .dist-row { margin-top: 8px; }
 .dist-bar {
   height: 6px;
   border-radius: 999px;
@@ -471,9 +482,7 @@ onMounted(() => {
 .top-score { flex: 0 0 auto; color: var(--app-text-4); }
 
 @media (max-width: 1180px) {
-  .eval-grid { grid-template-columns: minmax(0, 1fr); }
-  .eval-side { flex-direction: row; }
-  .side-card { flex: 1; }
+  .eval-insights { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
   .overview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -484,7 +493,7 @@ onMounted(() => {
   .filter-search { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .eval-side { flex-direction: column; }
+  .dist-grid { grid-template-columns: minmax(0, 1fr); }
   .filter-toolbar { grid-template-columns: minmax(0, 1fr); }
   .filter-count { justify-self: start; }
 }
