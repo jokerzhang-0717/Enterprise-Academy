@@ -1926,13 +1926,14 @@ onBeforeUnmount(() => {
 
 .eval-dialog-btn--danger {
   border-color: transparent;
-  background: var(--app-red-600, #d64545);
+  /* 破坏性操作固定用可读的深红：白字对比度 6.4，浅色/曜黑主题都成立 */
+  background: #c62828;
   color: #fff;
 }
 
 .eval-dialog-btn--danger:hover {
   border-color: transparent;
-  background: color-mix(in srgb, var(--app-red-600, #d64545) 86%, #000);
+  background: #a51f1f;
   color: #fff;
 }
 
