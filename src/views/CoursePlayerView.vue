@@ -27,7 +27,6 @@
 
     <div class="layout">
 
-      <!-- 左栏：播放器 + 视频信息（B 站结构） -->
       <div class="col-main">
         <div
           class="screen"
@@ -47,12 +46,12 @@
             @play="handleVideoPlay"
             @pause="handleVideoPause"
             @timeupdate="handleVideoTimeUpdate"
+            @seeked="handleVideoSeeked"
             @loadedmetadata="handleVideoLoaded"
             @ended="handleVideoEnded"
             @error="handleVideoError"
           />
 
-          <!-- 中央播放/暂停按钮 -->
           <button
             v-if="hasVideo"
             type="button"
@@ -80,7 +79,6 @@
           </template>
         </div>
 
-        <!-- 视频信息区：多视频时跟在播放器下方；单视频时移到右栏「更多课程」上方 -->
         <section v-if="!isSingleLesson" class="video-info">
           <h2 class="vi-title">{{ courseTitle }}</h2>
           <p class="vi-desc">{{ courseSummary }}</p>
@@ -100,14 +98,12 @@
             {{ savingProgress ? '正在保存...' : '完成本节并记录学时' }}
           </button>
         </section>
-        <!-- 培训评价：一人一课一条，重复提交视为修改 -->
         <section class="bili-panel eval-panel">
           <div class="eval-head">
             <h2 class="eval-head-title">评价</h2>
             <span class="eval-head-count">{{ evaluation.evaluationCount }} 条</span>
           </div>
 
-          <!-- 已评价：不再重复摆发表框，只给一行「我的评价」提示，点修改才展开 -->
           <div v-if="!composerOpen" class="eval-mine-bar">
             <span class="eval-avatar eval-avatar--me">
               <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
@@ -322,7 +318,6 @@
           </div>
         </section>
 
-        <!-- 更多推荐课程 -->
         <div class="bili-panel rec-panel">
           <div class="bili-panel-head"><h2 class="bili-head-title">更多课程</h2></div>
           <div class="rec-list">
@@ -641,6 +636,8 @@ const submitEvaluation = async () => {
 const cursorActive = ref(false);
 let cursorIdleTimer = null;
 let lastProgressSavedAt = 0;
+// 观看位置落盘间隔（毫秒）
+const PROGRESS_SAVE_INTERVAL_MS = 5000;
 let heartbeatTimer = null;
 let heartbeatInFlight = false;
 let heartbeatRequest = null;
@@ -660,12 +657,20 @@ const listCourse = computed(() => {
 
 const loadError = ref('');
 
+// 与后端 last_studied_at 保持同一种本地时间格式，避免 UTC 串和本地串混排导致排序错乱
+const localNowString = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    + `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 const markCourseAsStudying = () => {
   const cachedCourse = learnerStore.courses.find((item) => item.id === props.courseId);
   if (!cachedCourse) return;
   cachedCourse.status = 'studying';
   cachedCourse.statusLabel = '学习中';
-  cachedCourse.lastStudiedAt = new Date().toISOString();
+  cachedCourse.lastStudiedAt = localNowString();
   cachedCourse.lastStudied = '刚刚';
 };
 
@@ -691,6 +696,15 @@ const currentGlobalIndex = computed(() => {
   return playing.value.li + 1;
 });
 
+// 是否真的播到结尾（留 5 秒容差）。后端 30 秒即可把一节标成 completed，
+// 不能用 completed 判断「已看完」，否则看几十秒的课会被当成从头再来。
+const isFullyWatched = (lesson) => {
+  const watched = Number(lesson?.watchedSeconds || 0);
+  const duration = Number(lesson?.durationSeconds || 0);
+  if (duration > 0) return watched >= duration - 5;
+  return Boolean(lesson?.completed) && watched > 0;
+};
+
 const positionOfProgress = () => {
   if (!chapters.value.length) return { ci: 0, li: 0 };
   const lessons = chapters.value;
@@ -705,6 +719,7 @@ const positionOfProgress = () => {
       stamp: Number.isFinite(ts) ? ts : 0,
       watched,
       completed: Boolean(lesson.completed),
+      done: isFullyWatched(lesson),
     });
   }
   // 优先用更新时间排序（精确）；旧接口没有时间字段时退化为按观看秒数近似
@@ -712,14 +727,16 @@ const positionOfProgress = () => {
   let latest = null;
   for (const item of watchedLessons) {
     const rank = useTimestamp ? item.stamp : item.watched;
-    // 排序键相同（如批量导入的时间戳一致）时，优先未完成的课时
+    // 排序键相同（如批量导入的时间戳一致）时，优先没真看完的课时
     const better = !latest || rank > latest.rank
-      || (rank === latest.rank && latest.completed && !item.completed);
+      || (rank === latest.rank && latest.done && !item.done);
     if (better) latest = { ...item, rank };
   }
   if (latest) {
-    if (!latest.completed) return { ci: 0, li: latest.li };
-    // 刚看完最后一节，顺延到下一节
+    // 以实际播放位置为准：看过但没看到结尾，就应该回到这一节继续，
+    // 不能因为后端把「看满门槛」标成 completed 就跳到下一节从头播。
+    if (!latest.done) return { ci: 0, li: latest.li };
+    // 这一节确实看到结尾了，顺延到下一节
     if (latest.li + 1 < lessons.length) return { ci: 0, li: latest.li + 1 };
     return { ci: 0, li: latest.li };
   }
@@ -874,15 +891,15 @@ const isActiveVideoEvent = (event) => {
   return video.getAttribute('src') === currentLesson.value?.url;
 };
 
-// 断点续学：视频元数据加载完成后，跳到上次观看位置（未看完且位置有效时）。
+// 断点续学：仅从「继续上次学习」入口进来、且是首节课时跳到上次观看位置。
 const handleVideoLoaded = (event) => {
   const video = event.target;
   const lesson = currentLesson.value;
   if (!video || !lesson || !isActiveVideoEvent(event)) return;
   const watched = Math.floor(Number(lesson.watchedSeconds || 0));
   const duration = Number(video.duration || lesson.durationSeconds || 0);
-  // 看到接近结尾（留 5 秒容差）视为已看完，不回退
-  if (lesson.completed || watched <= 0 || !Number.isFinite(duration) || duration <= 0) return;
+  // 看到接近结尾（留 5 秒容差）视为已看完，不回退；没看到结尾就续播
+  if (isFullyWatched(lesson) || watched <= 0) return;
   const resumeAt = Math.min(watched, Math.max(0, duration - 5));
   if (resumeAt <= 0) return;
   elapsedSeconds.value = resumeAt;
@@ -897,7 +914,9 @@ const handleVideoTimeUpdate = async (event) => {
   if (!isActiveVideoEvent(event)) return;
   const seconds = Math.floor(event.target.currentTime || 0);
   elapsedSeconds.value = Math.max(elapsedSeconds.value, seconds);
-  if (Date.now() - lastProgressSavedAt >= 15000) {
+  // 每 5 秒落一次盘：后端允许的涨幅是「距上次上报的流逝时间 + 5 秒」，
+  // 5 秒节流既不会触发防刷，也不会像原来那样丢掉十几秒的观看位置。
+  if (Date.now() - lastProgressSavedAt >= PROGRESS_SAVE_INTERVAL_MS) {
     await saveCurrentProgress(false, elapsedSeconds.value);
   }
 };
@@ -1032,6 +1051,15 @@ const onScreenMouseLeave = () => {
     window.clearTimeout(cursorIdleTimer);
     cursorIdleTimer = null;
   }
+};
+
+const handleVideoSeeked = (event) => {
+  if (!isActiveVideoEvent(event)) return;
+  // 拖动进度条时立刻落盘，别等下一次 5 秒节流
+  const seconds = Math.floor(event.target.currentTime || 0);
+  if (seconds <= 0) return;
+  elapsedSeconds.value = Math.max(elapsedSeconds.value, seconds);
+  void saveCurrentProgress(false, elapsedSeconds.value);
 };
 
 const handleVideoPause = async (event) => {
@@ -1187,8 +1215,14 @@ onBeforeUnmount(() => {
     cursorIdleTimer = null;
   }
   void stopStudySession();
-  if (elapsedSeconds.value > 0 && currentLesson.value && !currentLesson.value.completed) {
-    saveCurrentProgress(false, elapsedSeconds.value);
+  // 退出时以播放器的真实位置为准落盘。已完成（看满 30 秒门槛）的课时同样要存，
+  // 否则断点会停在最后一次 15 秒节流的时刻，重进就退回十几秒。
+  const liveSeconds = Math.max(
+    elapsedSeconds.value,
+    Math.floor(Number(videoEl.value?.currentTime) || 0),
+  );
+  if (liveSeconds > 0 && currentLesson.value) {
+    saveCurrentProgress(false, liveSeconds);
   }
 });
 </script>

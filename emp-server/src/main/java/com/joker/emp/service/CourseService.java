@@ -497,12 +497,16 @@ public class CourseService {
           .eq(LessonProgress::getUserId, userId)
           .eq(LessonProgress::getLessonId, lessonId)
           .set(LessonProgress::getWatchedSeconds, effectiveWatched)
-          .set(LessonProgress::getIsCompleted, learned));
+          .set(LessonProgress::getIsCompleted, learned)
+          // 显式写 updated_at：审计填充只在字段为 null 时生效，实体带着旧值回写会让
+          // 列上的 ON UPDATE 不触发，防刷用的「距上次上报的流逝时间」就会越算越大。
+          .set(LessonProgress::getUpdatedAt, LocalDateTime.now()));
     } else {
       progress.setWatchedSeconds(Math.max(previousWatched, effectiveWatched));
       if (learned) {
         progress.setIsCompleted(true);
       }
+      progress.setUpdatedAt(LocalDateTime.now());
       lessonProgressMapper.updateById(progress);
     }
 
