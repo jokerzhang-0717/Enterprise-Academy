@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { prefersReducedMotion } from '../utils/motion.js';
 
 /** 管理端弹窗与首页手册共用一套：从触发元素的位置和大小展开，关闭时收回 */
 
@@ -14,8 +15,6 @@ const ANCHOR_SELECTOR =
 const DIALOG_MARKS =
   '[role="dialog"], [aria-modal="true"], .modal-backdrop, .edit-modal-backdrop, .overlay, .cf-backdrop, .reason-modal, .reason-dialog, .guide-overlay, .guide-modal'
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 const anchor = ref(null)
 let listeners = 0

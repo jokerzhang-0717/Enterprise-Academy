@@ -269,6 +269,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { pad2 } from '../../utils/format.js';
 
 import { useModalMorph } from '../../composables/useModalMorph'
 
@@ -398,8 +399,7 @@ const saving = ref(false);
 
 const defaultDate = () => {
   const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
 const form = ref({

@@ -1,5 +1,4 @@
-
-const pad = (n) => String(n).padStart(2, '0');
+import { pad2 } from '../utils/format.js';
 
 const asDate = (value) => {
   if (!value) return null;
@@ -15,21 +14,21 @@ export const formatDate = (value) => {
   if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
   const d = asDate(value);
   if (!d) return text;
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
 export const formatDateTime = (value) => {
   if (!value) return '';
   const d = asDate(value);
   if (!d) return String(value);
-  return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${formatDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
 export const formatTime = (value) => {
   if (!value) return '';
   const d = asDate(value);
   if (!d) return '';
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
 export const formatMessageTime = (value) => {
@@ -43,8 +42,8 @@ export const formatMessageTime = (value) => {
   if (d.toDateString() === yesterday.toDateString()) return `昨日 ${formatTime(d)}`;
   const sameYear = d.getFullYear() === now.getFullYear();
   return sameYear
-    ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-    : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    ? `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+    : `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
 export const relativeTime = (value) => {

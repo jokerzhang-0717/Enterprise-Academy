@@ -175,7 +175,7 @@
                   <img v-if="form.thumbnail" :src="form.thumbnail" alt="课程封面" class="cover-hero-img" />
                   <span v-if="form.thumbnail" class="cover-hero-overlay">{{ uploadingCover ? '上传中…' : '更换封面' }}</span>
                   <span v-else class="cover-hero-empty">
-                    <span class="cover-empty-icon">🖼</span>
+                    <Picture class="cover-empty-icon" />
                     <span class="cover-empty-title">{{ uploadingCover ? '封面上传中…' : '点击上传封面' }}</span>
                     <span class="cover-empty-hint">建议 16:9 尺寸 · JPG / PNG · 不超过 5MB</span>
                   </span>
@@ -289,7 +289,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useModalMorph } from '../../composables/useModalMorph'
 
 const modalMorph = useModalMorph('.modal')
-import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
+import { Plus, EditPen, Delete, Close, Picture } from '@element-plus/icons-vue';
 import { adminStore, loadCourses } from '../../adminStore.js';
 import {
   createAdminCourse,
@@ -1325,7 +1325,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .cover-hero:hover .cover-hero-empty { color: var(--app-accent-deep); }
 
-.cover-empty-icon { font-size: 28px; opacity: 0.55; }
+.cover-empty-icon { width: 28px; height: 28px; opacity: 0.55; }
 .cover-empty-title { font-size: 13px; font-weight: 600; }
 .cover-empty-hint { font-size: 11px; color: var(--app-text-5); }
 

@@ -1,4 +1,4 @@
-
+import { prefersReducedMotion } from '../utils/motion.js';
 const STATE_KEY = '__countUpState';
 
 function parseTarget(raw) {
@@ -26,10 +26,6 @@ function formatNumber(n, decimals) {
   const [intPart, fracPart] = fixed.split('.');
   const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return fracPart !== undefined ? `${grouped}.${fracPart}` : grouped;
-}
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 function animate(el, targetRaw, duration) {

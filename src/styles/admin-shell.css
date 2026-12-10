@@ -125,7 +125,7 @@
 #app .app-viewport--admin-wide .cell-muted { color: var(--app-text-4); }
 #app .app-viewport--admin-wide .data-table tbody td { transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
 #app .app-viewport--admin-wide .data-table tbody tr { cursor: pointer; }
-#app .app-viewport--admin-wide .empty-cell { text-align: center; color: var(--app-text-5); padding: 28px 0 !important; }
+#app .app-viewport--admin-wide .data-table tbody td.empty-cell { text-align: center; color: var(--app-text-5); padding: 28px 0; }
 #app .app-viewport--admin-wide .form-error {
   font-size: 12px;
   color: var(--app-rose-fg);

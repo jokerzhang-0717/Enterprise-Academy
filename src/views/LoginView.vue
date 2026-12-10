@@ -1,104 +1,104 @@
 <template>
-  <div class="auth-shell relative flex min-h-screen items-stretch lg:h-dvh lg:overflow-hidden">
+  <div class="login-shell">
 
-    <div class="pointer-events-none absolute inset-0 z-0 hidden lg:block">
-      <div class="background-gradient"></div>
-      <div class="dot-pattern"></div>
-      <div class="glow glow-top-left"></div>
-      <div class="glow glow-bottom-right"></div>
-      <div class="orbit-center-glow"></div>
-      <div class="orbit-container">
-        <div class="orbit orbit-outer"></div>
-        <div class="orbit orbit-dashed"></div>
-        <div class="orbit orbit-middle"></div>
-        <div class="orbit orbit-inner"></div>
-        <div class="satellite satellite-outer"><i></i></div>
-        <div class="satellite satellite-middle"><i></i></div>
-        <div class="satellite satellite-inner"><i></i></div>
-        <div class="orbit-core"></div>
+    <div class="login-deco">
+      <div class="login-deco__gradient"></div>
+      <div class="login-deco__dots"></div>
+      <div class="login-deco__glow login-deco__glow--tl"></div>
+      <div class="login-deco__glow login-deco__glow--br"></div>
+      <div class="login-deco__core-glow"></div>
+      <div class="login-deco__orbits">
+        <div class="login-deco__orbit login-deco__orbit--outer"></div>
+        <div class="login-deco__orbit login-deco__orbit--dashed"></div>
+        <div class="login-deco__orbit login-deco__orbit--middle"></div>
+        <div class="login-deco__orbit login-deco__orbit--inner"></div>
+        <div class="login-deco__satellite login-deco__satellite--outer"><i></i></div>
+        <div class="login-deco__satellite login-deco__satellite--middle"><i></i></div>
+        <div class="login-deco__satellite login-deco__satellite--inner"><i></i></div>
+        <div class="login-deco__core"></div>
       </div>
     </div>
-    <div class="background-gradient pointer-events-none absolute inset-0 z-0 lg:hidden"></div>
+    <div class="login-deco__gradient login-deco__gradient--backdrop"></div>
 
-    <aside class="relative hidden flex-col justify-between overflow-hidden px-12 py-11 lg:flex lg:w-[54%] xl:w-[55%] xl:px-16">
+    <aside class="login-hero">
 
-      <div class="relative z-10 fade-in" style="--d:.05s">
-        <div class="flex items-center gap-3">
-          <div class="logo-icon grid h-10 w-10 place-items-center rounded-[13px]">
-            <GraduationCap class="h-[19px] w-[19px]" />
+      <div class="login-fade login-hero__brand" style="--d:.05s">
+        <div class="login-hero__brand-row">
+          <div class="login-logo">
+            <GraduationCap class="login-logo__icon" />
           </div>
           <div>
-            <div class="flex items-center gap-2">
-              <span class="brand-title text-[17px] text-[#0B1B33]">云舒艺境</span>
-              <span class="brand-badge">ENTERPRISE</span>
+            <div class="login-hero__brand-line">
+              <span class="login-brand">云舒艺境</span>
+              <span class="login-badge">ENTERPRISE</span>
             </div>
-            <div class="mono-font mt-[3px] text-[8.5px] uppercase tracking-[.28em] text-[#5B6B80]">
+            <div class="login-hero__tagline">
               Corporate L&amp;D Operating System
             </div>
           </div>
         </div>
       </div>
 
-      <div class="relative z-10">
-        <div class="fade-in inline-flex items-center gap-2 rounded-full border border-[#83C9F4]/60 bg-white/[.55] px-3 py-[5px] backdrop-blur-sm" style="--d:.12s">
-          <span class="pulse-dot h-[5px] w-[5px] rounded-full bg-[#2E8BD6]"></span>
-          <span class="mono-font text-[9px] uppercase tracking-[.22em] text-[#2E7AC0]">
+      <div class="login-hero__body">
+        <div class="login-fade login-hero__chip" style="--d:.12s">
+          <span class="login-hero__chip-dot"></span>
+          <span class="login-hero__chip-text">
             Next-Gen Corporate L&amp;D
           </span>
         </div>
 
-        <h1 class="fade-in heading-font mt-5 text-[clamp(2.15rem,2.7vw,2.85rem)] leading-[1.16] tracking-[-.025em] text-[#0B1B33]" style="--d:.2s">
+        <h1 class="login-fade login-hero__title" style="--d:.2s">
           让每个岗位<br />
           都有清晰的<br />
-          <span class="gradient-text">成长坐标</span>
+          <span class="login-hero__accent">成长坐标</span>
         </h1>
 
-        <p class="fade-in mt-5 max-w-[25rem] text-[12.5px] leading-[1.85] text-[#41526A]" style="--d:.3s">
+        <p class="login-fade login-hero__lead" style="--d:.3s">
           基于角色模型与能力矩阵的自适应学习链路，构建业务敏捷驱动的千人千面成长引擎 —— 让培训投入可度量、可沉淀、可复用。
         </p>
 
-        <ul class="fade-in mt-8 max-w-[26rem] border-t border-[#83C9F4]/35" style="--d:.4s">
-          <li v-for="(f, i) in features" :key="f.title" class="feature-item group">
-            <span class="mono-font w-7 shrink-0 text-[10px] tracking-[.16em] text-[#2E8BD6]">{{ f.idx }}</span>
-            <div class="min-w-0 flex-1">
-              <div class="text-[12.5px] font-semibold tracking-[.02em] text-[#16233A]">{{ f.title }}</div>
-              <div class="mt-[2px] truncate text-[10.5px] text-[#5B6B80]">{{ f.desc }}</div>
+        <ul class="login-fade login-hero__features" style="--d:.4s">
+          <li v-for="(f, i) in features" :key="f.title" class="login-feature">
+            <span class="login-feature__idx">{{ f.idx }}</span>
+            <div class="login-feature__body">
+              <div class="login-feature__title">{{ f.title }}</div>
+              <div class="login-feature__desc">{{ f.desc }}</div>
             </div>
-            <component :is="f.icon" class="h-[15px] w-[15px] shrink-0 text-[#6FA9E0] transition-colors duration-300 group-hover:text-[#9381FF]" />
+            <component :is="f.icon" class="login-feature__icon" />
           </li>
         </ul>
       </div>
 
-      <div class="fade-in relative z-10" style="--d:.62s">
-        <div class="stats-bar">
-          <div v-for="(s, i) in stats" :key="s.label" class="flex-1" :class="i > 0 ? 'border-l border-[#83C9F4]/35 pl-6' : ''">
-            <div class="mono-font text-[8px] uppercase tracking-[.26em] text-[#5B6B80]">{{ s.label }}</div>
-            <div class="number-font mt-1 text-[19px] font-semibold leading-none text-[#0B1B33]">{{ s.value }}</div>
+      <div class="login-fade login-hero__footer" style="--d:.62s">
+        <div class="login-hero__stats">
+          <div v-for="(s, i) in stats" :key="s.label" class="login-stat" :class="{ 'login-stat--divided': i > 0 }">
+            <div class="login-stat__label">{{ s.label }}</div>
+            <div class="login-stat__value">{{ s.value }}</div>
           </div>
         </div>
-        <div class="mt-3.5 flex items-center gap-2">
-          <ShieldCheck class="h-3 w-3 text-[#2E8BD6]" />
-          <span class="mono-font text-[8.5px] uppercase tracking-[.22em] text-[#5B6B80]">
+        <div class="login-hero__compliance">
+          <ShieldCheck class="login-hero__compliance-icon" />
+          <span class="login-hero__compliance-text">
             ISO 27001 · 金融级数据防护 · 通过等保三级
           </span>
         </div>
       </div>
     </aside>
 
-    <main class="relative flex w-full items-center justify-center px-6 py-10 sm:px-10 lg:w-[46%] lg:px-12 xl:w-[45%] xl:px-16">
-      <div class="w-full max-w-[23.5rem]">
+    <main class="login-main">
+      <div class="login-card">
 
-        <div class="fade-in mb-8 flex items-center gap-2.5 lg:hidden" style="--d:.05s">
-          <div class="logo-icon grid h-9 w-9 place-items-center rounded-[11px]">
-            <GraduationCap class="h-[17px] w-[17px]" />
+        <div class="login-fade login-mobile" style="--d:.05s">
+          <div class="login-logo login-logo--sm">
+            <GraduationCap class="login-logo__icon" />
           </div>
           <div>
-            <div class="brand-title text-[15px] text-[#0B1B33]">云舒艺境</div>
-            <div class="mono-font text-[8px] uppercase tracking-[.22em] text-[#5B6B80]">Enterprise L&amp;D Platform</div>
+            <div class="login-brand login-brand--sm">云舒艺境</div>
+            <div class="login-mobile__tagline">Enterprise L&amp;D Platform</div>
           </div>
         </div>
 
-        <div class="fade-in mb-7" style="--d:.1s">
+        <div class="login-fade login-switch" style="--d:.1s">
           <div class="login-tab-bar">
             <button
               v-for="tab in tabs" :key="tab.key"
@@ -106,34 +106,34 @@
               class="login-tab"
               :class="{ 'login-tab--active': activeTab === tab.key }"
             >
-              <span v-if="activeTab === tab.key" class="tab-active-bg"></span>
+              <span v-if="activeTab === tab.key" class="login-tab__bg"></span>
               {{ tab.label }}
             </button>
           </div>
-          <div class="mt-3 flex items-center gap-[6px]">
-            <span class="pulse-dot h-[5px] w-[5px] rounded-full bg-[#2FBF8F]"></span>
-            <span class="mono-font text-[8.5px] uppercase tracking-[.22em] text-[#5B6B80]">
+          <div class="login-session">
+            <span class="login-session__dot"></span>
+            <span class="login-session__text">
               Secure Intranet · 内网安全通道已建立
             </span>
           </div>
         </div>
 
-        <div class="fade-in mb-6" style="--d:.16s">
-          <div class="title-accent mb-3"></div>
-          <h2 class="heading-font text-[23px] leading-[1.3] tracking-[-.015em] text-[#0B1B33]">
+        <div class="login-fade login-intro" style="--d:.16s">
+          <div class="login-intro__accent"></div>
+          <h2 class="login-intro__title">
             {{ activeTab === 'login' ? '欢迎回到培训工作台' : '创建培训账号' }}
           </h2>
-          <p class="mt-[6px] text-[11.5px] leading-relaxed text-[#4F627A]">
+          <p class="login-intro__desc">
             {{ activeTab === 'login' ? '请输入企业工号与密码，继续你的学习进度。' : '填写以下信息，加入企业人才培养体系。' }}
           </p>
         </div>
 
-        <form v-if="activeTab === 'login'" class="space-y-[14px]" @submit.prevent="handleSubmit" novalidate>
+        <form v-if="activeTab === 'login'" class="login-form" @submit.prevent="handleSubmit" novalidate>
 
-          <div class="fade-in" style="--d:.22s">
-            <label class="form-label">Employee ID · 企业工号</label>
-            <div class="input-wrap" :class="loginErrors.employeeId ? 'input-wrap-error' : ''">
-              <User class="input-icon" />
+          <div class="login-fade" style="--d:.22s">
+            <label class="login-label">Employee ID · 企业工号</label>
+            <div class="login-input" :class="loginErrors.employeeId ? 'login-input--error' : ''">
+              <User class="login-input__icon" />
               <input
                 v-model.trim="employeeId"
                 @input="clearLoginError('employeeId')"
@@ -143,7 +143,7 @@
                 autocapitalize="off"
                 spellcheck="false"
                 placeholder="YS-2024098"
-                class="input-box mono-font"
+                class="login-input__field login-input__field--mono"
                 :aria-invalid="Boolean(loginErrors.employeeId)"
                 aria-describedby="login-err-employeeId"
               />
@@ -153,13 +153,13 @@
             </p>
           </div>
 
-          <div class="fade-in" style="--d:.28s">
-            <div class="flex items-center justify-between">
-              <label class="form-label">Password · 登录密码</label>
-              <a href="#forgot" class="form-link" @click.prevent="handleForgot">忘记密码？</a>
+          <div class="login-fade" style="--d:.28s">
+            <div class="login-field__head">
+              <label class="login-label">Password · 登录密码</label>
+              <a href="#forgot" class="login-link" @click.prevent="handleForgot">忘记密码？</a>
             </div>
-            <div class="input-wrap mt-2" :class="loginErrors.password ? 'input-wrap-error' : ''">
-              <Lock class="input-icon" />
+            <div class="login-input login-input--spaced" :class="loginErrors.password ? 'login-input--error' : ''">
+              <Lock class="login-input__icon" />
               <input
                 :type="showPassword ? 'text' : 'password'"
                 v-model="password"
@@ -167,13 +167,13 @@
                 name="password"
                 autocomplete="current-password"
                 placeholder="请输入登录密码"
-                class="input-box"
+                class="login-input__field"
                 :aria-invalid="Boolean(loginErrors.password)"
                 aria-describedby="login-err-password"
               />
-              <button type="button" class="password-toggle" @click="showPassword = !showPassword" aria-label="切换密码可见性">
-                <Eye v-if="showPassword" class="h-[15px] w-[15px]" />
-                <EyeOff v-else class="h-[15px] w-[15px]" />
+              <button type="button" class="login-input__toggle" @click="showPassword = !showPassword" aria-label="切换密码可见性">
+                <Eye v-if="showPassword" class="login-input__toggle-icon" />
+                <EyeOff v-else class="login-input__toggle-icon" />
               </button>
             </div>
             <p v-if="loginErrors.password" id="login-err-password" class="login-error">
@@ -181,33 +181,37 @@
             </p>
           </div>
 
-          <div class="fade-in" style="--d:.34s">
-            <div class="flex items-center justify-between">
-              <span class="form-label">Behaviour Check · 行为验证</span>
-              <span class="mono-font text-[8.5px] tracking-[.18em]" :class="sliderVerified ? 'text-[#12866A]' : 'text-[#7C8FA3]'">
+          <div class="login-fade" style="--d:.34s">
+            <div class="login-field__head">
+              <span class="login-label">Behaviour Check · 行为验证</span>
+              <span class="login-slider__state" :class="{ 'login-slider__state--verified': sliderVerified }">
                 {{ sliderVerified ? '✓ VERIFIED' : 'PENDING' }}
               </span>
             </div>
 
             <div
               ref="sliderRef"
-              class="slider-track mt-2"
-              :class="{ verified: sliderVerified, dragging, 'slider-track--error': loginErrors.slider && !sliderVerified }"
+              class="login-slider__track"
+              :class="{
+                'login-slider__track--verified': sliderVerified,
+                'login-slider__track--dragging': dragging,
+                'login-slider__track--error': loginErrors.slider && !sliderVerified
+              }"
               @pointerdown="startDrag"
             >
-              <div class="slider-progress" :style="{ width: sliderVerified ? '100%' : (sliderPosition ? `${sliderPosition + HANDLE_SIZE + SLIDER_INSET}px` : '0px') }"></div>
+              <div class="login-slider__progress" :style="{ width: sliderVerified ? '100%' : (sliderPosition ? `${sliderPosition + HANDLE_SIZE + SLIDER_INSET}px` : '0px') }"></div>
 
-              <span class="slider-hint">
+              <span class="login-slider__hint">
                 {{ sliderVerified ? '验证通过，安全信标就绪' : '按住滑块，拖动到最右端' }}
               </span>
 
               <div
-                class="slider-handle"
-                :class="sliderVerified ? 'slider-handle-success' : ''"
+                class="login-slider__handle"
+                :class="sliderVerified ? 'login-slider__handle--success' : ''"
                 :style="{ transform: `translateX(${sliderPosition}px)` }"
               >
-                <Check v-if="sliderVerified" class="h-[18px] w-[18px]" />
-                <ChevronsRight v-else class="h-[18px] w-[18px]" />
+                <Check v-if="sliderVerified" class="login-slider__handle-icon" />
+                <ChevronsRight v-else class="login-slider__handle-icon" />
               </div>
             </div>
             <p v-if="loginErrors.slider && !sliderVerified" class="login-error">
@@ -215,58 +219,58 @@
             </p>
           </div>
 
-          <div class="fade-in pt-[2px]" style="--d:.4s">
+          <div class="login-fade" style="--d:.4s">
             <p v-if="loginErrors.form" class="login-error login-error--form">{{ loginErrors.form }}</p>
-            <button type="submit" class="submit-btn">
+            <button type="submit" class="login-submit">
               <span>立即登录并开启学习</span>
-              <ArrowRight class="h-[15px] w-[15px] transition-transform duration-300 group-hover:translate-x-1" />
+              <ArrowRight class="login-submit__icon" />
             </button>
           </div>
         </form>
 
-        <form v-else class="space-y-[12px]" @submit.prevent="handleRegister" novalidate>
-          <div v-for="f in registerFields" :key="f.key" class="fade-in" :style="{ '--d': `${0.22 + f.order * 0.05}s` }">
-            <label class="form-label">{{ f.label }}</label>
-            <div class="input-wrap mt-2" :class="registerErrors[f.key] ? 'input-wrap-error' : ''">
-              <component :is="f.icon" class="input-icon" />
+        <form v-else class="login-form login-form--register" @submit.prevent="handleRegister" novalidate>
+          <div v-for="f in registerFields" :key="f.key" class="login-fade" :style="{ '--d': `${0.22 + f.order * 0.05}s` }">
+            <label class="login-label">{{ f.label }}</label>
+            <div class="login-input login-input--spaced" :class="registerErrors[f.key] ? 'login-input--error' : ''">
+              <component :is="f.icon" class="login-input__icon" />
               <input
                 v-model.trim="f.model.value" @input="clearRegisterError(f.key)"
                 :type="f.type === 'password' ? (registerPasswordVisible[f.key] ? 'text' : 'password') : f.type"
                 :placeholder="f.placeholder" :autocomplete="f.autocomplete"
                 :aria-invalid="Boolean(registerErrors[f.key])" :aria-describedby="`reg-err-${f.key}`"
-                class="input-box" :class="f.key === 'employeeId' ? 'mono-font' : ''"
+                class="login-input__field" :class="f.key === 'employeeId' ? 'login-input__field--mono' : ''"
               />
               <button
                 v-if="f.type === 'password'"
                 type="button"
-                class="password-toggle"
+                class="login-input__toggle"
                 :aria-label="registerPasswordVisible[f.key] ? '隐藏密码' : '显示密码'"
                 @click="toggleRegisterPassword(f.key)"
               >
-                <Eye v-if="registerPasswordVisible[f.key]" class="h-[15px] w-[15px]" />
-                <EyeOff v-else class="h-[15px] w-[15px]" />
+                <Eye v-if="registerPasswordVisible[f.key]" class="login-input__toggle-icon" />
+                <EyeOff v-else class="login-input__toggle-icon" />
               </button>
             </div>
-            <p v-if="registerErrors[f.key]" :id="`reg-err-${f.key}`" class="mt-[5px] text-[10px] text-[#C2417C]">
+            <p v-if="registerErrors[f.key]" :id="`reg-err-${f.key}`" class="login-field__error">
               {{ registerErrors[f.key] }}
             </p>
           </div>
 
-          <div class="fade-in pt-[4px]" style="--d:.5s">
-            <button type="submit" class="submit-btn">
+          <div class="login-fade" style="--d:.5s">
+            <button type="submit" class="login-submit">
               <span>注册并进入学习</span>
-              <ArrowRight class="h-[15px] w-[15px] transition-transform duration-300 group-hover:translate-x-1" />
+              <ArrowRight class="login-submit__icon" />
             </button>
           </div>
         </form>
 
-        <div class="fade-in mt-7 border-t border-[#DCE7F2] pt-4" style="--d:.56s">
-          <div class="mono-font flex items-center justify-between text-[8.5px] tracking-[.16em] text-[#7C8FA3]">
-            <span class="whitespace-nowrap">© 2026 云舒艺境 LMS</span>
-            <span class="flex items-center gap-2.5 whitespace-nowrap">
-              <a href="#privacy" class="footer-link" @click.prevent>隐私策略</a>
-              <span class="h-[3px] w-[3px] rounded-full bg-[#C9D8E6]"></span>
-              <a href="#iso" class="footer-link" @click.prevent>ISO 27001</a>
+        <div class="login-fade login-footer" style="--d:.56s">
+          <div class="login-footer__meta">
+            <span class="login-footer__copyright">© 2026 云舒艺境 LMS</span>
+            <span class="login-footer__links">
+              <a href="#privacy" class="login-footer__link" @click.prevent>隐私策略</a>
+              <span class="login-footer__sep"></span>
+              <a href="#iso" class="login-footer__link" @click.prevent>ISO 27001</a>
             </span>
           </div>
         </div>
@@ -475,26 +479,34 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-
-:global(.auth-shell) {
+.login-shell {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
   font-family: 'Sora', 'Noto Sans SC', ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-.heading-font { font-family: 'Sora', 'Noto Sans SC', sans-serif; font-weight: 800; }
-.brand-title  { font-family: 'Sora', 'Noto Sans SC', sans-serif; font-weight: 700; letter-spacing: .06em; }
-.mono-font    { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-weight: 500; }
-.number-font  { font-family: 'Sora', 'Noto Sans SC', sans-serif; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 
-.gradient-text {
-  background: linear-gradient(96deg, #A3D5FF 0%, #83C9F4 34%, #9381FF 92%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* 大屏锁一屏高度，装饰层才能按视口铺满 */
+@media (min-width: 1024px) {
+  .login-shell { height: 100dvh; overflow: hidden; }
 }
 
-.background-gradient {
-  position: absolute; inset: 0;
+.login-deco {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+}
+@media (min-width: 1024px) {
+  .login-deco { display: block; }
+}
+
+.login-deco__gradient {
+  position: absolute;
+  inset: 0;
   background:
     radial-gradient(58% 52% at 18% 28%, rgba(131, 201, 244, .4) 0%, transparent 66%),
     radial-gradient(54% 50% at 88% 90%, rgba(147, 129, 255, .32) 0%, transparent 66%),
@@ -502,115 +514,427 @@ const handleRegister = async () => {
     linear-gradient(112deg, #E4F1FD 0%, #E9F2FC 34%, #EBEEFB 62%, #EDEAFB 100%);
 }
 
-.dot-pattern {
-  position: absolute; inset: 0;
+/* 小屏不铺整套装饰，只留这层底色 */
+.login-deco__gradient--backdrop { z-index: 0; }
+@media (min-width: 1024px) {
+  .login-deco__gradient--backdrop { display: none; }
+}
+
+.login-deco__dots {
+  position: absolute;
+  inset: 0;
   background-image: radial-gradient(rgba(46, 139, 214, .14) 1px, transparent 1px);
   background-size: 24px 24px;
   mask-image: radial-gradient(46% 58% at 16% 42%, #000 18%, transparent 88%);
   -webkit-mask-image: radial-gradient(46% 58% at 16% 42%, #000 18%, transparent 88%);
 }
-.glow { position: absolute; border-radius: 50%; filter: blur(88px); will-change: transform; }
-.glow-top-left {
+
+.login-deco__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(88px);
+  will-change: transform;
+}
+.login-deco__glow--tl {
   top: -110px; left: -90px; width: 420px; height: 420px;
   background: rgba(83, 156, 232, .3);
   animation: glow-drift 19s ease-in-out infinite alternate;
 }
-.glow-bottom-right {
+.login-deco__glow--br {
   bottom: -130px; left: 30%; width: 400px; height: 400px;
   background: rgba(147, 129, 255, .22);
   animation: glow-drift 23s ease-in-out infinite alternate-reverse;
 }
 @keyframes glow-drift {
-  from { transform: translate3d(0,0,0) scale(1); }
-  to   { transform: translate3d(30px,-24px,0) scale(1.07); }
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(30px, -24px, 0) scale(1.07); }
 }
 
-.orbit-center-glow {
-  position: absolute; left: 44%; top: 50%; width: 36vw; height: 36vw;
-  transform: translate(-50%, -50%); border-radius: 50%;
+.login-deco__core-glow {
+  position: absolute;
+  left: 44%; top: 50%;
+  width: 36vw; height: 36vw;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
   background: radial-gradient(circle, rgba(163, 213, 255, .5) 0%, rgba(131, 201, 244, .2) 42%, transparent 70%);
 }
-.orbit-container {
-  position: absolute; left: 44%; top: 50%; width: 36vw; height: 36vw;
+.login-deco__orbits {
+  position: absolute;
+  left: 44%; top: 50%;
+  width: 36vw; height: 36vw;
   transform: translate(-50%, -50%);
 }
-.orbit { position: absolute; border-radius: 50%; }
-.orbit-outer  { inset: 0;   border: 1px solid rgba(131, 201, 244, .5); }
-.orbit-dashed { inset: 11%; border: 1px dashed rgba(147, 129, 255, .55); }
-.orbit-middle { inset: 23%; border: 1px solid rgba(131, 201, 244, .45); }
-.orbit-inner  { inset: 35%; border: 1px solid rgba(131, 201, 244, .6); }
+.login-deco__orbit { position: absolute; border-radius: 50%; }
+.login-deco__orbit--outer  { inset: 0;   border: 1px solid rgba(131, 201, 244, .5); }
+.login-deco__orbit--dashed { inset: 11%; border: 1px dashed rgba(147, 129, 255, .55); }
+.login-deco__orbit--middle { inset: 23%; border: 1px solid rgba(131, 201, 244, .45); }
+.login-deco__orbit--inner  { inset: 35%; border: 1px solid rgba(131, 201, 244, .6); }
 
-.satellite { position: absolute; border-radius: 50%; animation: satellite-spin linear infinite; }
-.satellite i { position: absolute; top: -4px; left: 50%; margin-left: -4px; width: 8px; height: 8px; border-radius: 50%; }
-.satellite-outer  { inset: 0;   animation-duration: 28s; }
-.satellite-outer i  { background: #83C9F4; box-shadow: 0 0 16px rgba(131, 201, 244, 1); }
-.satellite-middle { inset: 11%; animation-duration: 19s; animation-direction: reverse; }
-.satellite-middle i { background: #9381FF; box-shadow: 0 0 18px rgba(147, 129, 255, 1); }
-.satellite-inner  { inset: 23%; animation-duration: 36s; }
-.satellite-inner i  { background: #A3D5FF; box-shadow: 0 0 14px rgba(163, 213, 255, 1); }
+.login-deco__satellite {
+  position: absolute;
+  border-radius: 50%;
+  animation: satellite-spin linear infinite;
+}
+.login-deco__satellite i {
+  position: absolute;
+  top: -4px; left: 50%;
+  margin-left: -4px;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+.login-deco__satellite--outer  { inset: 0;   animation-duration: 28s; }
+.login-deco__satellite--outer i  { background: #83C9F4; box-shadow: 0 0 16px rgba(131, 201, 244, 1); }
+.login-deco__satellite--middle { inset: 11%; animation-duration: 19s; animation-direction: reverse; }
+.login-deco__satellite--middle i { background: #9381FF; box-shadow: 0 0 18px rgba(147, 129, 255, 1); }
+.login-deco__satellite--inner  { inset: 23%; animation-duration: 36s; }
+.login-deco__satellite--inner i  { background: #A3D5FF; box-shadow: 0 0 14px rgba(163, 213, 255, 1); }
 
-.orbit-core {
-  position: absolute; inset: 42%; border-radius: 50%;
+.login-deco__core {
+  position: absolute;
+  inset: 42%;
+  border-radius: 50%;
   background: radial-gradient(circle, rgba(163, 213, 255, .65) 0%, rgba(131, 201, 244, .18) 46%, transparent 72%);
 }
 @keyframes satellite-spin { to { transform: rotate(360deg); } }
 
-.logo-icon {
+.login-hero {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 2.75rem 3rem;
+}
+@media (min-width: 1024px) {
+  .login-hero { display: flex; width: 54%; }
+}
+@media (min-width: 1280px) {
+  .login-hero { width: 55%; padding-left: 4rem; padding-right: 4rem; }
+}
+
+.login-hero__brand { position: relative; z-index: 10; }
+.login-hero__brand-row { display: flex; align-items: center; gap: .75rem; }
+.login-hero__brand-line { display: flex; align-items: center; gap: .5rem; }
+
+.login-logo {
+  display: grid;
+  place-items: center;
+  width: 2.5rem; height: 2.5rem;
+  border-radius: 13px;
   background: linear-gradient(138deg, #A3D5FF 0%, #83C9F4 42%, #9381FF 100%);
   color: #fff;
   box-shadow: 0 10px 22px -12px rgba(131, 201, 244, .9);
 }
-.brand-badge {
-  border-radius: 999px; padding: 2px 7px;
-  background: rgba(147, 129, 255, .2); border: 1px solid rgba(147, 129, 255, .38);
+.login-logo--sm { width: 2.25rem; height: 2.25rem; border-radius: 11px; }
+.login-logo__icon { width: 19px; height: 19px; }
+.login-logo--sm .login-logo__icon { width: 17px; height: 17px; }
+
+.login-brand {
+  font-family: 'Sora', 'Noto Sans SC', sans-serif;
+  font-weight: 700;
+  letter-spacing: .06em;
+  font-size: 17px;
+  color: #0B1B33;
+}
+.login-brand--sm { font-size: 15px; }
+.login-badge {
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: rgba(147, 129, 255, .2);
+  border: 1px solid rgba(147, 129, 255, .38);
   color: #6B55E0;
-  font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: .22em;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  letter-spacing: .22em;
 }
 
-.feature-item {
-  display: flex; align-items: center; gap: .95rem;
+.login-hero__tagline {
+  margin-top: 3px;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: .28em;
+  color: #5B6B80;
+}
+
+.login-hero__body { position: relative; z-index: 10; }
+
+.login-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 0 .75rem;
+  border: 1px solid rgba(131, 201, 244, .6);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, .55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.login-hero__chip-text {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  color: #2E7AC0;
+}
+
+.login-hero__title {
+  margin-top: 1.25rem;
+  font-family: 'Sora', 'Noto Sans SC', sans-serif;
+  font-weight: 800;
+  /* 原模板的字号类在 index.css 里没定义，保持浏览器默认 h1 字号 */
+  line-height: 1.16;
+  color: #0B1B33;
+}
+.login-hero__accent {
+  background: linear-gradient(96deg, #A3D5FF 0%, #83C9F4 34%, #9381FF 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-hero__lead {
+  margin-top: 1.25rem;
+  max-width: 25rem;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: #41526A;
+}
+
+.login-hero__features {
+  margin-top: 2rem;
+  max-width: 26rem;
+  border-top: 1px solid rgba(131, 201, 244, .35);
+}
+.login-feature {
+  display: flex;
+  align-items: center;
+  gap: .95rem;
   padding: .82rem 0;
   border-bottom: 1px solid rgba(46, 139, 214, .18);
   transition: padding-left .3s ease;
 }
-.feature-item:hover { padding-left: .35rem; }
-.stats-bar {
-  display: flex; align-items: stretch; gap: 1.5rem;
+.login-feature:hover { padding-left: .35rem; }
+.login-feature__idx {
+  width: 1.75rem;
+  flex-shrink: 0;
+  font-size: 10px;
+  letter-spacing: .16em;
+  color: #2E8BD6;
+}
+.login-feature__body { min-width: 0; flex: 1 1 0%; }
+.login-feature__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #16233A;
+}
+.login-feature__desc {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #5B6B80;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.login-feature__icon {
+  width: 15px; height: 15px;
+  flex-shrink: 0;
+  color: #6FA9E0;
+  transition: color .3s cubic-bezier(.4, 0, .2, 1);
+}
+.login-feature:hover .login-feature__icon { color: #9381FF; }
+
+.login-hero__footer { position: relative; z-index: 10; }
+.login-hero__stats {
+  display: flex;
+  align-items: stretch;
+  gap: 1.5rem;
   padding-top: 1.15rem;
   border-top: 1px solid rgba(46, 139, 214, .22);
 }
+.login-stat { flex: 1 1 0%; }
+.login-stat--divided {
+  border-left: 1px solid rgba(131, 201, 244, .35);
+  padding-left: 1.5rem;
+}
+.login-stat__label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: .26em;
+  color: #5B6B80;
+}
+.login-stat__value {
+  margin-top: .25rem;
+  font-family: 'Sora', 'Noto Sans SC', sans-serif;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  color: #0B1B33;
+}
+.login-hero__compliance {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .875rem;
+}
+.login-hero__compliance-icon {
+  width: .75rem; height: .75rem;
+  color: #2E8BD6;
+}
+.login-hero__compliance-text {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  color: #5B6B80;
+}
 
-.title-accent {
-  width: 34px; height: 3px; border-radius: 999px;
+.login-main {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+}
+@media (min-width: 640px) {
+  .login-main { padding-left: 2.5rem; padding-right: 2.5rem; }
+}
+@media (min-width: 1024px) {
+  .login-main { width: 46%; padding-left: 3rem; padding-right: 3rem; }
+}
+@media (min-width: 1280px) {
+  .login-main { width: 45%; padding-left: 4rem; padding-right: 4rem; }
+}
+.login-card { width: 100%; max-width: 23.5rem; }
+
+.login-mobile {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  margin-bottom: 2rem;
+}
+@media (min-width: 1024px) {
+  .login-mobile { display: none; }
+}
+.login-mobile__tagline {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  color: #5B6B80;
+}
+
+.login-switch { margin-bottom: 1.75rem; }
+.login-session {
+  display: flex;
+  align-items: center;
+  margin-top: .75rem;
+}
+.login-session__text {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  color: #5B6B80;
+}
+
+.login-intro { margin-bottom: 1.5rem; }
+.login-intro__accent {
+  width: 34px; height: 3px;
+  margin-bottom: .75rem;
+  border-radius: 999px;
   background: linear-gradient(90deg, #83C9F4 0%, #9381FF 100%);
 }
-.form-label {
-  display: block;
-  font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 500;
-  letter-spacing: .22em; text-transform: uppercase; color: #2E8BD6;
+.login-intro__title {
+  font-family: 'Sora', 'Noto Sans SC', sans-serif;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1.3;
+  color: #0B1B33;
 }
-.form-link {
-  font-family: 'JetBrains Mono', monospace; font-size: 8.5px; letter-spacing: .16em; color: #2E8BD6;
+.login-intro__desc {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.625;
+  color: #4F627A;
 }
-.form-link:hover { text-decoration: underline; color: #1F6FB5; }
-.footer-link { transition: color .18s ease; }
-.footer-link:hover { color: #2E8BD6; }
 
-.input-wrap {
-  display: flex; align-items: center; gap: .6rem;
-  height: 44px; padding: 0 .85rem;
-  border: 1.5px solid #D3E4F3; border-radius: 11px;
+.login-form > * + * { margin-top: 14px; }
+.login-form--register > * + * { margin-top: 12px; }
+
+.login-label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: #2E8BD6;
+}
+.login-field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.login-link {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: .16em;
+  color: #2E8BD6;
+}
+.login-link:hover { text-decoration: underline; color: #1F6FB5; }
+
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  height: 44px;
+  padding: 0 .85rem;
+  border: 1.5px solid #D3E4F3;
+  border-radius: 11px;
   background: rgba(255, 255, 255, .78);
   transition: border-color .2s, background .2s, box-shadow .2s;
 }
-.input-wrap:focus-within {
-  border-color: #83C9F4; background: #fff;
+.login-input:focus-within {
+  border-color: #83C9F4;
+  background: #fff;
   box-shadow: 0 0 0 3.5px rgba(131, 201, 244, .3);
 }
-.input-wrap-error {
-  border-color: #F0B4CC !important;
-  background: #FDF4F8 !important;
+.login-input--error,
+.login-input--error:focus-within {
+  border-color: #F0B4CC;
+  background: #FDF4F8;
 }
+.login-input--spaced { margin-top: .5rem; }
+.login-input__icon {
+  height: 15px; width: 15px;
+  flex: none;
+  color: #6FA9E0;
+  transition: color .18s;
+}
+.login-input:focus-within .login-input__icon { color: #2E8BD6; }
+.login-input__field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: #0B1B33;
+}
+.login-input__field::placeholder { color: #8497AC; }
+.login-input__toggle {
+  flex: none;
+  padding: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8296AC;
+  transition: color .18s;
+}
+.login-input__toggle:hover { color: #2E8BD6; }
+.login-input__toggle-icon { width: 15px; height: 15px; }
 
 .login-error {
   margin-top: 5px;
@@ -625,99 +949,107 @@ const handleRegister = async () => {
   font-size: 12px;
   text-align: center;
   color: #B23B3B;
-  background: rgba(226, 88, 88, 0.1);
-  border: 1px solid rgba(226, 88, 88, 0.3);
+  background: rgba(226, 88, 88, .1);
+  border: 1px solid rgba(226, 88, 88, .3);
 }
-.input-icon {
-  height: 15px; width: 15px; flex: none;
-  color: #6FA9E0; transition: color .18s;
+.login-field__error {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #C2417C;
 }
-.input-wrap:focus-within .input-icon { color: #2E8BD6; }
-.input-box {
-  flex: 1; min-width: 0; height: 100%;
-  background: transparent; outline: none; border: none; padding: 0;
-  font-size: 12px; color: #0B1B33;
-}
-.input-box::placeholder { color: #8497AC; }
-.password-toggle {
-  flex: none; padding: 3px; color: #8296AC;
-  border: 0; background: transparent;
-  border-radius: 6px; transition: color .18s;
-}
-.password-toggle:hover { color: #2E8BD6; }
 
-.slider-track {
+.login-slider__state {
+  font-size: 8.5px;
+  letter-spacing: .18em;
+  color: #7C8FA3;
+}
+.login-slider__state--verified { color: #12866A; }
+
+.login-slider__track {
   position: relative;
-  height: 46px; border-radius: 12px;
+  margin-top: .5rem;
+  height: 46px;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid rgba(160, 199, 231, .5);
   background: linear-gradient(180deg, #FFFFFF 0%, #F5FAFF 100%);
-  user-select: none; touch-action: none;
+  user-select: none;
+  touch-action: none;
   transition: border-color .25s, background .25s;
 }
-.slider-track:hover { border-color: rgba(125, 177, 220, .75); }
-.slider-track--error {
+.login-slider__track:hover { border-color: rgba(125, 177, 220, .75); }
+.login-slider__track--error {
   border-color: #F0B4CC;
   background: #FDF4F8;
 }
-.slider-track.verified {
+.login-slider__track--verified {
   border-color: rgba(47, 191, 143, .5);
   background: rgba(233, 248, 242, .9);
 }
 
-.slider-progress {
-  position: absolute; inset: 0 auto 0 0;
+.login-slider__progress {
+  position: absolute;
+  inset: 0 auto 0 0;
   background: linear-gradient(90deg, #D8ECFF 0%, #BCE0FF 100%);
   transition: background .3s, width .32s cubic-bezier(.22, .61, .36, 1);
 }
-.slider-track.dragging .slider-progress { transition: background .3s; }
-.slider-track.verified .slider-progress {
+.login-slider__track--dragging .login-slider__progress { transition: background .3s; }
+.login-slider__track--verified .login-slider__progress {
   background: linear-gradient(90deg, #2FBF8F 0%, #7BD9B8 100%);
 }
-.slider-track.verified .slider-hint {
+
+.login-slider__hint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center start;
+  padding-left: 58px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  color: #4E6B85;
+  pointer-events: none;
+  transition: opacity .2s, color .2s;
+}
+.login-slider__track--dragging .login-slider__hint { opacity: 0; }
+.login-slider__track--verified .login-slider__hint {
   color: #FFFFFF;
   padding-left: 0;
   place-items: center;
 }
 
-.slider-hint {
-  position: absolute; inset: 0; z-index: 1;
-  display: grid; place-items: center start;
-  padding-left: 58px;
-  font-size: 11.5px; font-weight: 500; letter-spacing: .04em;
-  color: #4E6B85; pointer-events: none;
-  transition: opacity .2s, color .2s;
-}
-
-.slider-track.dragging .slider-hint { opacity: 0; }
-
-.slider-handle {
-  position: absolute; top: 3px; left: 3px;
-  width: 40px; height: 40px; border-radius: 12px;
+.login-slider__handle {
+  position: absolute;
+  top: 3px; left: 3px;
   z-index: 2;
-  display: grid; place-items: center;
-  background: linear-gradient(180deg, #74B6E9 0%, #418FCF 100%);
+  display: grid;
+  place-items: center;
+  width: 40px; height: 40px;
+  border-radius: 12px;
   border: none;
+  background: linear-gradient(180deg, #74B6E9 0%, #418FCF 100%);
   color: #FFFFFF;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
   cursor: grab;
   transition: background .25s, color .2s, transform .32s cubic-bezier(.22, .61, .36, 1);
 }
-.slider-track.dragging .slider-handle { transition: background .25s, color .2s; }
-.slider-handle:hover {
+.login-slider__track--dragging .login-slider__handle { transition: background .25s, color .2s; }
+.login-slider__handle:hover {
   background: linear-gradient(180deg, #67ADE3 0%, #3985C5 100%);
 }
-.slider-handle:active {
+.login-slider__handle:active {
   cursor: grabbing;
   background: linear-gradient(180deg, #5EA3DA 0%, #337CBB 100%);
 }
-.slider-handle-success {
+.login-slider__handle-icon { width: 18px; height: 18px; }
+.login-slider__handle--success {
   background: #FFFFFF;
   color: #2FBF8F;
   cursor: default;
 }
-.slider-handle-success:hover,
-.slider-handle-success:active {
+.login-slider__handle--success:hover,
+.login-slider__handle--success:active {
   background: #FFFFFF;
   color: #2FBF8F;
   cursor: default;
@@ -730,7 +1062,6 @@ const handleRegister = async () => {
   border-radius: 11px;
   background: #EAF3FC;
 }
-
 .login-tab {
   position: relative;
   padding: 7px 24px;
@@ -744,16 +1075,9 @@ const handleRegister = async () => {
   cursor: pointer;
   transition: color .3s;
 }
-
-.login-tab:hover {
-  color: #2E8BD6;
-}
-
-.login-tab--active {
-  color: #9381FF;
-}
-
-.tab-active-bg {
+.login-tab:hover { color: #2E8BD6; }
+.login-tab--active { color: #9381FF; }
+.login-tab__bg {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -768,39 +1092,103 @@ const handleRegister = async () => {
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-.submit-btn {
+.login-submit {
   position: relative;
-  display: flex; width: 100%;
-  align-items: center; justify-content: center; gap: .55rem;
-  height: 46px; border: 0; border-radius: 11px; overflow: hidden;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  height: 46px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 11px;
   background: linear-gradient(108deg, #83C9F4 0%, #7BA9F3 46%, #9381FF 100%);
   color: #fff;
   font-family: 'Sora', 'Noto Sans SC', sans-serif;
-  font-size: 12.5px; font-weight: 700; letter-spacing: .08em;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
   box-shadow: 0 14px 28px -16px rgba(110, 110, 225, 1);
   transition: transform .22s, box-shadow .22s, filter .22s;
 }
-.submit-btn:hover {
-  transform: translateY(-1px); filter: brightness(1.05);
+.login-submit:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
   box-shadow: 0 18px 32px -16px rgba(122, 108, 235, .9);
 }
-.submit-btn:active { transform: translateY(0); }
+.login-submit:active { transform: translateY(0); }
+/* 原来的右移悬停缺 .group 祖先，一直没生效，这里不加位移 */
+.login-submit__icon {
+  width: 15px; height: 15px;
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1);
+}
+
+.login-footer {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #DCE7F2;
+}
+.login-footer__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  letter-spacing: .16em;
+  color: #7C8FA3;
+}
+.login-footer__copyright { white-space: nowrap; }
+.login-footer__links {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  white-space: nowrap;
+}
+.login-footer__sep {
+  width: 3px; height: 3px;
+  border-radius: 9999px;
+  background-color: #C9D8E6;
+}
+.login-footer__link { transition: color .18s ease; }
+.login-footer__link:hover { color: #2E8BD6; }
+
+/* 等宽小字全场统一，字号/字距/颜色各自定义 */
+.login-hero__tagline,
+.login-hero__chip-text,
+.login-feature__idx,
+.login-stat__label,
+.login-hero__compliance-text,
+.login-mobile__tagline,
+.login-session__text,
+.login-slider__state,
+.login-footer__meta,
+.login-input__field--mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-weight: 500;
+}
+
+.login-hero__chip-dot,
+.login-session__dot {
+  width: 5px; height: 5px;
+  border-radius: 9999px;
+  animation: pulse-heartbeat 2.1s ease-in-out infinite;
+}
+.login-hero__chip-dot { background-color: #2E8BD6; }
+.login-session__dot { background-color: #2FBF8F; }
+@keyframes pulse-heartbeat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: .3; transform: scale(.72); }
+}
 
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.fade-in {
+.login-fade {
   opacity: 0;
   animation: fade-up .8s cubic-bezier(.19, 1, .22, 1) forwards;
   animation-delay: var(--d, 0s);
 }
-
-@keyframes pulse-heartbeat {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: .3; transform: scale(.72); }
-}
-.pulse-dot { animation: pulse-heartbeat 2.1s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

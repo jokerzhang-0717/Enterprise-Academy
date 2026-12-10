@@ -243,19 +243,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.cf-btn:active { transform: translateY(1px); }
-.cf-btn:focus-visible { outline: 2px solid rgba(148, 163, 184, 0.7); outline-offset: 2px; }
-
-.cf-btn:not(.cf-btn--ghost) {
+.cf-btn {
   color: #fff;
   background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep));
   box-shadow: 0 2px 8px var(--app-brand-a45);
 }
+.cf-btn:active { transform: translateY(1px); }
+.cf-btn:focus-visible { outline: 2px solid rgba(148, 163, 184, 0.7); outline-offset: 2px; }
 
 .cf-btn--ghost {
   color: var(--app-text-3);
   background: var(--app-surface-2);
   border-color: var(--app-text-6);
+  box-shadow: none;
 }
 .cf-btn--ghost:hover { background: var(--app-surface-2); border-color: var(--app-text-6); color: var(--app-text); }
 
@@ -270,15 +270,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
 .cf-btn--warn,
 .cf-btn--warning {
-  color: #fff !important;
-  background: linear-gradient(135deg, #F59E0B, #D97706) !important;
-  border-color: #D97706 !important;
-  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.4) !important;
+  color: #fff;
+  background: linear-gradient(135deg, #F59E0B, #D97706);
+  border-color: #D97706;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.4);
 }
 .cf-btn--warn:hover,
 .cf-btn--warning:hover {
-  background: linear-gradient(135deg, #FBBF24, #D97706) !important;
-  box-shadow: 0 5px 14px rgba(217, 119, 6, 0.5) !important;
+  background: linear-gradient(135deg, #FBBF24, #D97706);
+  box-shadow: 0 5px 14px rgba(217, 119, 6, 0.5);
 }
 
 .cf-enter-active,

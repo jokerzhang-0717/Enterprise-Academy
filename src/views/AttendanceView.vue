@@ -322,6 +322,7 @@
 
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { pad2 } from '../utils/format.js';
 import {
   CalendarDays,
   ChevronLeft,
@@ -345,8 +346,7 @@ const props = defineProps({
 });
 
 const formatClock = (date) => {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
 };
 const currentTime = ref(formatClock(new Date()));
 const {

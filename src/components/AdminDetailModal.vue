@@ -14,7 +14,7 @@
           <span v-for="(tag, i) in tags" :key="i" class="tag">{{ tag }}</span>
         </div>
 
-        <div v-if="rows && rows.length" class="grid">
+        <div v-if="rows && rows.length" class="rows">
           <div
             v-for="(row, i) in rows"
             :key="i"
@@ -152,7 +152,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   font-weight: 600;
 }
 
-.grid {
+.rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 18px;

@@ -342,6 +342,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { pad2 } from '../utils/format.js';
 import { ArrowLeft, FileText } from 'lucide-vue-next';
 import { Delete } from '@element-plus/icons-vue';
 import { learnerStore } from '../learnerStore.js';
@@ -511,8 +512,7 @@ const formatEvalTime = (value) => {
   const text = String(value).replace('T', ' ');
   const date = new Date(text.replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) return text.slice(0, 16);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 };
 
 const loadEvaluation = async (courseId) => {
@@ -655,9 +655,8 @@ const loadError = ref('');
 // 与后端 last_studied_at 用同一种本地时间格式
 const localNowString = () => {
   const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-    + `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+    + `T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 };
 
 const markCourseAsStudying = () => {

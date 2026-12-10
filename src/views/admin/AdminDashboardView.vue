@@ -149,6 +149,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { pad2 } from '../../utils/format.js';
 import {
   UserFilled, Collection, Tickets, Medal, Calendar, Promotion,
   RefreshRight, Warning, Check, EditPen, OfficeBuilding
@@ -181,9 +182,8 @@ const greeting = computed(() => {
   return '晚上好';
 });
 
-const pad = (n) => String(n).padStart(2, '0');
 const clockTime = computed(
-  () => `${pad(now.value.getHours())}:${pad(now.value.getMinutes())}:${pad(now.value.getSeconds())}`
+  () => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}:${pad2(now.value.getSeconds())}`
 );
 
 const clockChars = computed(() => clockTime.value.split(''));
@@ -195,14 +195,12 @@ const clockDate = computed(() => {
 let clockTimer = null;
 const todayKey = (() => {
   const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 })();
 // 看板跨过零点时日期和签到率会错位，按当前时钟现算
 const liveTodayKey = computed(() => {
   const d = now.value;
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 });
 const todayCheckins = ref([]);
 const { show: showToast } = useToast();

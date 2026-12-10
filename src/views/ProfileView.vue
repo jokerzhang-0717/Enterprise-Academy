@@ -836,8 +836,8 @@ const submitPasswordChange = async () => {
   font-size: 0.6875rem;
   color: var(--app-text-5);
 }
-.profile-field__error {
-  color: var(--app-rose-600) !important;
+.profile-field small.profile-field__error {
+  color: var(--app-rose-600);
   font-size: 0.75rem;
   font-weight: 500;
 }

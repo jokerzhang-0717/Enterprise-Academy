@@ -232,6 +232,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
+import { pad2 } from '../../utils/format.js';
 
 import { useModalMorph } from '../../composables/useModalMorph'
 
@@ -251,8 +252,7 @@ import AdminPager from '../../components/AdminPager.vue';
 import AdminDetailModal from '../../components/AdminDetailModal.vue';
 const localDate = () => {
   const date = new Date();
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 };
 const dateFilter = ref(localDate());
 const dayRecords = ref([]);

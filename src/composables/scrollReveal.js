@@ -1,4 +1,4 @@
-
+import { prefersReducedMotion } from '../utils/motion.js';
 const REVEAL_ATTR = 'data-scroll-reveal';
 const DIR_ATTR = 'data-scroll-reveal-dir';
 const OBSERVER_KEY = '__scrollRevealObserver';
@@ -37,10 +37,6 @@ function cleanupAfterReveal(item) {
     item.removeEventListener('transitionend', cleanup);
   };
   item.addEventListener('transitionend', cleanup);
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 export const revealDirective = {

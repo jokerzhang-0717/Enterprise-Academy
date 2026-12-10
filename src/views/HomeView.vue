@@ -270,7 +270,6 @@
 
           <span class="float-deco float-deco--1">✦</span>
           <span class="float-deco float-deco--2">✧</span>
-          <span class="float-deco float-deco--3">✦</span>
 
           <transition name="badge-pop">
             <span v-if="orbTaps > 0" :key="orbTaps" class="tap-badge">已互动 {{ orbTaps }} 次</span>
@@ -366,6 +365,8 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { pad2 } from '../utils/format.js';
+import { prefersReducedMotion } from '../utils/motion.js';
 import { learnerStore } from '../learnerStore.js';
 import { guideDetails } from '../onboardingGuide.js';
 import { fetchExams, fetchMyCertificates } from '../api/index.js';
@@ -441,8 +442,6 @@ const openGuideFromKeyboard = (event, id) => {
 const GUIDE_MORPH_MS = 420;
 const GUIDE_FADE_MS = 220;
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const guideTransform = (panel, trigger) => {
   const to = panel.getBoundingClientRect();
@@ -542,8 +541,8 @@ const blinking = ref(false);
 const typedText = ref('');
 const isTyping = ref(false);
 const particles = ref([]);
-const PARTICLE_ICONS = ['✦', '✧', '★', '💫', '✨', '⭐'];
-const PARTICLE_COLORS = ['#f5b642', '#7ec8f2', '#ff9eb5', '#a78bfa', '#34d399'];
+const PARTICLE_ICONS = ['✦', '✧'];
+const PARTICLE_COLORS = ['#f5b642', '#7ec8f2'];
 let orbPulseTimer = null;
 let happyTimer = null;
 let blinkTimer = null;
@@ -734,8 +733,7 @@ const announcementDate = (item) => {
   if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return text;
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 };
 
 const announcementTime = (item) => {
@@ -1636,7 +1634,6 @@ watch(
 }
 .float-deco--1 { top: 18%; left: 14%; font-size: 1.1rem; animation-delay: 0s; }
 .float-deco--2 { top: 32%; right: 16%; color: #f5b642; animation-delay: 1.4s; }
-.float-deco--3 { bottom: 30%; left: 20%; font-size: 0.8rem; animation-delay: 2.6s; }
 @keyframes float-deco {
   0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.3; }
   50% { transform: translateY(-14px) rotate(45deg); opacity: 0.7; }
