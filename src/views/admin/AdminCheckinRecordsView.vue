@@ -150,84 +150,92 @@
       :total-pages="totalPages"
     />
 
-    <AdminDetailModal
-      v-if="detailRecord"
-      title="签到详情"
-      :subtitle="`${detailRecord.name} · ${detailRecord.employeeId}`"
-      :tags="[statusLabel(detailRecord.status)]"
-      :rows="[
-        { label: '所属部门', value: detailRecord.department },
-        { label: '签到日期', value: detailRecord.checkinDate || dateFilter },
-        { label: '签到时间', value: detailRecord.checkInTime || '—' },
-        { label: '签退时间', value: detailRecord.checkOutTime || '—' },
-        { label: '签到状态', value: statusLabel(detailRecord.status) }
-      ]"
-      @close="detailRecord = null"
-    />
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <AdminDetailModal
+        v-if="detailRecord"
+        title="签到详情"
+        :subtitle="`${detailRecord.name} · ${detailRecord.employeeId}`"
+        :tags="[statusLabel(detailRecord.status)]"
+        :rows="[
+          { label: '所属部门', value: detailRecord.department },
+          { label: '签到日期', value: detailRecord.checkinDate || dateFilter },
+          { label: '签到时间', value: detailRecord.checkInTime || '—' },
+          { label: '签退时间', value: detailRecord.checkOutTime || '—' },
+          { label: '签到状态', value: statusLabel(detailRecord.status) }
+        ]"
+        @close="detailRecord = null"
+      />
+    </transition>
 
-    <div v-if="editingRecord" class="edit-modal-backdrop" @click.self="closeEdit">
-      <section
-        class="edit-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-checkin-title"
-      >
-        <header class="edit-modal__head">
-          <div>
-            <h2 id="edit-checkin-title" class="edit-modal__title">修改签到记录</h2>
-            <p class="edit-modal__subtitle">{{ editingRecord.name }} · {{ editingRecord.employeeId }}</p>
-          </div>
-          <button
-            type="button"
-            class="edit-modal__close"
-            aria-label="关闭"
-            :disabled="savingRecord"
-            @click="closeEdit"
-          >
-            <Close />
-          </button>
-        </header>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="editingRecord" class="edit-modal-backdrop" @click.self="closeEdit">
+        <section
+          class="edit-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-checkin-title"
+        >
+          <header class="edit-modal__head">
+            <div>
+              <h2 id="edit-checkin-title" class="edit-modal__title">修改签到记录</h2>
+              <p class="edit-modal__subtitle">{{ editingRecord.name }} · {{ editingRecord.employeeId }}</p>
+            </div>
+            <button
+              type="button"
+              class="edit-modal__close"
+              aria-label="关闭"
+              :disabled="savingRecord"
+              @click="closeEdit"
+            >
+              <Close />
+            </button>
+          </header>
 
-        <form class="edit-form" @submit.prevent="saveRecord">
-          <label class="edit-field">
-            <span>签到日期</span>
-            <input v-model="editForm.checkinDate" type="date" required />
-          </label>
-          <label class="edit-field">
-            <span>签到状态</span>
-            <select v-model="editForm.status" required>
-              <option value="1">正常</option>
-              <option value="2">迟到</option>
-              <option value="3">未签到</option>
-              <option value="4">早退</option>
-            </select>
-          </label>
-          <label class="edit-field">
-            <span>签到时间</span>
-            <input v-model="editForm.checkInTime" type="time" step="1" />
-          </label>
-          <label class="edit-field">
-            <span>签退时间</span>
-            <input v-model="editForm.checkOutTime" type="time" step="1" />
-          </label>
-          <p class="edit-form__hint">签到或签退时间留空时，将清除对应时间。</p>
-          <footer class="edit-modal__actions">
-            <button type="button" class="edit-btn edit-btn--secondary" :disabled="savingRecord" @click="closeEdit">
-              取消
-            </button>
-            <button type="submit" class="edit-btn edit-btn--primary" :disabled="savingRecord">
-              {{ savingRecord ? '正在保存…' : '保存修改' }}
-            </button>
-          </footer>
-        </form>
-      </section>
-    </div>
+          <form class="edit-form" @submit.prevent="saveRecord">
+            <label class="edit-field">
+              <span>签到日期</span>
+              <input v-model="editForm.checkinDate" type="date" required />
+            </label>
+            <label class="edit-field">
+              <span>签到状态</span>
+              <select v-model="editForm.status" required>
+                <option value="1">正常</option>
+                <option value="2">迟到</option>
+                <option value="3">未签到</option>
+                <option value="4">早退</option>
+              </select>
+            </label>
+            <label class="edit-field">
+              <span>签到时间</span>
+              <input v-model="editForm.checkInTime" type="time" step="1" />
+            </label>
+            <label class="edit-field">
+              <span>签退时间</span>
+              <input v-model="editForm.checkOutTime" type="time" step="1" />
+            </label>
+            <p class="edit-form__hint">签到或签退时间留空时，将清除对应时间。</p>
+            <footer class="edit-modal__actions">
+              <button type="button" class="edit-btn edit-btn--secondary" :disabled="savingRecord" @click="closeEdit">
+                取消
+              </button>
+              <button type="submit" class="edit-btn edit-btn--primary" :disabled="savingRecord">
+                {{ savingRecord ? '正在保存…' : '保存修改' }}
+              </button>
+            </footer>
+          </form>
+        </section>
+      </div>
+    </transition>
 
   </div>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.edit-modal')
 import { onMounted } from 'vue';
 import { Close, Download, EditPen } from '@element-plus/icons-vue';
 import { adminStore, loadCheckins } from '../../adminStore.js';
@@ -241,7 +249,6 @@ import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import AdminDetailModal from '../../components/AdminDetailModal.vue';
-
 const localDate = () => {
   const date = new Date();
   const pad = (value) => String(value).padStart(2, '0');

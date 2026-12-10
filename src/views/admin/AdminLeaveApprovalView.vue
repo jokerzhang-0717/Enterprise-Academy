@@ -149,90 +149,94 @@
     />
 
     <Teleport to="body">
-      <div v-if="reasonDetail" class="reason-modal" @click.self="closeReason">
-        <div class="reason-dialog" role="dialog" aria-modal="true" aria-labelledby="reason-dialog-title">
-          <div class="reason-dialog-head">
-            <div>
-              <h3 id="reason-dialog-title" class="reason-dialog-title">请假事由</h3>
-              <p class="reason-dialog-sub">
-                {{ reasonDetail.applicant }} · {{ reasonDetail.department }} · {{ reasonDetail.employeeId }}
-              </p>
+      <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <div v-if="reasonDetail" class="reason-modal" @click.self="closeReason">
+          <div class="reason-dialog" role="dialog" aria-modal="true" aria-labelledby="reason-dialog-title">
+            <div class="reason-dialog-head">
+              <div>
+                <h3 id="reason-dialog-title" class="reason-dialog-title">请假事由</h3>
+                <p class="reason-dialog-sub">
+                  {{ reasonDetail.applicant }} · {{ reasonDetail.department }} · {{ reasonDetail.employeeId }}
+                </p>
+              </div>
+              <button class="reason-dialog-close" aria-label="关闭" @click="closeReason">✕</button>
             </div>
-            <button class="reason-dialog-close" aria-label="关闭" @click="closeReason">✕</button>
-          </div>
-          <div class="reason-dialog-body">
-            <div class="reason-dialog-meta">
-              <span class="type-chip">{{ reasonDetail.type }}</span>
-              <span class="reason-dialog-time">{{ reasonDetail.timeRange }} · {{ reasonDetail.days }} 天</span>
-              <span class="status-pill" :class="`status-pill--${reasonDetail.status}`">
-                {{ statusLabel(reasonDetail.status) }}
-              </span>
+            <div class="reason-dialog-body">
+              <div class="reason-dialog-meta">
+                <span class="type-chip">{{ reasonDetail.type }}</span>
+                <span class="reason-dialog-time">{{ reasonDetail.timeRange }} · {{ reasonDetail.days }} 天</span>
+                <span class="status-pill" :class="`status-pill--${reasonDetail.status}`">
+                  {{ statusLabel(reasonDetail.status) }}
+                </span>
+              </div>
+              <p class="reason-dialog-text">{{ reasonDetail.reason }}</p>
+              <div v-if="reasonDetail.status === 'rejected'" class="reason-dialog-reject">
+                <span class="reason-dialog-reject-label">驳回理由</span>
+                <p class="reason-dialog-reject-text">{{ reasonDetail.approveRemark || '未填写驳回理由' }}</p>
+              </div>
+              <p class="reason-dialog-foot">提交时间：{{ reasonDetail.submittedTime }}</p>
             </div>
-            <p class="reason-dialog-text">{{ reasonDetail.reason }}</p>
-            <div v-if="reasonDetail.status === 'rejected'" class="reason-dialog-reject">
-              <span class="reason-dialog-reject-label">驳回理由</span>
-              <p class="reason-dialog-reject-text">{{ reasonDetail.approveRemark || '未填写驳回理由' }}</p>
+            <div class="reason-dialog-actions">
+              <button type="button" class="reason-dialog-btn" @click="closeReason">关闭</button>
             </div>
-            <p class="reason-dialog-foot">提交时间：{{ reasonDetail.submittedTime }}</p>
-          </div>
-          <div class="reason-dialog-actions">
-            <button type="button" class="reason-dialog-btn" @click="closeReason">关闭</button>
           </div>
         </div>
-      </div>
+      </transition>
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="rejectTarget" class="reason-modal" @click.self="closeReject">
-        <div class="reason-dialog" role="dialog" aria-modal="true" aria-labelledby="reject-dialog-title">
-          <div class="reason-dialog-head">
-            <div>
-              <h3 id="reject-dialog-title" class="reason-dialog-title">填写驳回理由</h3>
-              <p class="reason-dialog-sub">
-                {{ rejectTarget.applicant }} · {{ rejectTarget.department }} · {{ rejectTarget.employeeId }}
-              </p>
+      <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <div v-if="rejectTarget" class="reason-modal" @click.self="closeReject">
+          <div class="reason-dialog" role="dialog" aria-modal="true" aria-labelledby="reject-dialog-title">
+            <div class="reason-dialog-head">
+              <div>
+                <h3 id="reject-dialog-title" class="reason-dialog-title">填写驳回理由</h3>
+                <p class="reason-dialog-sub">
+                  {{ rejectTarget.applicant }} · {{ rejectTarget.department }} · {{ rejectTarget.employeeId }}
+                </p>
+              </div>
+              <button class="reason-dialog-close" aria-label="关闭" @click="closeReject">✕</button>
             </div>
-            <button class="reason-dialog-close" aria-label="关闭" @click="closeReject">✕</button>
-          </div>
-          <div class="reason-dialog-body">
-            <div class="reason-dialog-meta">
-              <span class="type-chip">{{ rejectTarget.type }}</span>
-              <span class="reason-dialog-time">{{ rejectTarget.timeRange }} · {{ rejectTarget.days }} 天</span>
+            <div class="reason-dialog-body">
+              <div class="reason-dialog-meta">
+                <span class="type-chip">{{ rejectTarget.type }}</span>
+                <span class="reason-dialog-time">{{ rejectTarget.timeRange }} · {{ rejectTarget.days }} 天</span>
+              </div>
+              <p class="reason-dialog-text">{{ rejectTarget.reason }}</p>
+              <label class="reject-field" for="reject-remark">
+                驳回理由 <span class="reject-required">*</span>
+              </label>
+              <textarea
+                id="reject-remark"
+                v-model.trim="rejectRemark"
+                class="reject-textarea"
+                :class="rejectError ? 'is-error' : ''"
+                rows="4"
+                maxlength="200"
+                placeholder="请填写驳回理由，学员将在请假记录中看到"
+                :aria-invalid="Boolean(rejectError)"
+                aria-describedby="reject-remark-error"
+                @input="rejectError = ''"
+              ></textarea>
+              <div class="reject-field-foot">
+                <p v-if="rejectError" id="reject-remark-error" class="reject-error">{{ rejectError }}</p>
+                <span class="reject-count">{{ rejectRemark.length }}/200</span>
+              </div>
             </div>
-            <p class="reason-dialog-text">{{ rejectTarget.reason }}</p>
-            <label class="reject-field" for="reject-remark">
-              驳回理由 <span class="reject-required">*</span>
-            </label>
-            <textarea
-              id="reject-remark"
-              v-model.trim="rejectRemark"
-              class="reject-textarea"
-              :class="rejectError ? 'is-error' : ''"
-              rows="4"
-              maxlength="200"
-              placeholder="请填写驳回理由，学员将在请假记录中看到"
-              :aria-invalid="Boolean(rejectError)"
-              aria-describedby="reject-remark-error"
-              @input="rejectError = ''"
-            ></textarea>
-            <div class="reject-field-foot">
-              <p v-if="rejectError" id="reject-remark-error" class="reject-error">{{ rejectError }}</p>
-              <span class="reject-count">{{ rejectRemark.length }}/200</span>
+            <div class="reason-dialog-actions">
+              <button type="button" class="reason-dialog-btn" @click="closeReject">取消</button>
+              <button
+                type="button"
+                class="reason-dialog-btn reason-dialog-btn--danger"
+                :disabled="rejectSubmitting"
+                @click="submitReject"
+              >
+                {{ rejectSubmitting ? '提交中…' : '确认驳回' }}
+              </button>
             </div>
-          </div>
-          <div class="reason-dialog-actions">
-            <button type="button" class="reason-dialog-btn" @click="closeReject">取消</button>
-            <button
-              type="button"
-              class="reason-dialog-btn reason-dialog-btn--danger"
-              :disabled="rejectSubmitting"
-              @click="submitReject"
-            >
-              {{ rejectSubmitting ? '提交中…' : '确认驳回' }}
-            </button>
           </div>
         </div>
-      </div>
+      </transition>
     </Teleport>
 
   </div>
@@ -240,6 +244,10 @@
 
 <script setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.reason-dialog')
 import { Close } from '@element-plus/icons-vue';
 import { adminStore, loadLeaves } from '../../adminStore.js';
 import { approveAdminLeave } from '../../api/index.js';
@@ -248,7 +256,6 @@ import { useConfirm } from '../../composables/useConfirm.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 
 const requests = computed(() => adminStore.leaves);

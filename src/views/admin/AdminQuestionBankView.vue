@@ -120,187 +120,191 @@
       :jumpable="totalPages > 5"
     />
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ readonlyView ? '查看题目' : (editingId ? '编辑题目' : '新增题目') }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <p v-if="readonlyView" class="modal-note">
-          该考试已发布或已有作答，试卷题目已锁定：此处仅可查看题干、选项、答案与解析。
-        </p>
-        <form class="modal-body" :class="{ 'modal-body--readonly': readonlyView }" @submit.prevent="saveQ">
-          <label class="field">
-            <span class="field-label">题型</span>
-            <select v-model="form.type" class="field-input" @change="switchType">
-              <option v-for="t in qTypeOptions" :key="t.id" :value="t.id">{{ t.label }}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">分值</span>
-            <input v-model.number="form.score" type="number" min="1" class="field-input" />
-            <span class="field-hint">单选 2 · 多选 4 · 判断 2 · 应用题 8</span>
-          </label>
-          <label class="field">
-            <span class="field-label-row">
-              <span class="field-label">题干</span>
-              <span v-if="stemHasCode" class="stem-switch">
-                <button
-                  type="button"
-                  class="stem-switch__btn"
-                  :class="{ 'is-active': stemMode === 'preview' }"
-                  @click="stemMode = 'preview'"
-                >代码预览</button>
-                <button
-                  type="button"
-                  class="stem-switch__btn"
-                  :class="{ 'is-active': stemMode === 'edit' }"
-                  @click="stemMode = 'edit'"
-                >编辑原文</button>
-              </span>
-            </span>
-            <textarea
-              v-if="!stemHasCode || stemMode === 'edit'"
-              v-model.trim="form.title"
-              rows="3"
-              class="field-input field-textarea"
-              :class="{ 'field-textarea--code': stemHasCode }"
-              placeholder="请输入题目内容，含代码时可用 ``` 包起来，或直接整行粘贴代码"
-            ></textarea>
-            <CodeText v-else class="stem-preview" :text="form.title" />
-            <span v-if="stemHasCode" class="field-hint">
-              {{ stemMode === 'preview' ? '当前按代码块显示（等宽、着色、保留缩进）；需要改内容点「编辑原文」' : '检测到代码：切到「代码预览」看最终显示效果' }}
-            </span>
-          </label>
-          <template v-if="needOptions">
-            <div v-for="opt in form.options" :key="opt.key" class="field">
-              <span class="field-label">选项 {{ opt.key }}</span>
-              <input
-                v-model.trim="opt.text"
-                type="text"
-                class="field-input"
-                :disabled="form.type === 'judgment'"
-                :placeholder="`选项 ${opt.key} 内容`"
-              />
-            </div>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ readonlyView ? '查看题目' : (editingId ? '编辑题目' : '新增题目') }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <p v-if="readonlyView" class="modal-note">
+            该考试已发布或已有作答，试卷题目已锁定：此处仅可查看题干、选项、答案与解析。
+          </p>
+          <form class="modal-body" :class="{ 'modal-body--readonly': readonlyView }" @submit.prevent="saveQ">
             <label class="field">
-              <span class="field-label">答案</span>
-              <input
-                v-if="form.type === 'multiple'"
-                v-model.trim="form.answer"
-                type="text"
-                class="field-input mono"
-                placeholder="多选题答案,如 ABD"
-              />
-              <select v-else v-model="form.answer" class="field-input">
-                <option value="" disabled>请选择正确答案</option>
-                <option v-for="opt in form.options" :key="opt.key" :value="opt.key">{{ opt.key }} · {{ opt.text }}</option>
+              <span class="field-label">题型</span>
+              <select v-model="form.type" class="field-input" @change="switchType">
+                <option v-for="t in qTypeOptions" :key="t.id" :value="t.id">{{ t.label }}</option>
               </select>
             </label>
-          </template>
-          <template v-else>
             <label class="field">
-              <span class="field-label">参考答案</span>
-              <textarea
-                v-model.trim="form.referenceAnswer"
-                rows="4"
-                class="field-input field-textarea"
-                placeholder="请填写应用题参考答案，作为人工阅卷依据"
-              ></textarea>
-              <span class="field-hint">人工阅卷时展示给评分管理员，学员答题明细不展示</span>
+              <span class="field-label">分值</span>
+              <input v-model.number="form.score" type="number" min="1" class="field-input" />
+              <span class="field-hint">单选 2 · 多选 4 · 判断 2 · 应用题 8</span>
             </label>
             <label class="field">
-              <span class="field-label">解析</span>
+              <span class="field-label-row">
+                <span class="field-label">题干</span>
+                <span v-if="stemHasCode" class="stem-switch">
+                  <button
+                    type="button"
+                    class="stem-switch__btn"
+                    :class="{ 'is-active': stemMode === 'preview' }"
+                    @click="stemMode = 'preview'"
+                  >代码预览</button>
+                  <button
+                    type="button"
+                    class="stem-switch__btn"
+                    :class="{ 'is-active': stemMode === 'edit' }"
+                    @click="stemMode = 'edit'"
+                  >编辑原文</button>
+                </span>
+              </span>
               <textarea
-                v-model.trim="form.analysis"
+                v-if="!stemHasCode || stemMode === 'edit'"
+                v-model.trim="form.title"
                 rows="3"
                 class="field-input field-textarea"
-                placeholder="请填写答题要点与解析（可选）"
+                :class="{ 'field-textarea--code': stemHasCode }"
+                placeholder="请输入题目内容，含代码时可用 ``` 包起来，或直接整行粘贴代码"
               ></textarea>
+              <CodeText v-else class="stem-preview" :text="form.title" />
+              <span v-if="stemHasCode" class="field-hint">
+                {{ stemMode === 'preview' ? '当前按代码块显示（等宽、着色、保留缩进）；需要改内容点「编辑原文」' : '检测到代码：切到「代码预览」看最终显示效果' }}
+              </span>
             </label>
-          </template>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">{{ readonlyView ? '关闭' : '取消' }}</button>
-            <button v-if="!readonlyView" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <div v-if="importModalOpen" class="modal-backdrop" @click.self="closeImportModal">
-      <div class="modal modal--import">
-        <div class="modal-head">
-          <h2 class="modal-title">批量导入题目</h2>
-          <button type="button" class="modal-close" @click="closeImportModal"><Close /></button>
-        </div>
-        <div class="modal-body import-body">
-          <p class="import-scope-hint">
-            导入后统一进入题库，组卷时在「考试管理」中勾选入卷；同一道题可被多场考试复用。
-          </p>
-
-          <div class="field">
-            <div class="field-label-row">
-              <span class="field-label">题目内容 (JSON 或文本格式)</span>
-              <div class="field-helper-btns">
-                <button type="button" class="link-btn" @click="fillSampleJSON">填入示例 JSON</button>
-                <button type="button" class="link-btn" @click="fillSampleText">填入示例纯文本</button>
+            <template v-if="needOptions">
+              <div v-for="opt in form.options" :key="opt.key" class="field">
+                <span class="field-label">选项 {{ opt.key }}</span>
+                <input
+                  v-model.trim="opt.text"
+                  type="text"
+                  class="field-input"
+                  :disabled="form.type === 'judgment'"
+                  :placeholder="`选项 ${opt.key} 内容`"
+                />
               </div>
+              <label class="field">
+                <span class="field-label">答案</span>
+                <input
+                  v-if="form.type === 'multiple'"
+                  v-model.trim="form.answer"
+                  type="text"
+                  class="field-input mono"
+                  placeholder="多选题答案,如 ABD"
+                />
+                <select v-else v-model="form.answer" class="field-input">
+                  <option value="" disabled>请选择正确答案</option>
+                  <option v-for="opt in form.options" :key="opt.key" :value="opt.key">{{ opt.key }} · {{ opt.text }}</option>
+                </select>
+              </label>
+            </template>
+            <template v-else>
+              <label class="field">
+                <span class="field-label">参考答案</span>
+                <textarea
+                  v-model.trim="form.referenceAnswer"
+                  rows="4"
+                  class="field-input field-textarea"
+                  placeholder="请填写应用题参考答案，作为人工阅卷依据"
+                ></textarea>
+                <span class="field-hint">人工阅卷时展示给评分管理员，学员答题明细不展示</span>
+              </label>
+              <label class="field">
+                <span class="field-label">解析</span>
+                <textarea
+                  v-model.trim="form.analysis"
+                  rows="3"
+                  class="field-input field-textarea"
+                  placeholder="请填写答题要点与解析（可选）"
+                ></textarea>
+              </label>
+            </template>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">{{ readonlyView ? '关闭' : '取消' }}</button>
+              <button v-if="!readonlyView" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
             </div>
-            <textarea
-              v-model="importRawText"
-              rows="7"
-              class="field-input field-textarea mono-input"
-              placeholder="在此粘贴题目 JSON 数组，或按格式编写的题目文本..."
-              @input="parseQuestions"
-            ></textarea>
-          </div>
-
-          <div class="file-drop-area" @click="triggerImportFile">
-            <input
-              ref="importFileInputRef"
-              type="file"
-              accept=".json,.txt"
-              style="display: none"
-              @change="handleImportFile"
-            />
-            <Upload class="file-drop-icon" />
-            <span class="file-drop-text">点击上传本地 .json 或 .txt 题库文件进行快速解析</span>
-          </div>
-
-          <div v-if="parsedList.length" class="parsed-preview">
-            <div class="parsed-status-badge">
-              ✓ 已成功解析 {{ parsedList.length }} 道题目
-            </div>
-            <div class="parsed-list">
-              <div v-for="(item, idx) in parsedList.slice(0, 3)" :key="idx" class="parsed-item">
-                <span class="parsed-item-type">{{ item.typeLabel }}</span>
-                <span class="parsed-item-title">{{ item.title }}</span>
-                <span class="parsed-item-score">{{ item.score }}分</span>
-              </div>
-              <div v-if="parsedList.length > 3" class="parsed-more">
-                ... 还有 {{ parsedList.length - 3 }} 道题目
-              </div>
-            </div>
-          </div>
-          <p v-else-if="importRawText.trim()" class="form-error">
-            未检测到合规题目数据，请检查格式或点击上方「填入示例」参考。
-          </p>
-
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeImportModal">取消</button>
-            <button
-              type="button"
-              class="btn btn--primary"
-              :disabled="!parsedList.length || importing"
-              @click="confirmImport"
-            >
-              {{ importing ? '导入中…' : `确认导入 (${parsedList.length} 题)` }}
-            </button>
-          </div>
+          </form>
         </div>
       </div>
-    </div>
+    </transition>
+
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="importModalOpen" class="modal-backdrop" @click.self="closeImportModal">
+        <div class="modal modal--import">
+          <div class="modal-head">
+            <h2 class="modal-title">批量导入题目</h2>
+            <button type="button" class="modal-close" @click="closeImportModal"><Close /></button>
+          </div>
+          <div class="modal-body import-body">
+            <p class="import-scope-hint">
+              导入后统一进入题库，组卷时在「考试管理」中勾选入卷；同一道题可被多场考试复用。
+            </p>
+
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label">题目内容 (JSON 或文本格式)</span>
+                <div class="field-helper-btns">
+                  <button type="button" class="link-btn" @click="fillSampleJSON">填入示例 JSON</button>
+                  <button type="button" class="link-btn" @click="fillSampleText">填入示例纯文本</button>
+                </div>
+              </div>
+              <textarea
+                v-model="importRawText"
+                rows="7"
+                class="field-input field-textarea mono-input"
+                placeholder="在此粘贴题目 JSON 数组，或按格式编写的题目文本..."
+                @input="parseQuestions"
+              ></textarea>
+            </div>
+
+            <div class="file-drop-area" @click="triggerImportFile">
+              <input
+                ref="importFileInputRef"
+                type="file"
+                accept=".json,.txt"
+                style="display: none"
+                @change="handleImportFile"
+              />
+              <Upload class="file-drop-icon" />
+              <span class="file-drop-text">点击上传本地 .json 或 .txt 题库文件进行快速解析</span>
+            </div>
+
+            <div v-if="parsedList.length" class="parsed-preview">
+              <div class="parsed-status-badge">
+                ✓ 已成功解析 {{ parsedList.length }} 道题目
+              </div>
+              <div class="parsed-list">
+                <div v-for="(item, idx) in parsedList.slice(0, 3)" :key="idx" class="parsed-item">
+                  <span class="parsed-item-type">{{ item.typeLabel }}</span>
+                  <span class="parsed-item-title">{{ item.title }}</span>
+                  <span class="parsed-item-score">{{ item.score }}分</span>
+                </div>
+                <div v-if="parsedList.length > 3" class="parsed-more">
+                  ... 还有 {{ parsedList.length - 3 }} 道题目
+                </div>
+              </div>
+            </div>
+            <p v-else-if="importRawText.trim()" class="form-error">
+              未检测到合规题目数据，请检查格式或点击上方「填入示例」参考。
+            </p>
+
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeImportModal">取消</button>
+              <button
+                type="button"
+                class="btn btn--primary"
+                :disabled="!parsedList.length || importing"
+                @click="confirmImport"
+              >
+                {{ importing ? '导入中…' : `确认导入 (${parsedList.length} 题)` }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -319,6 +323,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close, Upload, Refresh } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
 import {
@@ -338,7 +346,6 @@ import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import CodeText from '../../components/CodeText.vue';
 import { looksLikeCode } from '../../utils/codeText.js';
-
 const { show: showToast } = useToast();
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();

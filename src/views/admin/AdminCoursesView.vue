@@ -111,160 +111,162 @@
       :total-pages="totalPages"
     />
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑课程' : '新增课程' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveCourse">
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑课程' : '新增课程' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <form class="modal-body" @submit.prevent="saveCourse">
 
-          <div class="section-block">
-            <div class="section-header">
-              <span class="section-dot"></span>
-              <span class="section-title">基础信息</span>
-            </div>
-            <div class="section-fields">
-              <label class="field">
-                <span class="field-label">课程名称</span>
-                <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入课程名称" />
-              </label>
-              <label class="field">
-                <span class="field-label">课程代号 *（MinIO 存储目录名，可用中文，如 Java零基础）</span>
-                <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="中英文、数字、下划线或短横线，如 Java入门" />
-              </label>
-              <div class="field-row">
+            <div class="section-block">
+              <div class="section-header">
+                <span class="section-dot"></span>
+                <span class="section-title">基础信息</span>
+              </div>
+              <div class="section-fields">
                 <label class="field">
-                  <span class="field-label">所属分类</span>
-                  <input
-                    v-model.trim="form.categoryLabel"
-                    list="course-category-options"
-                    type="text"
-                    class="field-input"
-                    placeholder="选择或输入分类，如 Java 开发 / AI 开发"
-                  />
-                  <datalist id="course-category-options">
-                    <option v-for="label in categoryLabelOptions" :key="label" :value="label"></option>
-                  </datalist>
+                  <span class="field-label">课程名称</span>
+                  <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入课程名称" />
                 </label>
                 <label class="field">
-                  <span class="field-label">主讲讲师</span>
-                  <input v-model.trim="form.instructorName" type="text" class="field-input" placeholder="讲师姓名" />
+                  <span class="field-label">课程代号 *（MinIO 存储目录名，可用中文，如 Java零基础）</span>
+                  <input v-model.trim="form.courseCode" type="text" class="field-input" placeholder="中英文、数字、下划线或短横线，如 Java入门" />
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span class="field-label">所属分类</span>
+                    <input
+                      v-model.trim="form.categoryLabel"
+                      list="course-category-options"
+                      type="text"
+                      class="field-input"
+                      placeholder="选择或输入分类，如 Java 开发 / AI 开发"
+                    />
+                    <datalist id="course-category-options">
+                      <option v-for="label in categoryLabelOptions" :key="label" :value="label"></option>
+                    </datalist>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">主讲讲师</span>
+                    <input v-model.trim="form.instructorName" type="text" class="field-input" placeholder="讲师姓名" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span class="field-label">课程简介</span>
+                  <textarea v-model.trim="form.summary" rows="3" class="field-input field-textarea" placeholder="一句话描述课程内容，让学员快速了解学习收获"></textarea>
                 </label>
               </div>
-              <label class="field">
-                <span class="field-label">课程简介</span>
-                <textarea v-model.trim="form.summary" rows="3" class="field-input field-textarea" placeholder="一句话描述课程内容，让学员快速了解学习收获"></textarea>
-              </label>
-            </div>
-          </div>
-
-          <div class="section-block">
-            <div class="section-header">
-              <span class="section-dot section-dot--blue"></span>
-              <span class="section-title">课程封面</span>
-            </div>
-            <div class="cover-section">
-              <label
-                class="cover-hero"
-                :class="{ 'cover-hero--empty': !form.thumbnail }"
-                :title="form.thumbnail ? '点击更换封面' : '点击上传封面'"
-              >
-                <input type="file" accept="image/*" class="file-input-hidden" @change="handleCoverUpload" />
-                <img v-if="form.thumbnail" :src="form.thumbnail" alt="课程封面" class="cover-hero-img" />
-                <span v-if="form.thumbnail" class="cover-hero-overlay">{{ uploadingCover ? '上传中…' : '更换封面' }}</span>
-                <span v-else class="cover-hero-empty">
-                  <span class="cover-empty-icon">🖼</span>
-                  <span class="cover-empty-title">{{ uploadingCover ? '封面上传中…' : '点击上传封面' }}</span>
-                  <span class="cover-empty-hint">建议 16:9 尺寸 · JPG / PNG · 不超过 5MB</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div
-            class="section-block syllabus-dropzone"
-            :class="{ 'is-dragover': dragOver }"
-            @dragenter.prevent="dragOver = true"
-            @dragover.prevent="dragOver = true"
-            @dragleave.prevent="onDragLeave"
-            @drop.prevent="handleDrop"
-          >
-            <div class="section-header">
-              <span class="section-dot section-dot--green"></span>
-              <span class="section-title">分集列表</span>
-              <span class="section-badge">{{ lessonCount }} 集</span>
-              <label v-if="flatLessons.length" class="syl-select-all">
-                <input
-                  type="checkbox"
-                  class="checkbox"
-                  :checked="allLessonsSelected"
-                  @change="toggleSelectAll"
-                />
-                全选
-              </label>
-              <button
-                v-if="selectedLessonIds.length"
-                type="button"
-                class="btn btn--small syl-batch-del"
-                @click="removeSelectedLessons"
-              >
-                <Delete class="del-lesson-icon" /> 删除所选（{{ selectedLessonIds.length }}）
-              </button>
             </div>
 
-            <p v-if="loadingDetail" class="video-empty">正在读取分集列表…</p>
-            <div v-else-if="flatLessons.length" class="syl-editor">
-              <div v-for="item in flatLessons" :key="item.lesson.id" class="syl-episode">
-                <input
-                  type="checkbox"
-                  class="checkbox syl-pick"
-                  :checked="selectedLessonIds.includes(item.lesson.id)"
-                  @change="toggleLessonSelected(item.lesson.id)"
-                />
-                <span class="syl-lesson-no">P{{ item.no }}</span>
-                <input
-                  v-model.trim="item.lesson.name"
-                  type="text"
-                  class="field-input syl-lesson-name"
-                  placeholder="分集标题，如：第1章-入门篇-01-初始Java"
-                />
-                <span v-if="item.lesson.duration" class="syl-episode-dur">{{ item.lesson.duration }}</span>
-                <label class="upload-btn upload-btn--video upload-btn--sm">
-                  <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleLessonFile(item.lesson, $event)" />
-                  <span>↑</span> {{ isLessonUploading(item.lesson) ? '上传中…' : (item.lesson.url ? '替换视频' : '上传视频') }}
+            <div class="section-block">
+              <div class="section-header">
+                <span class="section-dot section-dot--blue"></span>
+                <span class="section-title">课程封面</span>
+              </div>
+              <div class="cover-section">
+                <label
+                  class="cover-hero"
+                  :class="{ 'cover-hero--empty': !form.thumbnail }"
+                  :title="form.thumbnail ? '点击更换封面' : '点击上传封面'"
+                >
+                  <input type="file" accept="image/*" class="file-input-hidden" @change="handleCoverUpload" />
+                  <img v-if="form.thumbnail" :src="form.thumbnail" alt="课程封面" class="cover-hero-img" />
+                  <span v-if="form.thumbnail" class="cover-hero-overlay">{{ uploadingCover ? '上传中…' : '更换封面' }}</span>
+                  <span v-else class="cover-hero-empty">
+                    <span class="cover-empty-icon">🖼</span>
+                    <span class="cover-empty-title">{{ uploadingCover ? '封面上传中…' : '点击上传封面' }}</span>
+                    <span class="cover-empty-hint">建议 16:9 尺寸 · JPG / PNG · 不超过 5MB</span>
+                  </span>
                 </label>
-                <button type="button" class="del-lesson-btn" title="删除这一集" @click="removeEpisode(item)">
-                  <Delete class="del-lesson-icon" /> 删除
+              </div>
+            </div>
+
+            <div
+              class="section-block syllabus-dropzone"
+              :class="{ 'is-dragover': dragOver }"
+              @dragenter.prevent="dragOver = true"
+              @dragover.prevent="dragOver = true"
+              @dragleave.prevent="onDragLeave"
+              @drop.prevent="handleDrop"
+            >
+              <div class="section-header">
+                <span class="section-dot section-dot--green"></span>
+                <span class="section-title">分集列表</span>
+                <span class="section-badge">{{ lessonCount }} 集</span>
+                <label v-if="flatLessons.length" class="syl-select-all">
+                  <input
+                    type="checkbox"
+                    class="checkbox"
+                    :checked="allLessonsSelected"
+                    @change="toggleSelectAll"
+                  />
+                  全选
+                </label>
+                <button
+                  v-if="selectedLessonIds.length"
+                  type="button"
+                  class="btn btn--small syl-batch-del"
+                  @click="removeSelectedLessons"
+                >
+                  <Delete class="del-lesson-icon" /> 删除所选（{{ selectedLessonIds.length }}）
                 </button>
               </div>
-            </div>
-            <p v-else class="video-empty">还没有分集，点「批量上传视频」多选文件，或直接把视频拖到这里。</p>
 
-            <div class="syl-actions">
-              <label class="btn btn--primary btn--small batch-upload-btn" :class="{ 'is-busy': batchUploading }">
-                <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleBatchFiles" />
-                <span>⇪</span> {{ batchUploading ? '批量上传中…' : '批量上传视频（可多选）' }}
-              </label>
-              <button type="button" class="btn btn--ghost btn--small" @click="addEpisode">＋ 添加分集</button>
-              <span class="syl-hint">也可把多个视频直接拖进此区域；按文件名排序生成 P1 / P2 / P3…</span>
-            </div>
-            <div v-if="dragOver" class="syl-drop-hint">松开即可添加并上传多个视频</div>
-          </div>
+              <p v-if="loadingDetail" class="video-empty">正在读取分集列表…</p>
+              <div v-else-if="flatLessons.length" class="syl-editor">
+                <div v-for="item in flatLessons" :key="item.lesson.id" class="syl-episode">
+                  <input
+                    type="checkbox"
+                    class="checkbox syl-pick"
+                    :checked="selectedLessonIds.includes(item.lesson.id)"
+                    @change="toggleLessonSelected(item.lesson.id)"
+                  />
+                  <span class="syl-lesson-no">P{{ item.no }}</span>
+                  <input
+                    v-model.trim="item.lesson.name"
+                    type="text"
+                    class="field-input syl-lesson-name"
+                    placeholder="分集标题，如：第1章-入门篇-01-初始Java"
+                  />
+                  <span v-if="item.lesson.duration" class="syl-episode-dur">{{ item.lesson.duration }}</span>
+                  <label class="upload-btn upload-btn--video upload-btn--sm">
+                    <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleLessonFile(item.lesson, $event)" />
+                    <span>↑</span> {{ isLessonUploading(item.lesson) ? '上传中…' : (item.lesson.url ? '替换视频' : '上传视频') }}
+                  </label>
+                  <button type="button" class="del-lesson-btn" title="删除这一集" @click="removeEpisode(item)">
+                    <Delete class="del-lesson-icon" /> 删除
+                  </button>
+                </div>
+              </div>
+              <p v-else class="video-empty">还没有分集，点「批量上传视频」多选文件，或直接把视频拖到这里。</p>
 
-          <label v-if="!editingId" class="check-row">
-            <input v-model="form.published" type="checkbox" class="checkbox" />
-            <span>创建后立即上架</span>
-          </label>
-          <p v-else class="form-hint">上架与下架请用列表中的开关切换，保存不会改动课程状态。</p>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving || loadingDetail">{{ loadingDetail ? '目录加载中…' : (saving ? '保存中…' : (editingId ? '保存修改' : '创建课程')) }}</button>
-          </div>
-        </form>
+              <div class="syl-actions">
+                <label class="btn btn--primary btn--small batch-upload-btn" :class="{ 'is-busy': batchUploading }">
+                  <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleBatchFiles" />
+                  <span>⇪</span> {{ batchUploading ? '批量上传中…' : '批量上传视频（可多选）' }}
+                </label>
+                <button type="button" class="btn btn--ghost btn--small" @click="addEpisode">＋ 添加分集</button>
+                <span class="syl-hint">也可把多个视频直接拖进此区域；按文件名排序生成 P1 / P2 / P3…</span>
+              </div>
+              <div v-if="dragOver" class="syl-drop-hint">松开即可添加并上传多个视频</div>
+            </div>
+
+            <label v-if="!editingId" class="check-row">
+              <input v-model="form.published" type="checkbox" class="checkbox" />
+              <span>创建后立即上架</span>
+            </label>
+            <p v-else class="form-hint">上架与下架请用列表中的开关切换，保存不会改动课程状态。</p>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="saving || loadingDetail">{{ loadingDetail ? '目录加载中…' : (saving ? '保存中…' : (editingId ? '保存修改' : '创建课程')) }}</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -283,6 +285,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
 import { adminStore, loadCourses } from '../../adminStore.js';
 import {
@@ -306,7 +312,6 @@ import { useConfirm } from '../../composables/useConfirm.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 
 const courses = adminStore.courses;

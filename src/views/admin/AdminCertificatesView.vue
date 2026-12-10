@@ -145,94 +145,98 @@
       :total-pages="totalPages"
     />
 
-    <AdminDetailModal
-      v-if="detailCert"
-      title="证书详情"
-      :subtitle="`${detailCert.holder} · ${detailCert.employeeId}`"
-      :tags="[statusLabel(detailCert.status)]"
-      :rows="[
-        { label: '证书名称', value: detailCert.title, wide: true },
-        { label: '分类', value: categoryLabel(detailCert.category) },
-        { label: '证书编号', value: detailCert.serialNumber, wide: true },
-        { label: '颁发机构', value: detailCert.issueOrg },
-        { label: '颁发日期', value: detailCert.issueDate },
-        { label: '有效期', value: detailCert.validity },
-        { label: '当前状态', value: statusLabel(detailCert.status) }
-      ]"
-      @close="detailCert = null"
-    />
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <AdminDetailModal
+        v-if="detailCert"
+        title="证书详情"
+        :subtitle="`${detailCert.holder} · ${detailCert.employeeId}`"
+        :tags="[statusLabel(detailCert.status)]"
+        :rows="[
+          { label: '证书名称', value: detailCert.title, wide: true },
+          { label: '分类', value: categoryLabel(detailCert.category) },
+          { label: '证书编号', value: detailCert.serialNumber, wide: true },
+          { label: '颁发机构', value: detailCert.issueOrg },
+          { label: '颁发日期', value: detailCert.issueDate },
+          { label: '有效期', value: detailCert.validity },
+          { label: '当前状态', value: statusLabel(detailCert.status) }
+        ]"
+        @close="detailCert = null"
+      />
+    </transition>
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑证书' : '发放证书' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveIssue">
-          <label class="field">
-            <span class="field-label">持证人</span>
-            <select v-model="form.learnerId" class="field-input">
-              <option value="" disabled>请选择学员</option>
-              <option
-                v-for="learner in learnerOptions"
-                :key="learner.id"
-                :value="learner.numericId ?? learner.id"
-                :disabled="learner.disabled"
-              >
-                {{ learner.name }} ({{ learner.employeeId }} · {{ learner.department }})
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">证书名称</span>
-            <input v-model.trim="form.title" type="text" class="field-input" placeholder="如 Kubernetes 云原生容器编排认证" />
-          </label>
-          <label class="field">
-            <span class="field-label">证书分类</span>
-            <input
-              v-model.trim="form.category"
-              type="text"
-              class="field-input"
-              list="certificate-category-options"
-              placeholder="输入分类名称，或选择已有分类"
-              required
-            />
-            <datalist id="certificate-category-options">
-              <option
-                v-for="category in availableCategories"
-                :key="category"
-                :value="category"
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑证书' : '发放证书' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <form class="modal-body" @submit.prevent="saveIssue">
+            <label class="field">
+              <span class="field-label">持证人</span>
+              <select v-model="form.learnerId" class="field-input">
+                <option value="" disabled>请选择学员</option>
+                <option
+                  v-for="learner in learnerOptions"
+                  :key="learner.id"
+                  :value="learner.numericId ?? learner.id"
+                  :disabled="learner.disabled"
+                >
+                  {{ learner.name }} ({{ learner.employeeId }} · {{ learner.department }})
+                </option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">证书名称</span>
+              <input v-model.trim="form.title" type="text" class="field-input" placeholder="如 Kubernetes 云原生容器编排认证" />
+            </label>
+            <label class="field">
+              <span class="field-label">证书分类</span>
+              <input
+                v-model.trim="form.category"
+                type="text"
+                class="field-input"
+                list="certificate-category-options"
+                placeholder="输入分类名称，或选择已有分类"
+                required
               />
-            </datalist>
-          </label>
-          <div class="field-row">
+              <datalist id="certificate-category-options">
+                <option
+                  v-for="category in availableCategories"
+                  :key="category"
+                  :value="category"
+                />
+              </datalist>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">颁发机构</span>
+                <input v-model.trim="form.issueOrg" type="text" class="field-input" placeholder="如 企业技术委员会" />
+              </label>
+              <label class="field">
+                <span class="field-label">有效期</span>
+                <input v-model.trim="form.validity" type="text" class="field-input" placeholder="如 长期有效 / 24 个月" />
+              </label>
+            </div>
             <label class="field">
-              <span class="field-label">颁发机构</span>
-              <input v-model.trim="form.issueOrg" type="text" class="field-input" placeholder="如 企业技术委员会" />
+              <span class="field-label">证书说明</span>
+              <textarea v-model.trim="form.description" class="field-input field-textarea" rows="3" placeholder="填写证书对应的考核或能力说明" />
             </label>
             <label class="field">
-              <span class="field-label">有效期</span>
-              <input v-model.trim="form.validity" type="text" class="field-input" placeholder="如 长期有效 / 24 个月" />
+              <span class="field-label">证书权益</span>
+              <textarea v-model.trim="form.privilegeText" class="field-input field-textarea" rows="2" placeholder="填写实际授予的权益；没有则留空" />
             </label>
-          </div>
-          <label class="field">
-            <span class="field-label">证书说明</span>
-            <textarea v-model.trim="form.description" class="field-input field-textarea" rows="3" placeholder="填写证书对应的考核或能力说明" />
-          </label>
-          <label class="field">
-            <span class="field-label">证书权益</span>
-            <textarea v-model.trim="form.privilegeText" class="field-input field-textarea" rows="2" placeholder="填写实际授予的权益；没有则留空" />
-          </label>
-          <p v-if="editingId" class="form-hint">证书编号保持不变:{{ form.serialNumber }}</p>
-          <p v-else class="form-hint">证书防伪编号由服务端在发放时自动生成</p>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '提交中…' : (editingId ? '保存修改' : '确认发放') }}</button>
-          </div>
-        </form>
+            <p v-if="editingId" class="form-hint">证书编号保持不变:{{ form.serialNumber }}</p>
+            <p v-else class="form-hint">证书防伪编号由服务端在发放时自动生成</p>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '提交中…' : (editingId ? '保存修改' : '确认发放') }}</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -251,6 +255,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
 import { adminStore, loadCertificates } from '../../adminStore.js';
 import {
@@ -268,7 +276,6 @@ import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import AdminDetailModal from '../../components/AdminDetailModal.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 
 const certificates = computed(() => adminStore.certificates);

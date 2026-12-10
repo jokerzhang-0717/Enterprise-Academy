@@ -66,51 +66,55 @@
       :total-pages="totalPages"
     />
 
-    <AdminDetailModal
-      v-if="detailNotice"
-      title="公告详情"
-      :subtitle="detailNotice.title"
-      :tags="detailTags"
-      :rows="[
-        { label: '发布人', value: detailNotice.author },
-        { label: '发布时间', value: detailNotice.publishTime }
-      ]"
-      :sections="[{ label: '公告内容', text: detailNotice.content }]"
-      @close="detailNotice = null"
-    />
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <AdminDetailModal
+        v-if="detailNotice"
+        title="公告详情"
+        :subtitle="detailNotice.title"
+        :tags="detailTags"
+        :rows="[
+          { label: '发布人', value: detailNotice.author },
+          { label: '发布时间', value: detailNotice.publishTime }
+        ]"
+        :sections="[{ label: '公告内容', text: detailNotice.content }]"
+        @close="detailNotice = null"
+      />
+    </transition>
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑公告' : '撰写公告' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveDraft(false)">
-          <label class="field">
-            <span class="field-label">公告标题</span>
-            <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入公告标题" />
-          </label>
-          <label class="field">
-            <span class="field-label">公告内容</span>
-            <textarea
-              v-model.trim="form.content"
-              rows="5"
-              class="field-input field-textarea"
-              placeholder="请输入公告正文..."
-            ></textarea>
-          </label>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button v-if="editingId" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : '保存修改' }}</button>
-            <template v-else>
-              <button type="button" class="btn btn--ghost" :disabled="saving" @click="saveDraft(false)">{{ saving ? '提交中…' : '存为草稿' }}</button>
-              <button type="button" class="btn btn--primary" :disabled="saving" @click="saveDraft(true)">{{ saving ? '提交中…' : '立即发布' }}</button>
-            </template>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑公告' : '撰写公告' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
           </div>
-        </form>
+          <form class="modal-body" @submit.prevent="saveDraft(false)">
+            <label class="field">
+              <span class="field-label">公告标题</span>
+              <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入公告标题" />
+            </label>
+            <label class="field">
+              <span class="field-label">公告内容</span>
+              <textarea
+                v-model.trim="form.content"
+                rows="5"
+                class="field-input field-textarea"
+                placeholder="请输入公告正文..."
+              ></textarea>
+            </label>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button v-if="editingId" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : '保存修改' }}</button>
+              <template v-else>
+                <button type="button" class="btn btn--ghost" :disabled="saving" @click="saveDraft(false)">{{ saving ? '提交中…' : '存为草稿' }}</button>
+                <button type="button" class="btn btn--primary" :disabled="saving" @click="saveDraft(true)">{{ saving ? '提交中…' : '立即发布' }}</button>
+              </template>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -129,6 +133,10 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close } from '@element-plus/icons-vue';
 import { adminStore, loadAnnouncements } from '../../adminStore.js';
 import {
@@ -144,7 +152,6 @@ import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import AdminDetailModal from '../../components/AdminDetailModal.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 
 const announcements = computed(() => adminStore.announcements);

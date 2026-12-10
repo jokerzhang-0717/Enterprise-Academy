@@ -124,92 +124,96 @@
       :total-pages="totalPages"
     />
 
-    <div v-if="detailModalOpen" class="modal-backdrop" @click.self="detailModalOpen = false">
-      <div class="modal modal--detail">
-        <div class="modal-head">
-          <h2 class="modal-title">部门详细资料</h2>
-          <button type="button" class="modal-close" @click="detailModalOpen = false"><Close /></button>
-        </div>
-        <div v-if="selectedDept" class="modal-body detail-body">
-          <div class="detail-header-card">
-            <div class="detail-avatar">{{ selectedDept.name.charAt(0) }}</div>
-            <div class="detail-main">
-              <div class="detail-name-row">
-                <h3 class="detail-name">{{ selectedDept.name }}</h3>
-                <span class="status-pill" :class="selectedDept.status === 'active' ? 'status-pill--on' : 'status-pill--off'">
-                  {{ selectedDept.status === 'active' ? '正常启用' : '已停用' }}
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="detailModalOpen" class="modal-backdrop" @click.self="detailModalOpen = false">
+        <div class="modal modal--detail">
+          <div class="modal-head">
+            <h2 class="modal-title">部门详细资料</h2>
+            <button type="button" class="modal-close" @click="detailModalOpen = false"><Close /></button>
+          </div>
+          <div v-if="selectedDept" class="modal-body detail-body">
+            <div class="detail-header-card">
+              <div class="detail-avatar">{{ selectedDept.name.charAt(0) }}</div>
+              <div class="detail-main">
+                <div class="detail-name-row">
+                  <h3 class="detail-name">{{ selectedDept.name }}</h3>
+                  <span class="status-pill" :class="selectedDept.status === 'active' ? 'status-pill--on' : 'status-pill--off'">
+                    {{ selectedDept.status === 'active' ? '正常启用' : '已停用' }}
+                  </span>
+                </div>
+                <p class="detail-meta">部门编号：{{ selectedDept.id }} · 负责人：{{ selectedDept.manager }}</p>
+              </div>
+            </div>
+
+            <div class="detail-grid">
+              <div class="detail-stat-card">
+                <span class="detail-stat-label">在编人数</span>
+                <span class="detail-stat-val">{{ selectedDept.learners }} 人</span>
+              </div>
+              <div class="detail-stat-card">
+                <span class="detail-stat-label">部门负责人</span>
+                <span class="detail-stat-val">{{ selectedDept.manager }}</span>
+              </div>
+              <div class="detail-stat-card">
+                <span class="detail-stat-label">运行状态</span>
+                <span class="detail-stat-val" :class="selectedDept.status === 'active' ? 'text-green' : 'text-slate'">
+                  {{ selectedDept.status === 'active' ? '正常运营中' : '已暂停运营' }}
                 </span>
               </div>
-              <p class="detail-meta">部门编号：{{ selectedDept.id }} · 负责人：{{ selectedDept.manager }}</p>
             </div>
-          </div>
 
-          <div class="detail-grid">
-            <div class="detail-stat-card">
-              <span class="detail-stat-label">在编人数</span>
-              <span class="detail-stat-val">{{ selectedDept.learners }} 人</span>
+            <div class="detail-section">
+              <div class="detail-section-label">部门简介与职责范围</div>
+              <div class="detail-desc-box">{{ selectedDept.desc || '该部门暂无详细职责简介说明。' }}</div>
             </div>
-            <div class="detail-stat-card">
-              <span class="detail-stat-label">部门负责人</span>
-              <span class="detail-stat-val">{{ selectedDept.manager }}</span>
-            </div>
-            <div class="detail-stat-card">
-              <span class="detail-stat-label">运行状态</span>
-              <span class="detail-stat-val" :class="selectedDept.status === 'active' ? 'text-green' : 'text-slate'">
-                {{ selectedDept.status === 'active' ? '正常运营中' : '已暂停运营' }}
-              </span>
-            </div>
-          </div>
 
-          <div class="detail-section">
-            <div class="detail-section-label">部门简介与职责范围</div>
-            <div class="detail-desc-box">{{ selectedDept.desc || '该部门暂无详细职责简介说明。' }}</div>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="detailModalOpen = false">关闭</button>
-            <button type="button" class="btn btn--primary" @click="openEditFromDetail">编辑此部门</button>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="detailModalOpen = false">关闭</button>
+              <button type="button" class="btn btn--primary" @click="openEditFromDetail">编辑此部门</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </transition>
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑部门' : '新增部门' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑部门' : '新增部门' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <form class="modal-body" @submit.prevent="saveDept">
+            <label class="field">
+              <span class="field-label">部门名称</span>
+              <input v-model.trim="form.name" type="text" class="field-input" placeholder="如 数据智能部" />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">负责人</span>
+                <input v-model.trim="form.manager" type="text" class="field-input" placeholder="负责人姓名" />
+              </label>
+              <label class="field">
+                <span class="field-label">状态</span>
+                <select v-model="form.status" class="field-input">
+                  <option value="active">启用</option>
+                  <option value="inactive">停用</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">部门简介</span>
+              <textarea v-model.trim="form.desc" rows="3" class="field-input field-textarea" placeholder="一句话描述部门职责"></textarea>
+            </label>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建部门') }}</button>
+            </div>
+          </form>
         </div>
-        <form class="modal-body" @submit.prevent="saveDept">
-          <label class="field">
-            <span class="field-label">部门名称</span>
-            <input v-model.trim="form.name" type="text" class="field-input" placeholder="如 数据智能部" />
-          </label>
-          <div class="field-row">
-            <label class="field">
-              <span class="field-label">负责人</span>
-              <input v-model.trim="form.manager" type="text" class="field-input" placeholder="负责人姓名" />
-            </label>
-            <label class="field">
-              <span class="field-label">状态</span>
-              <select v-model="form.status" class="field-input">
-                <option value="active">启用</option>
-                <option value="inactive">停用</option>
-              </select>
-            </label>
-          </div>
-          <label class="field">
-            <span class="field-label">部门简介</span>
-            <textarea v-model.trim="form.desc" rows="3" class="field-input field-textarea" placeholder="一句话描述部门职责"></textarea>
-          </label>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建部门') }}</button>
-          </div>
-        </form>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -228,6 +232,10 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close, CircleClose, CircleCheck } from '@element-plus/icons-vue';
 import { adminStore, loadDepartments } from '../../adminStore.js';
 import {
@@ -241,7 +249,6 @@ import { useConfirm } from '../../composables/useConfirm.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const departments = adminStore.departments;
 
 const { show: showToast } = useToast();

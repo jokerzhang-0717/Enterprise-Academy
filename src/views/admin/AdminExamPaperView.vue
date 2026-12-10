@@ -197,100 +197,106 @@
       </aside>
     </div>
 
-    <!-- 自动抽题：按题型数量从公共题库随机组卷，抽完自动保存 -->
-    <div v-if="autoOpen" class="modal-backdrop" @click.self="autoOpen = false">
-      <div class="modal modal--auto">
-        <div class="modal-head">
-          <h2 class="modal-title">自动抽题</h2>
-          <button type="button" class="modal-close" @click="autoOpen = false"><Close /></button>
-        </div>
-        <div class="modal-body">
-          <p class="auto-note">
-            从公共题库随机抽题，会替换当前卷面的全部题目；抽满 100 分自动停止，不足时按题型分值补齐。
-          </p>
-          <div class="auto-grid">
-            <label v-for="field in autoFields" :key="field.key" class="auto-field">
-              <span class="auto-label">{{ field.label }}</span>
-              <input
-                v-model.number="autoForm[field.key]"
-                type="number"
-                min="0"
-                class="auto-input"
-                :aria-label="field.label"
-              />
-              <span class="auto-hint">{{ field.hint }}</span>
-            </label>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="autoOpen" class="modal-backdrop" @click.self="autoOpen = false">
+        <div class="modal modal--auto">
+          <div class="modal-head">
+            <h2 class="modal-title">自动抽题</h2>
+            <button type="button" class="modal-close" @click="autoOpen = false"><Close /></button>
           </div>
-          <p class="auto-summary">
-            预计 {{ autoEstimate.count }} 道 · 合计 {{ autoEstimate.score }} 分
-            <span v-if="autoEstimate.score > 100" class="auto-warn">超出 100 分，请减少数量</span>
-            <span v-else-if="autoEstimate.score < 100" class="auto-warn">
-              不足 100 分时会自动补客观题
-            </span>
-          </p>
-          <p v-if="autoError" class="form-error">{{ autoError }}</p>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn--ghost" @click="autoOpen = false">取消</button>
-          <button
-            type="button"
-            class="btn btn--primary"
-            :disabled="autoRunning || autoEstimate.count === 0 || autoEstimate.score > 100"
-            @click="runAuto"
-          >{{ autoRunning ? '抽题中…' : '开始抽题' }}</button>
+          <div class="modal-body">
+            <p class="auto-note">
+              从公共题库随机抽题，会替换当前卷面的全部题目；抽满 100 分自动停止，不足时按题型分值补齐。
+            </p>
+            <div class="auto-grid">
+              <label v-for="field in autoFields" :key="field.key" class="auto-field">
+                <span class="auto-label">{{ field.label }}</span>
+                <input
+                  v-model.number="autoForm[field.key]"
+                  type="number"
+                  min="0"
+                  class="auto-input"
+                  :aria-label="field.label"
+                />
+                <span class="auto-hint">{{ field.hint }}</span>
+              </label>
+            </div>
+            <p class="auto-summary">
+              预计 {{ autoEstimate.count }} 道 · 合计 {{ autoEstimate.score }} 分
+              <span v-if="autoEstimate.score > 100" class="auto-warn">超出 100 分，请减少数量</span>
+              <span v-else-if="autoEstimate.score < 100" class="auto-warn">
+                不足 100 分时会自动补客观题
+              </span>
+            </p>
+            <p v-if="autoError" class="form-error">{{ autoError }}</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn--ghost" @click="autoOpen = false">取消</button>
+            <button
+              type="button"
+              class="btn btn--primary"
+              :disabled="autoRunning || autoEstimate.count === 0 || autoEstimate.score > 100"
+              @click="runAuto"
+            >{{ autoRunning ? '抽题中…' : '开始抽题' }}</button>
+          </div>
         </div>
       </div>
-    </div>
+    </transition>
 
-    <!-- 点题目卡片查看完整题干、选项、答案与解析 -->
-    <div v-if="preview" class="modal-backdrop" @click.self="preview = null">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">题目详情</h2>
-          <button type="button" class="modal-close" @click="preview = null"><Close /></button>
-        </div>
-        <div class="modal-body">
-          <div class="preview-meta">
-            <span class="type-chip" :class="`type-chip--${preview.type}`">{{ preview.typeLabel }}</span>
-            <span class="score-chip">{{ preview.score }} 分</span>
-            <span v-if="isAdded(preview)" class="preview-flag">已在本卷</span>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="preview" class="modal-backdrop" @click.self="preview = null">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">题目详情</h2>
+            <button type="button" class="modal-close" @click="preview = null"><Close /></button>
           </div>
-          <CodeText class="preview-title" :text="preview.title" />
-          <ul v-if="(preview.options || []).length" class="preview-options">
-            <li
-              v-for="option in preview.options"
-              :key="option.key"
-              class="preview-option"
-              :class="{ 'preview-option--answer': isCorrectOption(preview, option) }"
-            >
-              <span class="preview-key">{{ option.key }}</span>
-              <span class="preview-text">{{ option.text }}</span>
-            </li>
-          </ul>
-          <p v-if="preview.referenceAnswer" class="preview-block">
-            <span class="preview-label">参考答案</span>{{ preview.referenceAnswer }}
-          </p>
-          <p v-if="preview.analysis" class="preview-block">
-            <span class="preview-label">解析</span>{{ preview.analysis }}
-          </p>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn--ghost" @click="preview = null">关闭</button>
-          <button
-            v-if="!locked"
-            type="button"
-            class="btn btn--primary"
-            :disabled="preview.score > remaining && !isAdded(preview)"
-            @click="toggleQuestion(preview)"
-          >{{ isAdded(preview) ? '从本卷移除' : '加入本卷' }}</button>
+          <div class="modal-body">
+            <div class="preview-meta">
+              <span class="type-chip" :class="`type-chip--${preview.type}`">{{ preview.typeLabel }}</span>
+              <span class="score-chip">{{ preview.score }} 分</span>
+              <span v-if="isAdded(preview)" class="preview-flag">已在本卷</span>
+            </div>
+            <CodeText class="preview-title" :text="preview.title" />
+            <ul v-if="(preview.options || []).length" class="preview-options">
+              <li
+                v-for="option in preview.options"
+                :key="option.key"
+                class="preview-option"
+                :class="{ 'preview-option--answer': isCorrectOption(preview, option) }"
+              >
+                <span class="preview-key">{{ option.key }}</span>
+                <span class="preview-text">{{ option.text }}</span>
+              </li>
+            </ul>
+            <p v-if="preview.referenceAnswer" class="preview-block">
+              <span class="preview-label">参考答案</span>{{ preview.referenceAnswer }}
+            </p>
+            <p v-if="preview.analysis" class="preview-block">
+              <span class="preview-label">解析</span>{{ preview.analysis }}
+            </p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn--ghost" @click="preview = null">关闭</button>
+            <button
+              v-if="!locked"
+              type="button"
+              class="btn btn--primary"
+              :disabled="preview.score > remaining && !isAdded(preview)"
+              @click="toggleQuestion(preview)"
+            >{{ isAdded(preview) ? '从本卷移除' : '加入本卷' }}</button>
+          </div>
         </div>
       </div>
-    </div>
+    </transition>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { useRoute, useRouter } from 'vue-router';
 import { Search, Refresh, Close, Check, Plus } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions } from '../../adminStore.js';
@@ -299,7 +305,6 @@ import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import CodeText from '../../components/CodeText.vue';
-
 const route = useRoute();
 const router = useRouter();
 const { show: showToast } = useToast();

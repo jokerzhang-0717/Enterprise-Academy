@@ -135,58 +135,60 @@
       </div>
     </section>
 
-    <div v-if="detail" class="modal-backdrop" @click.self="closeDetail">
-      <div class="modal eval-detail">
-        <div class="modal-head">
-          <h2 class="modal-title">评价详情</h2>
-          <button type="button" class="modal-close" aria-label="关闭" @click="closeDetail"><Close /></button>
-        </div>
-        <div class="modal-body">
-          <div class="detail-user">
-            <span class="cell-avatar detail-avatar">{{ (detail.userName || '?').slice(0, 1) }}</span>
-            <div class="eval-user-text">
-              <span class="detail-name">{{ detail.userName || '未知学员' }}</span>
-              <span class="cell-meta">{{ detail.employeeNo }}<template v-if="detail.department"> · {{ detail.department }}</template></span>
-            </div>
-            <span class="detail-stars" :title="`${detail.rating} 星`">
-              <Star
-                v-for="n in 5"
-                :key="n"
-                class="detail-star"
-                :class="{ 'detail-star--on': n <= detail.rating }"
-              />
-            </span>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="detail" class="modal-backdrop" @click.self="closeDetail">
+        <div class="modal eval-detail">
+          <div class="modal-head">
+            <h2 class="modal-title">评价详情</h2>
+            <button type="button" class="modal-close" aria-label="关闭" @click="closeDetail"><Close /></button>
           </div>
-          <dl class="detail-grid">
-            <div class="detail-row">
-              <dt>课程</dt>
-              <dd>{{ detail.courseTitle }}</dd>
+          <div class="modal-body">
+            <div class="detail-user">
+              <span class="cell-avatar detail-avatar">{{ (detail.userName || '?').slice(0, 1) }}</span>
+              <div class="eval-user-text">
+                <span class="detail-name">{{ detail.userName || '未知学员' }}</span>
+                <span class="cell-meta">{{ detail.employeeNo }}<template v-if="detail.department"> · {{ detail.department }}</template></span>
+              </div>
+              <span class="detail-stars" :title="`${detail.rating} 星`">
+                <Star
+                  v-for="n in 5"
+                  :key="n"
+                  class="detail-star"
+                  :class="{ 'detail-star--on': n <= detail.rating }"
+                />
+              </span>
             </div>
-            <div class="detail-row">
-              <dt>提交时间</dt>
-              <dd>{{ detail.createdAt }}</dd>
+            <dl class="detail-grid">
+              <div class="detail-row">
+                <dt>课程</dt>
+                <dd>{{ detail.courseTitle }}</dd>
+              </div>
+              <div class="detail-row">
+                <dt>提交时间</dt>
+                <dd>{{ detail.createdAt }}</dd>
+              </div>
+              <div class="detail-row">
+                <dt>最近修改</dt>
+                <dd>{{ detail.updatedAt || detail.createdAt }}</dd>
+              </div>
+            </dl>
+            <div class="detail-block">
+              <span class="detail-label">评价内容</span>
+              <p class="detail-text">{{ detail.content }}</p>
             </div>
-            <div class="detail-row">
-              <dt>最近修改</dt>
-              <dd>{{ detail.updatedAt || detail.createdAt }}</dd>
+            <div class="detail-block">
+              <span class="detail-label">改进建议</span>
+              <p v-if="detail.suggestion" class="detail-text">{{ detail.suggestion }}</p>
+              <p v-else class="detail-text detail-text--empty">学员未填写改进建议</p>
             </div>
-          </dl>
-          <div class="detail-block">
-            <span class="detail-label">评价内容</span>
-            <p class="detail-text">{{ detail.content }}</p>
-          </div>
-          <div class="detail-block">
-            <span class="detail-label">改进建议</span>
-            <p v-if="detail.suggestion" class="detail-text">{{ detail.suggestion }}</p>
-            <p v-else class="detail-text detail-text--empty">学员未填写改进建议</p>
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost eval-detail-delete" @click="removeFromDetail">删除评价</button>
-            <button type="button" class="btn btn--primary" @click="closeDetail">关闭</button>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost eval-detail-delete" @click="removeFromDetail">删除评价</button>
+              <button type="button" class="btn btn--primary" @click="closeDetail">关闭</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="removing"
@@ -206,6 +208,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { ChatDotSquare, Close, Star } from '@element-plus/icons-vue';
 import { Trash2 } from 'lucide-vue-next';
 import AdminPager from '../../components/AdminPager.vue';

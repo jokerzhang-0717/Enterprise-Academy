@@ -129,120 +129,128 @@
       :total-pages="totalPages"
     />
 
-    <div v-if="quickStatusExam" class="modal-backdrop" @click.self="closeQuickStatus">
-      <div class="modal modal--quick-status">
-        <div class="modal-head">
-          <h2 class="modal-title">调整考试状态</h2>
-          <button type="button" class="modal-close" @click="closeQuickStatus"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveQuickStatus">
-          <p class="quick-status-title">{{ quickStatusExam.title }}</p>
-          <label class="field">
-            <span class="field-label">考试状态</span>
-            <select v-model.number="quickStatus" class="field-input">
-              <option v-for="state in examStatusOptions" :key="state.value" :value="state.value">
-                {{ state.label }}
-              </option>
-            </select>
-          </label>
-          <p v-if="quickStatusError" class="form-error">{{ quickStatusError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeQuickStatus">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="quickStatusSaving">
-              {{ quickStatusSaving ? '保存中…' : '保存状态' }}
-            </button>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="quickStatusExam" class="modal-backdrop" @click.self="closeQuickStatus">
+        <div class="modal modal--quick-status">
+          <div class="modal-head">
+            <h2 class="modal-title">调整考试状态</h2>
+            <button type="button" class="modal-close" @click="closeQuickStatus"><Close /></button>
           </div>
-        </form>
-      </div>
-    </div>
-
-    <AdminDetailModal
-      v-if="detailExam"
-      title="考试详情"
-      :subtitle="detailExam.title"
-      :tags="[stateLabel(detailExam.state), `${questionCount(detailExam.id)} 道题`]"
-      :rows="[
-        { label: '组织方', value: detailExam.organizer },
-        { label: '考试时间', value: detailExam.timeWindow, wide: true },
-        { label: '考试时长', value: `${detailExam.durationMinutes} 分钟` },
-        { label: '题目数量', value: `${questionCount(detailExam.id)} 道` },
-        { label: '试卷满分', value: `${detailExam.totalScore} 分` },
-        { label: '当前状态', value: stateLabel(detailExam.state) }
-      ]"
-      @close="detailExam = null"
-    />
-
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal modal--exam-editor">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑考试' : '新建考试' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveExam">
-          <label class="field">
-            <span class="field-label">考试名称</span>
-            <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入考试名称" />
-          </label>
-          <label class="field">
-            <span class="field-label">组织方</span>
-            <input v-model.trim="form.organizer" type="text" class="field-input" placeholder="如 技术合规部" />
-          </label>
-          <label v-if="editingId" class="field">
-            <span class="field-label">考试状态</span>
-            <select v-model.number="form.status" class="field-input">
-              <option v-for="state in examStatusOptions" :key="state.value" :value="state.value">
-                {{ state.label }}
-              </option>
-            </select>
-          </label>
-
-          <div class="field">
-            <span class="field-label">考试日期</span>
-            <input v-model="form.examDate" type="date" class="field-input" />
-          </div>
-          <div class="field-row">
+          <form class="modal-body" @submit.prevent="saveQuickStatus">
+            <p class="quick-status-title">{{ quickStatusExam.title }}</p>
             <label class="field">
-              <span class="field-label">开始时间</span>
-              <input v-model="form.startTime" type="time" class="field-input" />
+              <span class="field-label">考试状态</span>
+              <select v-model.number="quickStatus" class="field-input">
+                <option v-for="state in examStatusOptions" :key="state.value" :value="state.value">
+                  {{ state.label }}
+                </option>
+              </select>
             </label>
-            <label class="field">
-              <span class="field-label">结束时间</span>
-              <input v-model="form.endTime" type="time" class="field-input" />
-            </label>
-          </div>
-          <div class="window-preview">
-            <span class="window-preview-label">时间窗</span>
-            <span class="window-preview-value">{{ timeWindowPreview }}</span>
-            <span class="window-preview-duration">时长 {{ durationMinutes }} 分钟</span>
-          </div>
-
-          <div class="paper-entry">
-            <div class="paper-entry-info">
-              <strong>试卷组卷</strong>
-              <span v-if="editingId">已选 {{ questionCount(editingId) }} 道题 · 在独立页面选题更清晰</span>
-              <span v-else>点「创建考试」后会直接进入组卷页选题（题目挂在试卷下，所以需要先建卷）</span>
+            <p v-if="quickStatusError" class="form-error">{{ quickStatusError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeQuickStatus">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="quickStatusSaving">
+                {{ quickStatusSaving ? '保存中…' : '保存状态' }}
+              </button>
             </div>
-            <button
-              v-if="editingId"
-              type="button"
-              class="btn btn--secondary btn--sm"
-              @click="goPaperById(editingId)"
-            >进入组卷</button>
-          </div>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建考试') }}</button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
-    </div>
+    </transition>
 
-    <AdminGradingModal
-      v-if="gradingExam"
-      :exam="gradingExam"
-      @close="gradingExam = null"
-    />
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <AdminDetailModal
+        v-if="detailExam"
+        title="考试详情"
+        :subtitle="detailExam.title"
+        :tags="[stateLabel(detailExam.state), `${questionCount(detailExam.id)} 道题`]"
+        :rows="[
+          { label: '组织方', value: detailExam.organizer },
+          { label: '考试时间', value: detailExam.timeWindow, wide: true },
+          { label: '考试时长', value: `${detailExam.durationMinutes} 分钟` },
+          { label: '题目数量', value: `${questionCount(detailExam.id)} 道` },
+          { label: '试卷满分', value: `${detailExam.totalScore} 分` },
+          { label: '当前状态', value: stateLabel(detailExam.state) }
+        ]"
+        @close="detailExam = null"
+      />
+    </transition>
+
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal modal--exam-editor">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑考试' : '新建考试' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <form class="modal-body" @submit.prevent="saveExam">
+            <label class="field">
+              <span class="field-label">考试名称</span>
+              <input v-model.trim="form.title" type="text" class="field-input" placeholder="请输入考试名称" />
+            </label>
+            <label class="field">
+              <span class="field-label">组织方</span>
+              <input v-model.trim="form.organizer" type="text" class="field-input" placeholder="如 技术合规部" />
+            </label>
+            <label v-if="editingId" class="field">
+              <span class="field-label">考试状态</span>
+              <select v-model.number="form.status" class="field-input">
+                <option v-for="state in examStatusOptions" :key="state.value" :value="state.value">
+                  {{ state.label }}
+                </option>
+              </select>
+            </label>
+
+            <div class="field">
+              <span class="field-label">考试日期</span>
+              <input v-model="form.examDate" type="date" class="field-input" />
+            </div>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">开始时间</span>
+                <input v-model="form.startTime" type="time" class="field-input" />
+              </label>
+              <label class="field">
+                <span class="field-label">结束时间</span>
+                <input v-model="form.endTime" type="time" class="field-input" />
+              </label>
+            </div>
+            <div class="window-preview">
+              <span class="window-preview-label">时间窗</span>
+              <span class="window-preview-value">{{ timeWindowPreview }}</span>
+              <span class="window-preview-duration">时长 {{ durationMinutes }} 分钟</span>
+            </div>
+
+            <div class="paper-entry">
+              <div class="paper-entry-info">
+                <strong>试卷组卷</strong>
+                <span v-if="editingId">已选 {{ questionCount(editingId) }} 道题 · 在独立页面选题更清晰</span>
+                <span v-else>点「创建考试」后会直接进入组卷页选题（题目挂在试卷下，所以需要先建卷）</span>
+              </div>
+              <button
+                v-if="editingId"
+                type="button"
+                class="btn btn--secondary btn--sm"
+                @click="goPaperById(editingId)"
+              >进入组卷</button>
+            </div>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建考试') }}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </transition>
+
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+        <AdminGradingModal
+        v-if="gradingExam"
+        :exam="gradingExam"
+        @close="gradingExam = null"
+      />
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -261,6 +269,10 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { useRouter } from 'vue-router';
 import { Plus, EditPen, Delete, Close, Refresh } from '@element-plus/icons-vue';
 import { adminStore, loadExams, loadQuestions, questionCount } from '../../adminStore.js';
@@ -277,7 +289,6 @@ import AdminPager from '../../components/AdminPager.vue';
 import AdminDetailModal from '../../components/AdminDetailModal.vue';
 import AdminGradingModal from '../../components/AdminGradingModal.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 const router = useRouter();
 

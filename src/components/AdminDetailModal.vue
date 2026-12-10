@@ -1,44 +1,42 @@
 <template>
-  <Teleport to="body">
-    <div class="overlay" @click.self="$emit('close')">
-      <div class="modal" role="dialog" aria-modal="true" :aria-label="title">
-        <div class="modal-head">
-          <div>
-            <h3 class="modal-title">{{ title }}</h3>
-            <p v-if="subtitle" class="modal-subtitle">{{ subtitle }}</p>
-          </div>
-          <button class="close-icon" aria-label="关闭" @click="$emit('close')">✕</button>
+  <div class="overlay" @click.self="$emit('close')">
+    <div class="modal" role="dialog" aria-modal="true" :aria-label="title">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title">{{ title }}</h3>
+          <p v-if="subtitle" class="modal-subtitle">{{ subtitle }}</p>
+        </div>
+        <button class="close-icon" aria-label="关闭" @click="$emit('close')">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div v-if="tags && tags.length" class="tags">
+          <span v-for="(tag, i) in tags" :key="i" class="tag">{{ tag }}</span>
         </div>
 
-        <div class="modal-body">
-          <div v-if="tags && tags.length" class="tags">
-            <span v-for="(tag, i) in tags" :key="i" class="tag">{{ tag }}</span>
-          </div>
-
-          <div v-if="rows && rows.length" class="grid">
-            <div
-              v-for="(row, i) in rows"
-              :key="i"
-              class="item"
-              :class="{ 'item-wide': row.wide }"
-            >
-              <span class="label">{{ row.label }}</span>
-              <span class="value">{{ row.value }}</span>
-            </div>
-          </div>
-
-          <div v-for="(section, i) in sections" :key="`sec-${i}`" class="section">
-            <span class="label">{{ section.label }}</span>
-            <p class="text">{{ section.text }}</p>
+        <div v-if="rows && rows.length" class="grid">
+          <div
+            v-for="(row, i) in rows"
+            :key="i"
+            class="item"
+            :class="{ 'item-wide': row.wide }"
+          >
+            <span class="label">{{ row.label }}</span>
+            <span class="value">{{ row.value }}</span>
           </div>
         </div>
 
-        <div class="modal-actions">
-          <button type="button" class="close-btn" @click="$emit('close')">关闭</button>
+        <div v-for="(section, i) in sections" :key="`sec-${i}`" class="section">
+          <span class="label">{{ section.label }}</span>
+          <p class="text">{{ section.text }}</p>
         </div>
       </div>
+
+      <div class="modal-actions">
+        <button type="button" class="close-btn" @click="$emit('close')">关闭</button>
+      </div>
     </div>
-  </Teleport>
+  </div>
 </template>
 
 <script setup>

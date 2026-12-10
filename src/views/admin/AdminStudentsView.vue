@@ -115,81 +115,83 @@
       :total-pages="totalPages"
     />
 
-    <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title">{{ editingId ? '编辑学员' : '新增学员' }}</h2>
-          <button type="button" class="modal-close" @click="closeModal"><Close /></button>
-        </div>
-        <form class="modal-body" @submit.prevent="saveLearner">
-          <label class="field">
-            <span class="field-label">姓名</span>
-            <input v-model.trim="form.name" type="text" class="field-input" placeholder="请输入姓名" />
-          </label>
-          <label class="field">
-            <span class="field-label">企业工号</span>
-            <input v-model.trim="form.employeeId" type="text" class="field-input mono" placeholder="如 YS-2026001" />
-          </label>
-          <div class="field-row">
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
+        <div class="modal">
+          <div class="modal-head">
+            <h2 class="modal-title">{{ editingId ? '编辑学员' : '新增学员' }}</h2>
+            <button type="button" class="modal-close" @click="closeModal"><Close /></button>
+          </div>
+          <form class="modal-body" @submit.prevent="saveLearner">
             <label class="field">
-              <span class="field-label">部门</span>
-              <select v-model="form.department" class="field-input">
-                <option v-if="!assignableDepts.length" value="">暂无可分配部门</option>
-                <option v-for="dept in assignableDepts" :key="dept" :value="dept">{{ dept }}</option>
+              <span class="field-label">姓名</span>
+              <input v-model.trim="form.name" type="text" class="field-input" placeholder="请输入姓名" />
+            </label>
+            <label class="field">
+              <span class="field-label">企业工号</span>
+              <input v-model.trim="form.employeeId" type="text" class="field-input mono" placeholder="如 YS-2026001" />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">部门</span>
+                <select v-model="form.department" class="field-input">
+                  <option v-if="!assignableDepts.length" value="">暂无可分配部门</option>
+                  <option v-for="dept in assignableDepts" :key="dept" :value="dept">{{ dept }}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">职位</span>
+                <input v-model.trim="form.title" type="text" class="field-input" placeholder="如 高级工程师" />
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">账号状态</span>
+              <select v-model="form.status" class="field-input">
+                <option value="active">正常学习</option>
+                <option value="inactive">停用</option>
               </select>
             </label>
-            <label class="field">
-              <span class="field-label">职位</span>
-              <input v-model.trim="form.title" type="text" class="field-input" placeholder="如 高级工程师" />
-            </label>
-          </div>
-          <label class="field">
-            <span class="field-label">账号状态</span>
-            <select v-model="form.status" class="field-input">
-              <option value="active">正常学习</option>
-              <option value="inactive">停用</option>
-            </select>
-          </label>
-          <div class="field">
-            <span class="field-label">学员头像</span>
-            <input
-              ref="fileInputRef"
-              type="file"
-              accept="image/*"
-              style="display: none"
-              @change="handleAvatarFile"
-            />
-            <div class="avatar-upload-box" @click="triggerFileInput">
-              <div class="avatar-upload-preview">
-                <img v-if="form.avatarUrl" :src="form.avatarUrl" alt="头像预览" class="avatar-upload-img" />
-                <span v-else class="avatar-upload-letter">{{ form.name ? form.name.charAt(0) : '?' }}</span>
-              </div>
-              <div class="avatar-upload-info">
-                <div class="avatar-upload-btn">
-                  <Plus class="upload-btn-icon" />
-                  <span>{{ uploadingAvatar ? '上传中…' : (form.avatarUrl ? '点击更换头像' : '点击上传头像') }}</span>
+            <div class="field">
+              <span class="field-label">学员头像</span>
+              <input
+                ref="fileInputRef"
+                type="file"
+                accept="image/*"
+                style="display: none"
+                @change="handleAvatarFile"
+              />
+              <div class="avatar-upload-box" @click="triggerFileInput">
+                <div class="avatar-upload-preview">
+                  <img v-if="form.avatarUrl" :src="form.avatarUrl" alt="头像预览" class="avatar-upload-img" />
+                  <span v-else class="avatar-upload-letter">{{ form.name ? form.name.charAt(0) : '?' }}</span>
                 </div>
-                <p class="avatar-upload-hint">支持 JPG、PNG、WebP 图片，点击即可选择本地文件</p>
+                <div class="avatar-upload-info">
+                  <div class="avatar-upload-btn">
+                    <Plus class="upload-btn-icon" />
+                    <span>{{ uploadingAvatar ? '上传中…' : (form.avatarUrl ? '点击更换头像' : '点击上传头像') }}</span>
+                  </div>
+                  <p class="avatar-upload-hint">支持 JPG、PNG、WebP 图片，点击即可选择本地文件</p>
+                </div>
+                <button
+                  v-if="form.avatarUrl"
+                  type="button"
+                  class="avatar-clear-btn"
+                  title="清除自定义头像"
+                  @click.stop="form.avatarUrl = ''"
+                >
+                  <Close />
+                </button>
               </div>
-              <button
-                v-if="form.avatarUrl"
-                type="button"
-                class="avatar-clear-btn"
-                title="清除自定义头像"
-                @click.stop="form.avatarUrl = ''"
-              >
-                <Close />
-              </button>
             </div>
-          </div>
-          <p v-if="formError" class="form-error">{{ formError }}</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-            <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建学员') }}</button>
-          </div>
-        </form>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建学员') }}</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </transition>
 
     <ConfirmDialog
       v-if="confirmState"
@@ -204,34 +206,40 @@
     />
 
     <!-- 一次性口令只在创建/重置那一次显示，管理员转达给员工后本人登录会被强制改密 -->
-    <div v-if="tempPasswordDialog" class="modal-backdrop" @click.self="tempPasswordDialog = null">
-      <div class="modal modal--temp">
-        <div class="modal-head">
-          <h2 class="modal-title">一次性登录口令</h2>
-          <button type="button" class="modal-close" @click="tempPasswordDialog = null"><Close /></button>
-        </div>
-        <div class="modal-body">
-          <p class="temp-tip">
-            已为 <strong>{{ tempPasswordDialog.name }}</strong> 生成一次性口令。请把它交给本人，
-            对方首次登录后必须先改成自己的密码才能进入平台。
-          </p>
-          <div class="temp-code-row">
-            <code class="temp-code">{{ tempPasswordDialog.password }}</code>
-            <button type="button" class="btn btn--ghost" @click="copyTempPassword">复制</button>
+    <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
+      <div v-if="tempPasswordDialog" class="modal-backdrop" @click.self="tempPasswordDialog = null">
+        <div class="modal modal--temp">
+          <div class="modal-head">
+            <h2 class="modal-title">一次性登录口令</h2>
+            <button type="button" class="modal-close" @click="tempPasswordDialog = null"><Close /></button>
           </div>
-          <p class="temp-note">离开本窗口后无法再次查看，丢失请重新重置。</p>
-          <div class="modal-actions">
-            <button type="button" class="btn btn--primary" @click="tempPasswordDialog = null">我已记下</button>
+          <div class="modal-body">
+            <p class="temp-tip">
+              已为 <strong>{{ tempPasswordDialog.name }}</strong> 生成一次性口令。请把它交给本人，
+              对方首次登录后必须先改成自己的密码才能进入平台。
+            </p>
+            <div class="temp-code-row">
+              <code class="temp-code">{{ tempPasswordDialog.password }}</code>
+              <button type="button" class="btn btn--ghost" @click="copyTempPassword">复制</button>
+            </div>
+            <p class="temp-note">离开本窗口后无法再次查看，丢失请重新重置。</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn--primary" @click="tempPasswordDialog = null">我已记下</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </transition>
 
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { useModalMorph } from '../../composables/useModalMorph'
+
+const modalMorph = useModalMorph('.modal')
 import { Plus, EditPen, Delete, Close, CircleClose, CircleCheck, Key } from '@element-plus/icons-vue';
 import { adminStore, loadUsers } from '../../adminStore.js';
 import {
@@ -248,7 +256,6 @@ import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-
 const { show: showToast } = useToast();
 
 const learners = computed(() => adminStore.users);
