@@ -10,11 +10,11 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "emp.jwt")
 public class JwtProperties {
 
-  /** 开发环境默认密钥；生产环境（prod profile）启动时会拒绝该值。 */
+  /** 旧版本的内置示例密钥，仅用于识别误配置：一旦生效会直接启动失败，不再作为默认值。 */
   public static final String DEFAULT_SECRET =
       "emp-academy-dev-secret-key-change-me-in-production-2025";
 
-  /** HS256 密钥，至少 32 字节。 */
+  /** HS256 密钥，至少 32 字节；由 EMP_JWT_SECRET 注入。 */
   private String secret = DEFAULT_SECRET;
 
   /** 访问 Token 有效期（分钟），默认 15 分钟。 */

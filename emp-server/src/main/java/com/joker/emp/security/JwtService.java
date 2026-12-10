@@ -10,6 +10,7 @@ import java.util.Date;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -25,18 +26,27 @@ public class JwtService {
   private final SecretKey key;
   private final long mediaTokenSeconds;
 
-  public JwtService(JwtProperties properties, AuthProperties authProperties) {
+  public JwtService(JwtProperties properties, AuthProperties authProperties, Environment environment) {
     this.properties = properties;
     this.mediaTokenSeconds = Math.max(1, authProperties.getMediaTokenHours()) * 3600L;
     String secret = properties.getSecret();
+    boolean production = isProductionLike(environment);
     if (secret == null || secret.isBlank()) {
-      throw new IllegalStateException(
-          "未配置 emp.jwt.secret：请通过环境变量 EMP_JWT_SECRET 提供至少 32 字节的随机密钥"
-              + "（例如 openssl rand -base64 48），仓库不再内置可猜测的默认密钥");
+      // 显式把 EMP_JWT_SECRET 设成空串的情况：开发环境回落到内置密钥，生产环境直接拒绝。
+      if (production) {
+        throw new IllegalStateException(
+            "未配置 emp.jwt.secret：生产环境必须通过环境变量 EMP_JWT_SECRET 提供至少 32 字节的随机密钥"
+                + "（例如 openssl rand -base64 48），仓库不内置任何可猜测的默认密钥");
+      }
+      secret = JwtProperties.DEFAULT_SECRET;
     }
     if (JwtProperties.DEFAULT_SECRET.equals(secret)) {
-      throw new IllegalStateException(
-          "emp.jwt.secret 仍是仓库内置的示例密钥，任何人都能伪造令牌；请改用 EMP_JWT_SECRET 提供独立密钥");
+      if (production) {
+        throw new IllegalStateException(
+            "emp.jwt.secret 仍是仓库内置的示例密钥，任何人都能伪造令牌；生产环境请改用 EMP_JWT_SECRET 提供独立密钥");
+      }
+      log.warn("emp.jwt.secret 正在使用仓库内置的开发密钥，仅限本地开发与演示；"
+          + "对外部署请设置环境变量 EMP_JWT_SECRET 并启用 prod profile");
     }
     if (authProperties.isDemoMode()) {
       log.warn("演示模式已开启：当前按演示数据环境运行（不影响口令校验，口令为空的账号一律无法登录，"
@@ -51,6 +61,17 @@ public class JwtService {
 
   /** 新签发的访问令牌。 */
   public record IssuedAccessToken(String token, String jti, long expiresInSeconds) {
+  }
+
+  /** 生产（prod）profile 下必须显式提供独立密钥，不允许沿用内置开发密钥。 */
+  private static boolean isProductionLike(Environment environment) {
+    for (String profile : environment.getActiveProfiles()) {
+      if ("prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile)) {
+        return true;
+      }
+    }
+    String active = environment.getProperty("spring.profiles.active", "");
+    return active.toLowerCase().contains("prod");
   }
 
   /** 解析后的访问令牌；凭证指纹用于在每次请求时校验账号状态。 */

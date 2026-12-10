@@ -40,9 +40,10 @@ emp:
   cache:
     api-response-ttl: ${API_RESPONSE_CACHE_TTL:1s}
   jwt:
-    # 必须用 EMP_JWT_SECRET 提供至少 32 字节的随机密钥（如 openssl rand -base64 48）；
-    # 仓库不再内置默认密钥，未配置时应用直接启动失败，避免用可猜测密钥签发令牌。
-    secret: ${EMP_JWT_SECRET:}
+    # 本地开发与演示用内置密钥，clone 下来即可直接启动；
+    # 对外部署必须用 EMP_JWT_SECRET 提供至少 32 字节的独立随机密钥（如 openssl rand -base64 48），
+    # 否则在 prod profile 下会直接拒绝启动。
+    secret: ${EMP_JWT_SECRET:emp-academy-dev-secret-key-change-me-in-production-2025}
     # 访问令牌短时效，前端通过 /auth/refresh 自动续期
     expire-minutes: ${EMP_JWT_EXPIRE_MINUTES:15}
     issuer: emp-server
