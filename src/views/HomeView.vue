@@ -330,33 +330,37 @@
       </div>
     </div>
 
-    <div v-if="selectedGuide" class="guide-modal-backdrop" @click.self="closeGuide">
-      <section
-        class="guide-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="guide-modal-title"
-        @keydown.esc="closeGuide"
-      >
-        <button ref="guideModalCloseButton" class="guide-modal-close" aria-label="关闭详情" @click="closeGuide">
-          <X />
-        </button>
-        <span class="guide-modal-step">{{ selectedGuide.step }}</span>
-        <h2 id="guide-modal-title" class="guide-modal-title">{{ selectedGuide.title }}</h2>
-        <p class="guide-modal-intro">{{ selectedGuide.intro }}</p>
-        <div class="guide-modal-sections">
-          <article v-for="section in selectedGuide.sections" :key="section.title" class="guide-detail">
-            <h3>{{ section.title }}</h3>
-            <p>{{ section.description }}</p>
-          </article>
-        </div>
-        <div class="guide-modal-tip">
-          <Lightbulb />
-          <p>{{ selectedGuide.tip }}</p>
-        </div>
-        <button class="guide-modal-done" @click="closeGuide">我知道了</button>
-      </section>
-    </div>
+    <transition :css="false" @enter="animateGuideIn" @leave="animateGuideOut">
+      <div v-if="selectedGuide" class="guide-modal-backdrop" @click.self="closeGuide">
+        <section
+          class="guide-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guide-modal-title"
+          @keydown.esc="closeGuide"
+        >
+          <div class="guide-modal-inner">
+            <button ref="guideModalCloseButton" class="guide-modal-close" aria-label="关闭详情" @click="closeGuide">
+              <X />
+            </button>
+            <span class="guide-modal-step">{{ selectedGuide.step }}</span>
+            <h2 id="guide-modal-title" class="guide-modal-title">{{ selectedGuide.title }}</h2>
+            <p class="guide-modal-intro">{{ selectedGuide.intro }}</p>
+            <div class="guide-modal-sections">
+              <article v-for="section in selectedGuide.sections" :key="section.title" class="guide-detail">
+                <h3>{{ section.title }}</h3>
+                <p>{{ section.description }}</p>
+              </article>
+            </div>
+            <div class="guide-modal-tip">
+              <Lightbulb />
+              <p>{{ selectedGuide.tip }}</p>
+            </div>
+            <button class="guide-modal-done" @click="closeGuide">我知道了</button>
+          </div>
+        </section>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -432,6 +436,73 @@ const closeGuide = () => {
 
 const openGuideFromKeyboard = (event, id) => {
   if (event.target === event.currentTarget) openGuide(id, event);
+};
+
+const GUIDE_MORPH_MS = 420;
+const GUIDE_FADE_MS = 220;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+const guideTransform = (panel, trigger) => {
+  const to = panel.getBoundingClientRect();
+  const from = trigger.getBoundingClientRect();
+  const dx = from.left - to.left;
+  const dy = from.top - to.top;
+  const sx = from.width / to.width;
+  const sy = from.height / to.height;
+  return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+};
+
+const animateGuideIn = (el, done) => {
+  const panel = el.querySelector('.guide-modal');
+  const trigger = guideTrigger.value;
+  if (!panel || !trigger || prefersReducedMotion()) {
+    done();
+    return;
+  }
+
+  el.animate(
+    [
+      { backgroundColor: 'rgba(15, 23, 42, 0)' },
+      { backgroundColor: 'rgba(15, 23, 42, 0.48)' },
+    ],
+    { duration: GUIDE_FADE_MS, easing: 'ease-out', fill: 'both' }
+  );
+  const morph = panel.animate(
+    [
+      { transform: guideTransform(panel, trigger), borderRadius: '16px' },
+      { transform: 'none', borderRadius: '1rem' },
+    ],
+    { duration: GUIDE_MORPH_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+  );
+  morph.onfinish = done;
+};
+
+const animateGuideOut = (el, done) => {
+  const panel = el.querySelector('.guide-modal');
+  const trigger = guideTrigger.value;
+  if (!panel || !trigger || prefersReducedMotion()) {
+    done();
+    return;
+  }
+
+  el.animate(
+    [
+      { backgroundColor: 'rgba(15, 23, 42, 0.48)' },
+      { backgroundColor: 'rgba(15, 23, 42, 0.34)', offset: 0.6 },
+      { backgroundColor: 'rgba(15, 23, 42, 0)' },
+    ],
+    { duration: GUIDE_MORPH_MS, easing: 'ease-in', fill: 'both' }
+  );
+  const morph = panel.animate(
+    [
+      { transform: 'none', borderRadius: '1rem' },
+      { transform: guideTransform(panel, trigger), borderRadius: '16px' },
+    ],
+    { duration: GUIDE_MORPH_MS, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'both' }
+  );
+  morph.onfinish = done;
 };
 
 const CAT_MAX_TILT = 16;
@@ -1383,33 +1454,42 @@ watch(
 }
 .guide-modal {
   position: relative;
-  width: min(100%, 34rem);
-  max-height: min(90vh, 46rem);
-  overflow-y: auto;
-  padding: 1.75rem;
+  width: min(100%, 40rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
   border: 1px solid var(--app-border);
   border-radius: 1rem;
   background: var(--app-surface);
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
-  animation: card-reveal 180ms ease-out both;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  transform-origin: top left;
+  will-change: transform;
+}
+.guide-modal-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.35rem 1.5rem 1.2rem;
 }
 .guide-modal-close {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
+  top: 0.85rem;
+  right: 0.85rem;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.85rem;
+  height: 1.85rem;
   border: 0;
   border-radius: 0.5rem;
   background: var(--app-surface-3);
   color: var(--app-text-3);
   cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, transform 220ms ease;
 }
 .guide-modal-close:hover {
   background: var(--app-accent-soft);
   color: var(--app-accent-deep);
+  transform: rotate(90deg);
 }
 .guide-modal-close svg {
   width: 1rem;
@@ -1417,86 +1497,110 @@ watch(
 }
 .guide-modal-step {
   color: var(--app-accent-deep);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 .guide-modal-title {
-  margin-top: 0.45rem;
+  margin-top: 0.3rem;
   padding-right: 2rem;
   color: var(--app-heading);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   font-weight: 800;
+  line-height: 1.35;
 }
 .guide-modal-intro {
-  margin-top: 0.55rem;
+  margin-top: 0.4rem;
   color: var(--app-text-3);
-  font-size: 0.875rem;
-  line-height: 1.7;
+  font-size: 0.8125rem;
+  line-height: 1.6;
 }
 .guide-modal-sections {
   display: grid;
-  gap: 0.7rem;
-  margin-top: 1.25rem;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
 }
 .guide-detail {
-  padding: 0.9rem 1rem;
+  padding: 0.65rem 0.85rem;
   border: 1px solid var(--app-border);
-  border-radius: 0.75rem;
+  border-radius: 0.7rem;
   background: var(--app-surface-2);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.guide-detail:hover {
+  border-color: var(--app-accent);
+  background: var(--app-surface);
 }
 .guide-detail h3 {
   color: var(--app-text);
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   font-weight: 700;
 }
 .guide-detail p {
-  margin-top: 0.3rem;
+  margin-top: 0.2rem;
   color: var(--app-text-4);
-  font-size: 0.75rem;
-  line-height: 1.65;
+  font-size: 0.71875rem;
+  line-height: 1.6;
 }
 .guide-modal-tip {
   display: flex;
   align-items: flex-start;
-  gap: 0.55rem;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  border-radius: 0.65rem;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.6rem;
   background: var(--app-accent-soft);
   color: var(--app-accent-deep);
 }
 .guide-modal-tip svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   margin-top: 0.1rem;
   flex-shrink: 0;
 }
 .guide-modal-tip p {
-  font-size: 0.75rem;
-  line-height: 1.6;
+  font-size: 0.71875rem;
+  line-height: 1.55;
 }
 .guide-modal-done {
   display: block;
-  min-width: 6rem;
-  margin: 1.25rem 0 0 auto;
-  padding: 0.6rem 1rem;
+  align-self: flex-end;
+  min-width: 5.5rem;
+  margin-top: 0.9rem;
+  padding: 0.55rem 1rem;
   border: 0;
   border-radius: 0.55rem;
   background: var(--app-accent-deep);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.78125rem;
   font-weight: 700;
   cursor: pointer;
+  transition: filter 160ms ease, transform 160ms ease;
 }
 .guide-modal-done:hover {
   filter: brightness(1.08);
+  transform: translateY(-1px);
 }
-@media (max-width: 520px) {
-  .guide-modal {
-    padding: 1.25rem;
+@media (max-height: 700px) {
+  .guide-modal-inner {
+    padding: 1.1rem 1.25rem 1rem;
+  }
+  .guide-modal-sections {
+    gap: 0.45rem;
+    margin-top: 0.7rem;
+  }
+  .guide-detail {
+    padding: 0.55rem 0.75rem;
+  }
+  .guide-modal-done {
+    margin-top: 0.7rem;
   }
 }
-
+@media (max-width: 520px) {
+  .guide-modal-inner {
+    padding: 1.1rem 1.15rem 1rem;
+  }
+}
 .side-panel {
   background: var(--app-surface);
   border: 1px solid var(--app-border);
