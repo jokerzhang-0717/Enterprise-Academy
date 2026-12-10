@@ -340,8 +340,12 @@ export const updateAdminAnnouncementStatus = (id, status) =>
 export const toggleAdminAnnouncementTop = (id, isTop) =>
   http.put(`/admin/announcements/${id}/top`, { isTop });
 
-/** 绝对地址归一化成同源相对路径 */
-export const normalizeFileUrl = (url) => (url || '').replace(/^https?:\/\/[^/]+/, '');
+/**
+ * 本机/MinIO 的绝对地址转成同源相对路径，外部图床的地址原样保留。
+ * 之前不分青红皂白地砍掉协议和域名，外链头像会变成 /photo-xxx 这种站内 404。
+ */
+export const normalizeFileUrl = (url) =>
+  (url || '').replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, '');
 
 export const uploadFile = async (file, folder = 'common') => {
   const formData = new FormData();

@@ -1,17 +1,17 @@
 <template>
   <div class="detail-page">
 
-    <div class="detail-page__topbar">
+    <div class="detail-page-topbar">
       <button type="button" class="back-link" @click="goBack">
-        <ArrowLeft class="back-link__icon" />
+        <ArrowLeft class="back-link-icon" />
         <span>返回成绩详情</span>
       </button>
-      <span class="detail-page__crumb">在线考核 / 成绩详情 / 答题明细</span>
+      <span class="detail-page-crumb">在线考核 / 成绩详情 / 答题明细</span>
     </div>
 
     <div v-if="loading" class="detail-state">答题明细加载中…</div>
 
-    <div v-else-if="loadError" class="detail-state detail-state--error">
+    <div v-else-if="loadError" class="detail-state detail-state-error">
       <span>{{ loadError }}</span>
       <button type="button" class="btn btn-secondary" @click="goBack">返回成绩详情</button>
     </div>
@@ -19,17 +19,17 @@
     <template v-else>
 
       <div class="detail-summary">
-        <div class="detail-summary__main">
-          <div class="detail-label">ANSWER REVIEW · 逐题作答明细</div>
+        <div class="detail-summary-main">
+          <div class="detail-label">逐题作答明细</div>
           <h1 class="detail-title">{{ examTitle }}</h1>
           <p v-if="submittedAt" class="detail-meta">交卷时间 {{ submittedAt }}</p>
         </div>
-        <div class="detail-summary__counts">
-          <span class="count-chip count-chip--all">共 {{ answers.length }} 题</span>
-          <span v-if="counts.correct" class="count-chip count-chip--correct">答对 {{ counts.correct }}</span>
-          <span v-if="counts.wrong" class="count-chip count-chip--wrong">答错 {{ counts.wrong }}</span>
-          <span v-if="counts.partial" class="count-chip count-chip--partial">部分得分 {{ counts.partial }}</span>
-          <span v-if="counts.pending" class="count-chip count-chip--pending">待评分 {{ counts.pending }}</span>
+        <div class="detail-summary-counts">
+          <span class="count-chip count-chip-all">共 {{ answers.length }} 题</span>
+          <span v-if="counts.correct" class="count-chip count-chip-correct">答对 {{ counts.correct }}</span>
+          <span v-if="counts.wrong" class="count-chip count-chip-wrong">答错 {{ counts.wrong }}</span>
+          <span v-if="counts.partial" class="count-chip count-chip-partial">部分得分 {{ counts.partial }}</span>
+          <span v-if="counts.pending" class="count-chip count-chip-pending">待评分 {{ counts.pending }}</span>
         </div>
       </div>
 
@@ -39,11 +39,11 @@
           :key="tab.key"
           type="button"
           class="filter-btn"
-          :class="{ 'filter-btn--active': filter === tab.key }"
+          :class="{ 'filter-btn-active': filter === tab.key }"
           @click="filter = tab.key"
         >
           {{ tab.label }}
-          <span class="filter-btn__num">{{ tab.count }}</span>
+          <span class="filter-btn-num">{{ tab.count }}</span>
         </button>
       </div>
 
@@ -56,31 +56,31 @@
           :key="entry.answer.questionId ?? entry.index"
           class="answer-card"
         >
-          <div class="answer-card__head">
-            <span class="answer-card__no">{{ entry.answer.questionNo || entry.index + 1 }}</span>
-            <span class="answer-card__title">
+          <div class="answer-card-head">
+            <span class="answer-card-no">{{ entry.answer.questionNo || entry.index + 1 }}</span>
+            <span class="answer-card-title">
             <CodeText v-if="entry.answer.title" :text="entry.answer.title" />
             <template v-else>第 {{ entry.index + 1 }} 题</template>
           </span>
-            <span :class="['answer-state', `answer-state--${answerState(entry.answer)}`]">
+            <span :class="['answer-state', `answer-state-${answerState(entry.answer)}`]">
               {{ answerStateLabel(entry.answer) }}
             </span>
-            <span class="answer-card__score">{{ answerScoreText(entry.answer) }}</span>
+            <span class="answer-card-score">{{ answerScoreText(entry.answer) }}</span>
           </div>
-          <div class="answer-card__body">
+          <div class="answer-card-body">
             <div class="answer-line">
-              <span class="answer-line__label">我的作答</span>
-              <span class="answer-line__value">{{ answerDisplay(entry.answer) }}</span>
+              <span class="answer-line-label">我的作答</span>
+              <span class="answer-line-value">{{ answerDisplay(entry.answer) }}</span>
             </div>
             <div v-if="!pendingReview && answerVisible && (entry.answer.correctAnswer || entry.answer.referenceAnswer)" class="answer-line">
-              <span class="answer-line__label">{{ referenceLabel(entry.answer) }}</span>
-              <span class="answer-line__value answer-line__value--ref">
+              <span class="answer-line-label">{{ referenceLabel(entry.answer) }}</span>
+              <span class="answer-line-value answer-line-value-ref">
                 {{ entry.answer.correctAnswer || entry.answer.referenceAnswer }}
               </span>
             </div>
-            <div v-if="!pendingReview && answerVisible && entry.answer.analysis" class="answer-line answer-line--analysis">
-              <span class="answer-line__label">解析</span>
-              <span class="answer-line__value">{{ entry.answer.analysis }}</span>
+            <div v-if="!pendingReview && answerVisible && entry.answer.analysis" class="answer-line answer-line-analysis">
+              <span class="answer-line-label">解析</span>
+              <span class="answer-line-value">{{ entry.answer.analysis }}</span>
             </div>
             <ul
               v-if="!pendingReview && answerVisible && entry.answer.options && entry.answer.options.length"
@@ -90,15 +90,15 @@
                 v-for="opt in entry.answer.options"
                 :key="opt.key"
                 :class="[
-                  'answer-options__item',
+                  'answer-options-item',
                   isCorrectOption(entry.answer, opt.key) ? 'is-correct' : '',
                   isMyOption(entry.answer, opt.key) ? 'is-mine' : ''
                 ]"
               >
-                <span class="answer-options__key">{{ opt.key }}</span>
-                <div class="answer-options__body">
-                  <span class="answer-options__text">{{ opt.text }}</span>
-                  <span v-if="opt.explanation" class="answer-options__explanation">{{ opt.explanation }}</span>
+                <span class="answer-options-key">{{ opt.key }}</span>
+                <div class="answer-options-body">
+                  <span class="answer-options-text">{{ opt.text }}</span>
+                  <span v-if="opt.explanation" class="answer-options-explanation">{{ opt.explanation }}</span>
                 </div>
               </li>
             </ul>
@@ -233,7 +233,7 @@ const filteredAnswers = computed(() =>
   padding-bottom: 48px;
 }
 
-.detail-page__topbar {
+.detail-page-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -259,8 +259,8 @@ const filteredAnswers = computed(() =>
   border-color: var(--app-accent-border);
   color: var(--app-accent-deep);
 }
-.back-link__icon { width: 16px; height: 16px; }
-.detail-page__crumb { font-size: 12px; color: var(--app-text-5); }
+.back-link-icon { width: 16px; height: 16px; }
+.detail-page-crumb { font-size: 12px; color: var(--app-text-5); }
 
 .detail-state {
   display: flex;
@@ -274,7 +274,7 @@ const filteredAnswers = computed(() =>
   color: var(--app-text-3);
   font-size: 14px;
 }
-.detail-state--error { color: var(--app-rose-fg); }
+.detail-state-error { color: var(--app-rose-fg); }
 .answer-options {
   list-style: none;
   margin: 10px 0 0;
@@ -283,7 +283,7 @@ const filteredAnswers = computed(() =>
   flex-direction: column;
   gap: 6px;
 }
-.answer-options__item {
+.answer-options-item {
   display: flex;
   gap: 8px;
   padding: 8px 10px;
@@ -291,30 +291,30 @@ const filteredAnswers = computed(() =>
   border-radius: 8px;
   background: #fafbfc;
 }
-.answer-options__item.is-correct {
+.answer-options-item.is-correct {
   border-color: #b7e2c0;
   background: #f2fbf5;
 }
-.answer-options__item.is-mine {
+.answer-options-item.is-mine {
   box-shadow: inset 3px 0 0 #4a7dff;
 }
-.answer-options__key {
+.answer-options-key {
   flex: 0 0 18px;
   font-weight: 700;
   color: #4a5568;
 }
-.answer-options__body {
+.answer-options-body {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
-.answer-options__text {
+.answer-options-text {
   font-size: 13px;
   color: #2d3748;
   line-height: 1.5;
 }
-.answer-options__explanation {
+.answer-options-explanation {
   font-size: 12px;
   color: #718096;
   line-height: 1.5;
@@ -354,7 +354,7 @@ const filteredAnswers = computed(() =>
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-.detail-summary__main { min-width: 0; flex: 1 1 320px; }
+.detail-summary-main { min-width: 0; flex: 1 1 320px; }
 .detail-label {
   font-size: 12px;
   font-weight: 600;
@@ -370,7 +370,7 @@ const filteredAnswers = computed(() =>
   overflow-wrap: anywhere;
 }
 .detail-meta { font-size: 12px; color: var(--app-text-4); }
-.detail-summary__counts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.detail-summary-counts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .count-chip {
   padding: 4px 12px;
   font-size: 12px;
@@ -380,10 +380,10 @@ const filteredAnswers = computed(() =>
   color: var(--app-text-2);
   background: var(--app-surface-2);
 }
-.count-chip--correct { color: var(--app-emerald-fg); background: var(--app-emerald-bg); border-color: var(--app-emerald-line); }
-.count-chip--wrong { color: var(--app-rose-fg); background: var(--app-rose-bg); border-color: var(--app-rose-line); }
-.count-chip--partial { color: var(--app-amber-fg); background: var(--app-amber-bg); border-color: var(--app-amber-line); }
-.count-chip--pending { color: var(--app-accent-deep); background: var(--app-accent-soft); border-color: var(--app-accent-line); }
+.count-chip-correct { color: var(--app-emerald-fg); background: var(--app-emerald-bg); border-color: var(--app-emerald-line); }
+.count-chip-wrong { color: var(--app-rose-fg); background: var(--app-rose-bg); border-color: var(--app-rose-line); }
+.count-chip-partial { color: var(--app-amber-fg); background: var(--app-amber-bg); border-color: var(--app-amber-line); }
+.count-chip-pending { color: var(--app-accent-deep); background: var(--app-accent-soft); border-color: var(--app-accent-line); }
 
 .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .filter-btn {
@@ -401,9 +401,9 @@ const filteredAnswers = computed(() =>
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .filter-btn:hover { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
-.filter-btn--active { background: var(--app-accent); color: var(--app-on-fill); border-color: transparent; }
-.filter-btn--active:hover { color: var(--app-on-fill); }
-.filter-btn__num { opacity: 0.75; font-variant-numeric: tabular-nums; }
+.filter-btn-active { background: var(--app-accent); color: var(--app-on-fill); border-color: transparent; }
+.filter-btn-active:hover { color: var(--app-on-fill); }
+.filter-btn-num { opacity: 0.75; font-variant-numeric: tabular-nums; }
 
 .answer-list { display: flex; flex-direction: column; gap: 12px; }
 .answer-card {
@@ -414,8 +414,8 @@ const filteredAnswers = computed(() =>
   text-align: left;
   animation: cardIn 0.28s ease both;
 }
-.answer-card__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.answer-card__no {
+.answer-card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.answer-card-no {
   flex-shrink: 0;
   width: 24px;
   height: 24px;
@@ -428,7 +428,7 @@ const filteredAnswers = computed(() =>
   font-size: 12px;
   font-weight: 700;
 }
-.answer-card__title {
+.answer-card-title {
   flex: 1;
   min-width: 0;
   color: var(--app-text);
@@ -436,25 +436,25 @@ const filteredAnswers = computed(() =>
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.answer-card__score {
+.answer-card-score {
   flex-shrink: 0;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--app-accent-deep);
 }
 .answer-state { flex-shrink: 0; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.answer-state--correct { color: var(--app-emerald-strong); }
-.answer-state--wrong { color: var(--app-amber-strong); }
-.answer-state--partial { color: #d97706; }
-.answer-state--pending { color: var(--app-accent-deep); }
-.answer-state--neutral { color: var(--app-text-5); }
+.answer-state-correct { color: var(--app-emerald-strong); }
+.answer-state-wrong { color: var(--app-amber-strong); }
+.answer-state-partial { color: #d97706; }
+.answer-state-pending { color: var(--app-accent-deep); }
+.answer-state-neutral { color: var(--app-text-5); }
 
-.answer-card__body { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.answer-card-body { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .answer-line { display: flex; align-items: baseline; gap: 10px; font-size: 13px; line-height: 1.6; }
-.answer-line__label { flex-shrink: 0; color: var(--app-text-4); min-width: 64px; }
-.answer-line__value { color: var(--app-text-2); word-break: break-word; }
-.answer-line__value--ref { color: var(--app-emerald-strong); font-weight: 600; }
-.answer-line--analysis { padding-top: 8px; border-top: 1px dashed var(--app-border); }
+.answer-line-label { flex-shrink: 0; color: var(--app-text-4); min-width: 64px; }
+.answer-line-value { color: var(--app-text-2); word-break: break-word; }
+.answer-line-value-ref { color: var(--app-emerald-strong); font-weight: 600; }
+.answer-line-analysis { padding-top: 8px; border-top: 1px dashed var(--app-border); }
 
 .btn {
   display: inline-flex;

@@ -10,15 +10,15 @@
 
     <div class="overview-strip">
       <div class="overview-item">
-        <span class="overview-value overview-value--gold">{{ pendingCount }}</span>
+        <span class="overview-value overview-value-gold">{{ pendingCount }}</span>
         <span class="overview-label">待审批</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--green">{{ approvedCount }}</span>
+        <span class="overview-value overview-value-green">{{ approvedCount }}</span>
         <span class="overview-label">已通过</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--red">{{ rejectedCount }}</span>
+        <span class="overview-value overview-value-red">{{ rejectedCount }}</span>
         <span class="overview-label">已驳回</span>
       </div>
       <div class="overview-item">
@@ -111,14 +111,14 @@
             </td>
             <td class="cell-muted">{{ item.submittedTime }}</td>
             <td>
-              <span class="status-pill" :class="`status-pill--${item.status}`">
+              <span class="status-pill" :class="`status-pill-${item.status}`">
                 {{ statusLabel(item.status) }}
               </span>
             </td>
             <td class="ops">
               <div class="row-actions" v-if="item.status === 'pending'" @click.stop>
-                <button class="text-btn text-btn--ok" @click="decide(item, 'approved')">通过</button>
-                <button class="text-btn text-btn--reject" @click="decide(item, 'rejected')">驳回</button>
+                <button class="text-btn text-btn-ok" @click="decide(item, 'approved')">通过</button>
+                <button class="text-btn text-btn-reject" @click="decide(item, 'rejected')">驳回</button>
               </div>
               <span v-else class="cell-muted">已处理</span>
             </td>
@@ -165,7 +165,7 @@
               <div class="reason-dialog-meta">
                 <span class="type-chip">{{ reasonDetail.type }}</span>
                 <span class="reason-dialog-time">{{ reasonDetail.timeRange }} · {{ reasonDetail.days }} 天</span>
-                <span class="status-pill" :class="`status-pill--${reasonDetail.status}`">
+                <span class="status-pill" :class="`status-pill-${reasonDetail.status}`">
                   {{ statusLabel(reasonDetail.status) }}
                 </span>
               </div>
@@ -227,7 +227,7 @@
               <button type="button" class="reason-dialog-btn" @click="closeReject">取消</button>
               <button
                 type="button"
-                class="reason-dialog-btn reason-dialog-btn--danger"
+                class="reason-dialog-btn reason-dialog-btn-danger"
                 :disabled="rejectSubmitting"
                 @click="submitReject"
               >
@@ -404,9 +404,9 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 
-.overview-value--green { color: var(--app-emerald-fg); }
-.overview-value--gold  { color: var(--app-amber-fg); }
-.overview-value--red   { color: var(--app-rose-fg); }
+.overview-value-green { color: var(--app-emerald-fg); }
+.overview-value-gold  { color: var(--app-amber-fg); }
+.overview-value-red   { color: var(--app-rose-fg); }
 
 
 .filter-toolbar {
@@ -519,17 +519,17 @@ button { font-family: inherit; cursor: pointer; }
   white-space: normal;
   word-break: break-word;
   transition: color 0.15s;
-}.status-pill--pending  { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.status-pill--approved { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--rejected { color: var(--app-rose-fg); background: var(--app-rose-bg); }
+}.status-pill-pending  { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.status-pill-approved { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-rejected { color: var(--app-rose-fg); background: var(--app-rose-bg); }
 
 .row-actions {
   display: inline-flex;
   gap: 6px;
-}.text-btn--ok { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.text-btn--ok:hover { background: var(--app-emerald-line); }
-.text-btn--reject { color: var(--app-rose-fg); background: var(--app-rose-bg); }
-.text-btn--reject:hover { background: var(--app-rose-line); }
+}.text-btn-ok { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.text-btn-ok:hover { background: var(--app-emerald-line); }
+.text-btn-reject { color: var(--app-rose-fg); background: var(--app-rose-bg); }
+.text-btn-reject:hover { background: var(--app-rose-line); }
 
 .reason-modal {
   position: fixed;
@@ -733,14 +733,14 @@ button { font-family: inherit; cursor: pointer; }
 }
 .reason-dialog-btn:hover { background: var(--app-surface-3); color: var(--app-heading); }
 
-.reason-dialog-btn--danger {
+.reason-dialog-btn-danger {
   margin-left: 8px;
   color: #fff;
   background: var(--app-rose-fg);
   border-color: transparent;
 }
-.reason-dialog-btn--danger:hover { background: var(--app-rose-fg); color: #fff; filter: brightness(0.94); }
-.reason-dialog-btn--danger:disabled { opacity: 0.6; cursor: not-allowed; }
+.reason-dialog-btn-danger:hover { background: var(--app-rose-fg); color: #fff; filter: brightness(0.94); }
+.reason-dialog-btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
 
 @keyframes reason-fade {
   from { opacity: 0; }

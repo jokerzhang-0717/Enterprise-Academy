@@ -24,17 +24,14 @@
       <div class="certificate-stage">
         <div class="certificate-paper">
 
-          <div class="watermark">🛡</div>
+          <div class="watermark" aria-hidden="true">云舒艺境</div>
 
           <div class="certificate-header">
-            <div class="header-title">ENTERPRISE TECHNICAL CERTIFICATION</div>
+            <div class="header-title">企业技术认证</div>
             <div v-if="certificate.issueOrg" class="header-org">{{ certificate.issueOrg }}</div>
           </div>
 
-          <div v-if="certificate.level" class="level-badge">
-            <span>🛡</span>
-            <span>{{ certificate.level }}</span>
-          </div>
+          <div v-if="certificate.level" class="level-badge">{{ certificate.level }}</div>
 
           <h2 class="certificate-title">{{ certificate.title }}</h2>
 
@@ -256,8 +253,12 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 300px;
-  opacity: 0.03;
+  font-size: 108px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  color: var(--app-accent-deep);
+  opacity: 0.07;
   pointer-events: none;
   user-select: none;
 }
@@ -270,11 +271,9 @@ button {
 }
 
 .header-title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-12);
+  font-weight: 500;
   color: var(--app-accent-deep);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .header-org {

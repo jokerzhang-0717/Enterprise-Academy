@@ -5,14 +5,14 @@
       <div class="paper-head-main">
         <h1 class="page-title">试卷组卷</h1>
         <span v-if="exam" class="page-sub">· {{ exam.title }}</span>
-        <span v-if="exam" class="status-pill" :class="`status-pill--${exam.state}`">
+        <span v-if="exam" class="status-pill" :class="`status-pill-${exam.state}`">
           {{ stateLabel }}
         </span>
       </div>
       <button
         v-if="!locked"
         type="button"
-        class="btn btn--ghost btn--sm auto-btn"
+        class="btn btn-ghost btn-sm auto-btn"
         @click="openAuto"
       >
         <Refresh class="btn-icon" /> 自动抽题
@@ -20,8 +20,8 @@
     </div>
 
     <div v-if="loadError" class="load-error">
-      <span class="load-error__text">{{ loadError }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" @click="load">重新加载</button>
+      <span class="load-error-text">{{ loadError }}</span>
+      <button type="button" class="btn btn-ghost btn-sm" @click="load">重新加载</button>
     </div>
 
     <div v-if="locked && exam" class="lock-banner">
@@ -47,7 +47,7 @@
               :key="type.value"
               type="button"
               class="type-tab"
-              :class="{ 'type-tab--active': typeFilter === type.value }"
+              :class="{ 'type-tab-active': typeFilter === type.value }"
               @click="typeFilter = type.value"
             >
               {{ type.label }}
@@ -73,7 +73,7 @@
             />
             <button
               type="button"
-              class="btn btn--ghost btn--sm"
+              class="btn btn-ghost btn-sm"
               :disabled="locked || remaining <= 0 || !filteredPool.length"
               @click="addRandom"
             >
@@ -87,11 +87,11 @@
             v-for="question in pagedPool"
             :key="question.numericId"
             class="pool-item"
-            :class="{ 'pool-item--added': isAdded(question) }"
+            :class="{ 'pool-item-added': isAdded(question) }"
             @click="preview = question"
           >
             <div class="pool-item-tags">
-              <span class="type-chip" :class="`type-chip--${question.type}`">{{ question.typeLabel }}</span>
+              <span class="type-chip" :class="`type-chip-${question.type}`">{{ question.typeLabel }}</span>
               <span class="score-chip">{{ question.score }} 分</span>
             </div>
             <div class="pool-item-body">
@@ -101,7 +101,7 @@
             <button
               type="button"
               class="add-btn"
-              :class="{ 'add-btn--added': isAdded(question) }"
+              :class="{ 'add-btn-added': isAdded(question) }"
               :disabled="locked || (!isAdded(question) && question.score > remaining)"
               :title="!isAdded(question) && question.score > remaining ? '剩余分值不足' : ''"
               @click.stop="toggleQuestion(question)"
@@ -148,7 +148,7 @@
           <div class="score-track">
             <div
               class="score-fill"
-              :class="{ 'score-fill--done': selectedTotal === 100 }"
+              :class="{ 'score-fill-done': selectedTotal === 100 }"
               :style="{ width: `${Math.min(100, selectedTotal)}%` }"
             ></div>
           </div>
@@ -162,7 +162,7 @@
             <span class="selected-index">{{ index + 1 }}</span>
             <div class="selected-body">
               <div class="selected-meta">
-                <span class="type-chip" :class="`type-chip--${question.type}`">{{ question.typeLabel }}</span>
+                <span class="type-chip" :class="`type-chip-${question.type}`">{{ question.typeLabel }}</span>
                 <span class="score-chip">{{ question.score }} 分</span>
               </div>
               <p class="selected-title">{{ question.title }}</p>
@@ -186,20 +186,20 @@
           <p v-if="validationMsg" class="form-error">{{ validationMsg }}</p>
           <button
             type="button"
-            class="btn btn--primary btn--block"
+            class="btn btn-primary btn-block"
             :disabled="locked || saving || selectedTotal > 100"
             @click="savePaper"
           >
             {{ saving ? '保存中…' : (locked ? '试卷已锁定' : '保存组卷') }}
           </button>
-          <button type="button" class="btn btn--ghost btn--block" @click="goBack">返回考试管理</button>
+          <button type="button" class="btn btn-ghost btn-block" @click="goBack">返回考试管理</button>
         </div>
       </aside>
     </div>
 
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="autoOpen" class="modal-backdrop" @click.self="autoOpen = false">
-        <div class="modal modal--auto">
+        <div class="modal modal-auto">
           <div class="modal-head">
             <h2 class="modal-title">自动抽题</h2>
             <button type="button" class="modal-close" @click="autoOpen = false"><Close /></button>
@@ -231,10 +231,10 @@
             <p v-if="autoError" class="form-error">{{ autoError }}</p>
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="autoOpen = false">取消</button>
+            <button type="button" class="btn btn-ghost" @click="autoOpen = false">取消</button>
             <button
               type="button"
-              class="btn btn--primary"
+              class="btn btn-primary"
               :disabled="autoRunning || autoEstimate.count === 0 || autoEstimate.score > 100"
               @click="runAuto"
             >{{ autoRunning ? '抽题中…' : '开始抽题' }}</button>
@@ -252,7 +252,7 @@
           </div>
           <div class="modal-body">
             <div class="preview-meta">
-              <span class="type-chip" :class="`type-chip--${preview.type}`">{{ preview.typeLabel }}</span>
+              <span class="type-chip" :class="`type-chip-${preview.type}`">{{ preview.typeLabel }}</span>
               <span class="score-chip">{{ preview.score }} 分</span>
               <span v-if="isAdded(preview)" class="preview-flag">已在本卷</span>
             </div>
@@ -262,7 +262,7 @@
                 v-for="option in preview.options"
                 :key="option.key"
                 class="preview-option"
-                :class="{ 'preview-option--answer': isCorrectOption(preview, option) }"
+                :class="{ 'preview-option-answer': isCorrectOption(preview, option) }"
               >
                 <span class="preview-key">{{ option.key }}</span>
                 <span class="preview-text">{{ option.text }}</span>
@@ -276,11 +276,11 @@
             </p>
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" @click="preview = null">关闭</button>
+            <button type="button" class="btn btn-ghost" @click="preview = null">关闭</button>
             <button
               v-if="!locked"
               type="button"
-              class="btn btn--primary"
+              class="btn btn-primary"
               :disabled="preview.score > remaining && !isAdded(preview)"
               @click="toggleQuestion(preview)"
             >{{ isAdded(preview) ? '从本卷移除' : '加入本卷' }}</button>
@@ -659,10 +659,10 @@ button, input { font-family: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.status-pill--scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.status-pill--running { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--ended { color: var(--app-text-3); background: var(--app-surface-2); }
+}.status-pill-draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.status-pill-scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.status-pill-running { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-ended { color: var(--app-text-3); background: var(--app-surface-2); }
 
 .load-error {
   display: flex;
@@ -679,7 +679,7 @@ button, input { font-family: inherit; }
   font-size: 13px;
 }
 
-.load-error__text {
+.load-error-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -750,11 +750,11 @@ button, input { font-family: inherit; }
   transition: all .18s ease;
 }
 .type-tab:hover { color: var(--app-heading); }
-.type-tab--active { color: var(--app-accent-deep); background: var(--app-surface); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.type-tab-active { color: var(--app-accent-deep); background: var(--app-surface); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
 .search-box { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); }.search-input { width: 100%; height: 34px; border: none; outline: none; background: transparent; color: var(--app-text); font-size: 13px; }
 .random-box { display: flex; align-items: center; gap: 8px; }
 .random-input { width: 62px; height: 34px; padding: 0 8px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); color: var(--app-text); font-size: 13px; text-align: center; }
-.btn--sm { padding: 7px 12px; font-size: 12px; }
+.btn-sm { padding: 7px 12px; font-size: 12px; }
 
 .pool-list {
   display: flex;
@@ -787,13 +787,13 @@ button, input { font-family: inherit; }
   transition: all .18s ease;
 }
 .pool-item:hover { border-color: var(--app-accent); transform: translateY(-1px); }
-.pool-item--added { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.pool-item-added { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .pool-item-tags { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: none; width: 68px; }
 .type-chip { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.type-chip--single { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.type-chip--multiple { color: var(--app-violet-fg); background: var(--app-violet-bg); }
-.type-chip--judgment { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.type-chip--application { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.type-chip-single { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.type-chip-multiple { color: var(--app-violet-fg); background: var(--app-violet-bg); }
+.type-chip-judgment { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.type-chip-application { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .score-chip { font-size: 11px; color: var(--app-text-4); }
 .pool-item-body { flex: 1; min-width: 0; }
 .question-title { font-size: 13px; line-height: 1.5; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -806,7 +806,7 @@ button, input { font-family: inherit; }
 }
 .add-btn:hover:not(:disabled) { background: var(--app-accent); color: #fff; }
 .add-btn:disabled { opacity: .45; cursor: not-allowed; }
-.add-btn--added { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); color: var(--app-emerald-fg); }
+.add-btn-added { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); color: var(--app-emerald-fg); }
 .btn-icon { width: 14px; height: 14px; }
 .empty-tip { padding: 30px 0; text-align: center; color: var(--app-text-4); font-size: 13px; }
 
@@ -817,7 +817,7 @@ button, input { font-family: inherit; }
 .score-remain { margin-left: auto; font-size: 12px; color: var(--app-text-4); }
 .score-track { height: 8px; margin-top: 10px; border-radius: 99px; background: var(--app-border); overflow: hidden; }
 .score-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--app-accent), var(--app-accent-deep)); transition: width .25s ease; }
-.score-fill--done { background: linear-gradient(90deg, var(--app-emerald-fg), #34d399); }
+.score-fill-done { background: linear-gradient(90deg, var(--app-emerald-fg), #34d399); }
 .score-tip { margin-top: 8px; font-size: 11px; color: var(--app-text-4); }
 
 .selected-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; overflow-y: auto; flex: 1; min-height: 0; }
@@ -836,13 +836,13 @@ button, input { font-family: inherit; }
 
 .selected-footer { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 18px; border-top: 1px solid var(--app-border); flex: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid transparent; }
-.btn--block { width: 100%; }
-.btn--primary { background: var(--app-accent); color: #fff; }
-.btn--primary:hover:not(:disabled) { background: var(--app-accent-deep); }
-.btn--primary:disabled { opacity: .5; cursor: not-allowed; }
-.btn--ghost { border-color: var(--app-border); background: transparent; color: var(--app-text-3); }
-.btn--ghost:hover:not(:disabled) { border-color: var(--app-accent); color: var(--app-accent); }
-.btn--ghost:disabled { opacity: .5; cursor: not-allowed; }
+.btn-block { width: 100%; }
+.btn-primary { background: var(--app-accent); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--app-accent-deep); }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn-ghost { border-color: var(--app-border); background: transparent; color: var(--app-text-3); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--app-accent); color: var(--app-accent); }
+.btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
 .form-error { color: var(--app-danger, #ef4444); font-size: 12px; line-height: 1.5; }
 
 @media (max-width: 1100px) {
@@ -902,7 +902,7 @@ button, input { font-family: inherit; }
   padding: 14px 20px;
   border-top: 1px solid var(--app-border);
 }
-.modal--auto { width: min(460px, 100%); }
+.modal-auto { width: min(460px, 100%); }
 .auto-note {
   font-size: 12px;
   line-height: 1.7;
@@ -956,7 +956,7 @@ button, input { font-family: inherit; }
   border-radius: 8px;
   background: var(--app-surface-2);
 }
-.preview-option--answer { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.preview-option-answer { border-color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 .preview-key { flex: none; font-weight: 700; color: var(--app-text-3); }
 .preview-text { min-width: 0; color: var(--app-text); }
 .preview-block { font-size: 13px; line-height: 1.7; color: var(--app-text-2); }

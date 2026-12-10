@@ -6,7 +6,7 @@
         <h1 class="page-title">学员管理</h1>
         <p class="page-sub">共 {{ learners.length }} 名学员 · {{ activeCount }} 名正常学习</p>
       </div>
-      <button class="btn btn--primary" @click="openCreate">
+      <button class="btn btn-primary" @click="openCreate">
         <Plus class="btn-icon" /> 新增学员
       </button>
     </div>
@@ -62,8 +62,7 @@
           <tr v-for="learner in pagedLearners" :key="learner.id" @click="openEdit(learner)">
             <td>
               <span class="cell-avatar">
-                <img v-if="learner.avatarUrl" :src="learner.avatarUrl" alt="" class="cell-avatar-img" />
-                <template v-else>{{ learner.name.charAt(0) }}</template>
+                <img :src="learner.avatarUrl || defaultAvatar" alt="" class="cell-avatar-img" />
               </span>
             </td>
             <td>
@@ -75,7 +74,7 @@
             <td class="center">{{ learner.learningHours }}h</td>
             <td class="center">{{ learner.certificateCount }}</td>
             <td class="center">
-              <span class="status-pill" :class="learner.status === 'active' ? 'status-pill--on' : 'status-pill--off'">
+              <span class="status-pill" :class="learner.status === 'active' ? 'status-pill-on' : 'status-pill-off'">
                 {{ learner.status === 'active' ? '正常学习' : '已停用' }}
               </span>
             </td>
@@ -83,20 +82,20 @@
               <div class="row-actions" @click.stop>
                 <button
                   class="status-toggle-btn"
-                  :class="learner.status === 'active' ? 'status-toggle-btn--off' : 'status-toggle-btn--on'"
+                  :class="learner.status === 'active' ? 'status-toggle-btn-off' : 'status-toggle-btn-on'"
                   :title="learner.status === 'active' ? '停用此学员账号' : '启用此学员账号'"
                   @click="toggleStatus(learner)"
                 >
                   <span class="toggle-dot"></span>
                   <span>{{ learner.status === 'active' ? '停用' : '启用' }}</span>
                 </button>
-                <button class="icon-btn icon-btn--key" title="重置密码（生成一次性口令）" @click="resetPassword(learner)">
+                <button class="icon-btn icon-btn-key" title="重置密码（生成一次性口令）" @click="resetPassword(learner)">
                   <Key />
                 </button>
                 <button class="icon-btn" title="编辑" @click="openEdit(learner)">
                   <EditPen />
                 </button>
-                <button class="icon-btn icon-btn--danger" title="删除" @click="removeLearner(learner)">
+                <button class="icon-btn icon-btn-danger" title="删除" @click="removeLearner(learner)">
                   <Delete />
                 </button>
               </div>
@@ -162,8 +161,7 @@
               />
               <div class="avatar-upload-box" @click="triggerFileInput">
                 <div class="avatar-upload-preview">
-                  <img v-if="form.avatarUrl" :src="form.avatarUrl" alt="头像预览" class="avatar-upload-img" />
-                  <span v-else class="avatar-upload-letter">{{ form.name ? form.name.charAt(0) : '?' }}</span>
+                  <img :src="form.avatarUrl || defaultAvatar" alt="头像预览" class="avatar-upload-img" />
                 </div>
                 <div class="avatar-upload-info">
                   <div class="avatar-upload-btn">
@@ -185,8 +183,8 @@
             </div>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建学员') }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建学员') }}</button>
             </div>
           </form>
         </div>
@@ -208,7 +206,7 @@
 <!-- 一次性口令只显示这一次 -->
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="tempPasswordDialog" class="modal-backdrop" @click.self="tempPasswordDialog = null">
-        <div class="modal modal--temp">
+        <div class="modal modal-temp">
           <div class="modal-head">
             <h2 class="modal-title">一次性登录口令</h2>
             <button type="button" class="modal-close" @click="tempPasswordDialog = null"><Close /></button>
@@ -220,11 +218,11 @@
             </p>
             <div class="temp-code-row">
               <code class="temp-code">{{ tempPasswordDialog.password }}</code>
-              <button type="button" class="btn btn--ghost" @click="copyTempPassword">复制</button>
+              <button type="button" class="btn btn-ghost" @click="copyTempPassword">复制</button>
             </div>
             <p class="temp-note">离开本窗口后无法再次查看，丢失请重新重置。</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--primary" @click="tempPasswordDialog = null">我已记下</button>
+              <button type="button" class="btn btn-primary" @click="tempPasswordDialog = null">我已记下</button>
             </div>
           </div>
         </div>
@@ -256,6 +254,7 @@ import { usePager } from '../../composables/usePager.js';
 import { useToast } from '../../composables/useToast.js';
 import AdminPager from '../../components/AdminPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import defaultAvatar from '../../assets/avatar-default.svg';
 const { show: showToast } = useToast();
 
 const learners = computed(() => adminStore.users);
@@ -607,48 +606,48 @@ button, input, select { font-family: inherit; }
   object-fit: cover;
 }
 
-.cell-name { font-weight: 600; }.status-pill--on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--off { color: var(--app-text-4); background: var(--app-chip); }.toggle-dot {
+.cell-name { font-weight: 600; }.status-pill-on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-off { color: var(--app-text-4); background: var(--app-chip); }.toggle-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
 }
 
-.status-toggle-btn--off {
+.status-toggle-btn-off {
   background: var(--app-orange-bg);
   color: var(--app-orange-fg);
   border-color: var(--app-orange-line);
 }
-.status-toggle-btn--off .toggle-dot {
+.status-toggle-btn-off .toggle-dot {
   background: #EA580C;
 }
-.status-toggle-btn--off:hover {
+.status-toggle-btn-off:hover {
   background: var(--app-rose-bg);
   color: #DC2626;
   border-color: var(--app-rose-line);
 }
-.status-toggle-btn--off:hover .toggle-dot {
+.status-toggle-btn-off:hover .toggle-dot {
   background: #DC2626;
 }
 
-.status-toggle-btn--on {
+.status-toggle-btn-on {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
   border-color: var(--app-emerald-line);
 }
-.status-toggle-btn--on .toggle-dot {
+.status-toggle-btn-on .toggle-dot {
   background: #16A34A;
 }
-.status-toggle-btn--on:hover {
+.status-toggle-btn-on:hover {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
   border-color: var(--app-emerald-line);
 }
 
 .icon-btn:hover { background: var(--app-accent-soft); color: var(--app-accent-deep); border-color: var(--app-accent-border); }
-.icon-btn--key:hover { background: var(--app-amber-bg); color: var(--app-amber-fg); border-color: var(--app-amber-line); }
-.icon-btn--warn:hover { background: var(--app-orange-bg); color: var(--app-orange-fg); border-color: var(--app-orange-line); }
-.icon-btn--ok:hover   { background: var(--app-emerald-bg); color: var(--app-emerald-fg); border-color: var(--app-emerald-line); }
+.icon-btn-key:hover { background: var(--app-amber-bg); color: var(--app-amber-fg); border-color: var(--app-amber-line); }
+.icon-btn-warn:hover { background: var(--app-orange-bg); color: var(--app-orange-fg); border-color: var(--app-orange-line); }
+.icon-btn-ok:hover   { background: var(--app-emerald-bg); color: var(--app-emerald-fg); border-color: var(--app-emerald-line); }
 
 
 .modal {
@@ -705,12 +704,6 @@ button, input, select { font-family: inherit; }
   object-fit: cover;
 }
 
-.avatar-upload-letter {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--app-accent-deep);
-}
-
 .avatar-upload-info {
   flex: 1;
   display: flex;
@@ -762,7 +755,7 @@ button, input, select { font-family: inherit; }
 
 
 /* 一次性口令弹窗 */
-.modal--temp {
+.modal-temp {
   width: min(420px, 92vw);
 }
 .temp-tip {

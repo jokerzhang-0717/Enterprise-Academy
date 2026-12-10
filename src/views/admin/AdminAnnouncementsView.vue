@@ -6,7 +6,7 @@
         <h1 class="page-title">公告管理</h1>
         <p class="page-sub">共 {{ announcements.length }} 篇公告 · {{ publishedCount }} 篇已发布 · {{ draftCount }} 篇草稿</p>
       </div>
-      <button class="btn btn--primary" @click="openCompose">
+      <button class="btn btn-primary" @click="openCompose">
         <Plus class="btn-icon" /> 撰写公告
       </button>
     </div>
@@ -16,7 +16,7 @@
         v-for="notice in pagedAnnouncements"
         :key="notice.id"
         class="notice-card"
-        :class="[`notice-card--${notice.status}`, notice.isTop ? 'notice-card--top' : '']"
+        :class="[`notice-card-${notice.status}`, notice.isTop ? 'notice-card-top' : '']"
         @click="openDetail(notice)"
       >
         <div class="notice-main">
@@ -33,24 +33,24 @@
         </div>
 
         <div class="notice-side">
-          <span class="status-pill" :class="notice.status === 'published' ? 'status-pill--on' : 'status-pill--draft'">
+          <span class="status-pill" :class="notice.status === 'published' ? 'status-pill-on' : 'status-pill-draft'">
             {{ notice.status === 'published' ? '已发布' : '草稿' }}
           </span>
           <div class="row-actions" @click.stop>
             <button
               v-if="notice.status === 'draft'"
-              class="text-btn text-btn--primary"
+              class="text-btn text-btn-primary"
               @click="publishNotice(notice)"
             >发布</button>
             <button
               v-else
-              class="text-btn text-btn--ghost"
+              class="text-btn text-btn-ghost"
               @click="toggleTop(notice)"
             >{{ notice.isTop ? '取消置顶' : '置顶' }}</button>
             <button class="icon-btn" title="编辑" @click="openEdit(notice)">
               <EditPen />
             </button>
-            <button class="icon-btn icon-btn--danger" title="删除" @click="removeNotice(notice)">
+            <button class="icon-btn icon-btn-danger" title="删除" @click="removeNotice(notice)">
               <Delete />
             </button>
           </div>
@@ -104,11 +104,11 @@
             </label>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button v-if="editingId" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : '保存修改' }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button v-if="editingId" type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : '保存修改' }}</button>
               <template v-else>
-                <button type="button" class="btn btn--ghost" :disabled="saving" @click="saveDraft(false)">{{ saving ? '提交中…' : '存为草稿' }}</button>
-                <button type="button" class="btn btn--primary" :disabled="saving" @click="saveDraft(true)">{{ saving ? '提交中…' : '立即发布' }}</button>
+                <button type="button" class="btn btn-ghost" :disabled="saving" @click="saveDraft(false)">{{ saving ? '提交中…' : '存为草稿' }}</button>
+                <button type="button" class="btn btn-primary" :disabled="saving" @click="saveDraft(true)">{{ saving ? '提交中…' : '立即发布' }}</button>
               </template>
             </div>
           </form>
@@ -319,7 +319,7 @@ button, input, textarea { font-family: inherit; }
 }
 
 /* 状态交给右侧胶囊表达，左边条只标记置顶，别让两种强调色打架 */
-.notice-card--top { border-left-color: var(--app-brand); }
+.notice-card-top { border-left-color: var(--app-brand); }
 
 .notice-card:hover {
   border-color: var(--app-accent-border);
@@ -327,10 +327,10 @@ button, input, textarea { font-family: inherit; }
   box-shadow: 0 6px 18px var(--app-accent-a20);
 }
 
-.notice-card--top:hover { border-left-color: var(--app-brand); }
+.notice-card-top:hover { border-left-color: var(--app-brand); }
 .notice-card:hover .notice-title { color: var(--app-accent-deep); }
 
-.notice-card:hover .text-btn--primary { background: var(--app-surface); }
+.notice-card:hover .text-btn-primary { background: var(--app-surface); }
 
 .notice-main { flex: 1; min-width: 0; }
 
@@ -388,9 +388,9 @@ button, input, textarea { font-family: inherit; }
 
 .notice-side .row-actions > * { flex-shrink: 0; }
 
-.status-pill--on    { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }/* 文字动作和图标按钮等高同基线，右侧不再参差 */
-.text-btn--primary, .text-btn--ghost {
+.status-pill-on    { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-draft { color: var(--app-amber-fg); background: var(--app-amber-bg); }/* 文字动作和图标按钮等高同基线，右侧不再参差 */
+.text-btn-primary, .text-btn-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -398,10 +398,10 @@ button, input, textarea { font-family: inherit; }
   height: 28px;
   padding: 0 10px;
 }
-.text-btn--primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.text-btn--primary:hover { background: var(--app-accent-hover); }
-.text-btn--ghost { color: var(--app-text-4); background: var(--app-surface-3); }
-.text-btn--ghost:hover { background: var(--app-chip); }
+.text-btn-primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.text-btn-primary:hover { background: var(--app-accent-hover); }
+.text-btn-ghost { color: var(--app-text-4); background: var(--app-surface-3); }
+.text-btn-ghost:hover { background: var(--app-chip); }
 
 
 .empty-tip {

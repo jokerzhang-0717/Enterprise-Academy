@@ -15,7 +15,7 @@
       <div class="metric-card">
         <div class="metric-top">
           <span class="metric-label">累计有效学时</span>
-          <div class="metric-icon metric-icon--blue">
+          <div class="metric-icon metric-icon-blue">
             <Clock class="metric-icon-svg" aria-hidden="true" />
           </div>
         </div>
@@ -28,7 +28,7 @@
       <div class="metric-card">
         <div class="metric-top">
           <span class="metric-label">已完成专修课程</span>
-          <div class="metric-icon metric-icon--blue">
+          <div class="metric-icon metric-icon-blue">
             <Reading class="metric-icon-svg" aria-hidden="true" />
           </div>
         </div>
@@ -41,12 +41,12 @@
       <div class="metric-card">
         <div class="metric-top">
           <span class="metric-label">考评平均分</span>
-          <div class="metric-icon metric-icon--purple">
+          <div class="metric-icon metric-icon-purple">
             <Medal class="metric-icon-svg" aria-hidden="true" />
           </div>
         </div>
         <div class="metric-bottom">
-          <span class="metric-number metric-number--purple"><span v-count-up="averageScore"></span></span>
+          <span class="metric-number metric-number-purple"><span v-count-up="averageScore"></span></span>
           <span class="metric-unit">分</span>
         </div>
       </div>
@@ -66,7 +66,7 @@
         <p class="chart-desc">展示近六个月累计学习时长（小时），高亮月份为学习时长峰值</p>
 
         <div v-if="loading" class="chart-message">正在加载学习数据...</div>
-        <div v-else-if="loadError" class="chart-message chart-message--error" role="alert">
+        <div v-else-if="loadError" class="chart-message chart-message-error" role="alert">
           {{ loadError }}
           <button class="retry-button" type="button" @click="loadDashboard">重试</button>
         </div>
@@ -323,12 +323,12 @@ onMounted(loadDashboard);
   flex-shrink: 0;
 }
 
-.metric-icon--blue {
+.metric-icon-blue {
   background: var(--app-accent-soft);
   color: var(--app-accent-deep);
 }
 
-.metric-icon--purple {
+.metric-icon-purple {
   background: var(--app-accent-soft);
   color: var(--app-violet-fg);
 }
@@ -341,14 +341,14 @@ onMounted(loadDashboard);
 }
 
 .metric-number {
-  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 30px;
   font-weight: 800;
   color: var(--app-text);
   letter-spacing: -0.025em;
 }
 
-.metric-number--purple {
+.metric-number-purple {
   color: var(--app-violet-fg);
 }
 
@@ -421,7 +421,7 @@ onMounted(loadDashboard);
   font-size: 14px;
 }
 
-.chart-message--error {
+.chart-message-error {
   color: var(--app-danger, #c45656);
 }
 

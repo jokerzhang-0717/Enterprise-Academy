@@ -1,107 +1,106 @@
 /* 管理端通用骨架：原先在 10 个 Admin*View.vue 的 scoped 样式里各复制一份，
-   合并到这里统一定义。作用域用 #app .app-viewport--admin-wide 兜住，
+   合并到这里统一定义。作用域用 #app .app-viewport-admin-wide 兜住，
    保证只在管理端工作区内生效（学员端同名类不受影响）。 */
 
-.app-viewport--admin-wide * { margin: 0; padding: 0; }
-#app .app-viewport--admin-wide .page-sub {
+.app-viewport-admin-wide * { margin: 0; padding: 0; }
+#app .app-viewport-admin-wide .page-sub {
   margin-top: 4px;
   font-size: 13px;
   color: var(--app-text-4);
 }
-#app .app-viewport--admin-wide .page-head {
+#app .app-viewport-admin-wide .page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
-#app .app-viewport--admin-wide .page-title {
+#app .app-viewport-admin-wide .page-title {
   font-size: 24px;
   font-weight: 700;
   color: var(--app-heading);
   letter-spacing: -0.02em;
 }
-#app .app-viewport--admin-wide .btn--ghost {
+#app .app-viewport-admin-wide .btn-ghost {
   background: var(--app-surface);
   color: var(--app-text-2);
   border-color: var(--app-text-6);
 }
-#app .app-viewport--admin-wide .btn--ghost:hover { border-color: var(--app-brand); color: var(--app-brand-ink); }
-#app .app-viewport--admin-wide .btn--primary {
+#app .app-viewport-admin-wide .btn-ghost:hover { border-color: var(--app-brand); color: var(--app-brand-ink); }
+#app .app-viewport-admin-wide .btn-primary {
   background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep));
   color: var(--app-brand-on);
   border-color: var(--app-brand-deep);
   box-shadow: 0 2px 6px var(--app-brand-glow);
 }
-#app .app-viewport--admin-wide .btn--primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); }
-#app .app-viewport--admin-wide .btn-icon { width: 15px; height: 15px; }
-#app .app-viewport--admin-wide .btn:active { transform: translateY(1px); }
-#app .app-viewport--admin-wide .search-icon::after {
+#app .app-viewport-admin-wide .btn-primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); }
+#app .app-viewport-admin-wide .btn-icon { width: 15px; height: 15px; }
+#app .app-viewport-admin-wide .btn:active { transform: translateY(1px); }
+#app .app-viewport-admin-wide .search-icon::after {
   position: absolute; right: 0; bottom: 0; width: 6px; height: 2px;
   background: var(--app-text-4); border-radius: 1px; content: '';
   transform: rotate(45deg); transform-origin: right center;
 }
-#app .app-viewport--admin-wide .search-icon::before {
+#app .app-viewport-admin-wide .search-icon::before {
   position: absolute; top: 0; left: 0; width: 9px; height: 9px;
   border: 2px solid var(--app-text-4); border-radius: 50%; content: '';
 }
-#app .app-viewport--admin-wide button { cursor: pointer; }
-#app .app-viewport--admin-wide .btn {
+#app .app-viewport-admin-wide button { cursor: pointer; }
+#app .app-viewport-admin-wide .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 16px;
+  padding: 8px 14px;
   font-size: 13px;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid transparent;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
-#app .app-viewport--admin-wide .data-table {
+#app .app-viewport-admin-wide .data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
-#app .app-viewport--admin-wide .data-table tbody tr:hover td { background: var(--app-accent-soft); }
-#app .app-viewport--admin-wide .data-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--app-accent); }
-#app .app-viewport--admin-wide .data-table tbody tr:last-child td { border-bottom: none; }
-#app .app-viewport--admin-wide .data-table thead th {
-  padding: 12px 14px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+#app .app-viewport-admin-wide .data-table tbody tr:hover td { background: var(--app-accent-soft); }
+#app .app-viewport-admin-wide .data-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--app-accent); }
+#app .app-viewport-admin-wide .data-table tbody tr:last-child td { border-bottom: none; }
+#app .app-viewport-admin-wide .data-table thead th {
+  padding: 11px 14px;
+  font-size: var(--fs-12);
+  font-weight: 600;
   color: var(--app-text-4);
   text-align: left;
   background: var(--app-surface-2);
   border-bottom: 1px solid var(--app-border);
   white-space: nowrap;
 }
-#app .app-viewport--admin-wide .field {
+#app .app-viewport-admin-wide .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-#app .app-viewport--admin-wide .field-input {
+#app .app-viewport-admin-wide .field-input {
   width: 100%;
-  padding: 10px 12px;
+  padding: 9px 12px;
   font-size: 13px;
   color: var(--app-text);
   background: var(--app-surface-2);
   border: 1px solid var(--app-border);
-  border-radius: 10px;
+  border-radius: 8px;
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-#app .app-viewport--admin-wide .field-input:focus {
+#app .app-viewport-admin-wide .field-input:focus {
   border-color: var(--app-accent-strong);
   box-shadow: 0 0 0 3px var(--app-accent-a12);
 }
-#app .app-viewport--admin-wide .field-label {
+#app .app-viewport-admin-wide .field-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--app-text-3);
 }
-#app .app-viewport--admin-wide .icon-btn {
+#app .app-viewport-admin-wide .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,30 +112,30 @@
   border-radius: 8px;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
-#app .app-viewport--admin-wide .icon-btn svg { width: 14px; height: 14px; }
-#app .app-viewport--admin-wide .icon-btn--danger:hover { background: var(--app-rose-bg); color: var(--app-rose-fg); border-color: var(--app-rose-line); }
-#app .app-viewport--admin-wide .modal-close svg { width: 16px; height: 16px; }
-#app .app-viewport--admin-wide .table-wrap {
+#app .app-viewport-admin-wide .icon-btn svg { width: 14px; height: 14px; }
+#app .app-viewport-admin-wide .icon-btn-danger:hover { background: var(--app-rose-bg); color: var(--app-rose-fg); border-color: var(--app-rose-line); }
+#app .app-viewport-admin-wide .modal-close svg { width: 16px; height: 16px; }
+#app .app-viewport-admin-wide .table-wrap {
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: 12px;
   overflow-x: auto;
 }
-#app .app-viewport--admin-wide .cell-muted { color: var(--app-text-4); }
-#app .app-viewport--admin-wide .data-table tbody td { transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
-#app .app-viewport--admin-wide .data-table tbody tr { cursor: pointer; }
-#app .app-viewport--admin-wide .data-table tbody td.empty-cell { text-align: center; color: var(--app-text-5); padding: 28px 0; }
-#app .app-viewport--admin-wide .form-error {
+#app .app-viewport-admin-wide .cell-muted { color: var(--app-text-4); }
+#app .app-viewport-admin-wide .data-table tbody td { transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+#app .app-viewport-admin-wide .data-table tbody tr { cursor: pointer; }
+#app .app-viewport-admin-wide .data-table tbody td.empty-cell { text-align: center; color: var(--app-text-5); padding: 28px 0; }
+#app .app-viewport-admin-wide .form-error {
   font-size: 12px;
   color: var(--app-rose-fg);
 }
-#app .app-viewport--admin-wide .modal-actions {
+#app .app-viewport-admin-wide .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;
 }
-#app .app-viewport--admin-wide .modal-backdrop {
+#app .app-viewport-admin-wide .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -147,7 +146,7 @@
   background: var(--app-scrim);
   backdrop-filter: blur(2px);
 }
-#app .app-viewport--admin-wide .modal-close {
+#app .app-viewport-admin-wide .modal-close {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -159,31 +158,31 @@
   border-radius: 8px;
   transition: background 0.15s, color 0.15s;
 }
-#app .app-viewport--admin-wide .modal-close:hover { background: var(--app-surface-3); color: var(--app-heading); }
-#app .app-viewport--admin-wide .modal-head {
+#app .app-viewport-admin-wide .modal-close:hover { background: var(--app-surface-3); color: var(--app-heading); }
+#app .app-viewport-admin-wide .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
   border-bottom: 1px solid var(--app-border-soft);
 }
-#app .app-viewport--admin-wide .modal-title {
+#app .app-viewport-admin-wide .modal-title {
   font-size: 16px;
   font-weight: 700;
   color: var(--app-heading);
 }
-#app .app-viewport--admin-wide .field-row {
+#app .app-viewport-admin-wide .field-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-#app .app-viewport--admin-wide .modal-body {
+#app .app-viewport-admin-wide .modal-body {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 20px;
 }
-#app .app-viewport--admin-wide .overview-item {
+#app .app-viewport-admin-wide .overview-item {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -193,24 +192,24 @@
   border: 1px solid var(--app-border);
   border-radius: 12px;
 }
-#app .app-viewport--admin-wide .overview-label {
+#app .app-viewport-admin-wide .overview-label {
   font-size: 12px;
   color: var(--app-text-4);
 }
-#app .app-viewport--admin-wide .overview-value {
+#app .app-viewport-admin-wide .overview-value {
   font-size: 22px;
   font-weight: 800;
   color: var(--app-heading);
   font-variant-numeric: tabular-nums;
 }
-#app .app-viewport--admin-wide .row-actions {
+#app .app-viewport-admin-wide .row-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
 /* ── 筛选区：证书 / 签到 / 部门 / 请假 四个列表页原本各存两份同款规则 ── */
-.app-viewport--admin-wide .filter-select {
+.app-viewport-admin-wide .filter-select {
   width: 100%;
   min-width: 0;
   height: 40px;
@@ -223,7 +222,7 @@
   outline: none;
   cursor: pointer;
 }
-.app-viewport--admin-wide .filter-search {
+.app-viewport-admin-wide .filter-search {
   width: 100%;
   min-width: 0;
   height: 40px;
@@ -236,7 +235,7 @@
   gap: 8px;
   padding: 0 12px;
 }
-.app-viewport--admin-wide .filter-clear {
+.app-viewport-admin-wide .filter-clear {
   display: inline-flex;
   flex: 0 0 24px;
   align-items: center;
@@ -251,7 +250,7 @@
 }
 
 /* ── 文本按钮 / 状态胶囊 / 表格头像 / 启停开关 ── */
-.app-viewport--admin-wide .text-btn {
+.app-viewport-admin-wide .text-btn {
   padding: 5px 12px;
   font-size: 12px;
   font-weight: 700;
@@ -260,7 +259,7 @@
   border-radius: 9999px;
   transition: background 0.15s;
 }
-.app-viewport--admin-wide .status-pill {
+.app-viewport-admin-wide .status-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -271,7 +270,7 @@
   border-radius: 9999px;
   white-space: nowrap;
 }
-.app-viewport--admin-wide .cell-avatar {
+.app-viewport-admin-wide .cell-avatar {
   position: relative;
   width: 32px;
   height: 32px;
@@ -286,7 +285,7 @@
   flex-shrink: 0;
   overflow: hidden;
 }
-.app-viewport--admin-wide .status-toggle-btn {
+.app-viewport-admin-wide .status-toggle-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -300,9 +299,9 @@
 }
 
 /* ── 各页真差异：用页面根类收窄，避免和上面的通用规则拼特异性 ── */
-.app-viewport--admin-wide .admin-courses .status-pill { width: 56px; }
-.app-viewport--admin-wide .admin-students .status-pill { min-width: 64px; }
-.app-viewport--admin-wide .paper-page .status-pill {
+.app-viewport-admin-wide .admin-courses .status-pill { width: 56px; }
+.app-viewport-admin-wide .admin-students .status-pill { min-width: 64px; }
+.app-viewport-admin-wide .paper-page .status-pill {
   flex: none;
   min-width: 0;
   justify-content: flex-start;
@@ -311,9 +310,9 @@
   font-weight: 600;
   border-radius: 999px;
 }
-.app-viewport--admin-wide .admin-depts .cell-avatar { border-radius: 8px; }
-.app-viewport--admin-wide .admin-students .cell-avatar { width: 28px; height: 28px; font-size: 12px; }
-.app-viewport--admin-wide .admin-certificates .cell-avatar { color: var(--app-amber-fg); background: var(--app-brand-tint); }
+.app-viewport-admin-wide .admin-depts .cell-avatar { border-radius: 8px; }
+.app-viewport-admin-wide .admin-students .cell-avatar { width: 28px; height: 28px; font-size: 12px; }
+.app-viewport-admin-wide .admin-certificates .cell-avatar { color: var(--app-amber-fg); background: var(--app-brand-tint); }
 
 /* 7 个页面各存了一份同名 @keyframes（名字全局唯一，其实只有最后一份生效），收成一份。 */
 @keyframes modal-in {
@@ -323,7 +322,7 @@
 
 /* ── 搜索框里的放大镜：8 个页面各写了一遍 14×14 的定位盒
       （放大镜的造型伪元素第一轮已经合并，这里只是把盒子收回来）── */
-.app-viewport--admin-wide .search-icon {
+.app-viewport-admin-wide .search-icon {
   position: relative;
   width: 14px;
   height: 14px;
@@ -331,22 +330,22 @@
 }
 
 /* ── 表格数字列 / 操作列：右对齐、不折行，表头跟着右对齐，否则表头和单元格会错开 ── */
-.app-viewport--admin-wide th.num,
-.app-viewport--admin-wide td.num,
-.app-viewport--admin-wide th.ops,
-.app-viewport--admin-wide td.ops {
+.app-viewport-admin-wide th.num,
+.app-viewport-admin-wide td.num,
+.app-viewport-admin-wide th.ops,
+.app-viewport-admin-wide td.ops {
   text-align: right;
   white-space: nowrap;
 }
 /* 表头必须右对齐，否则数字右对齐、表头左对齐，列看起来是错开的。
    这里带 #app 前缀（1,3,1）才压得过上面那条 #app … thead th 的 text-align: left（1,2,1）。 */
-#app .app-viewport--admin-wide .data-table thead th.num,
-#app .app-viewport--admin-wide .data-table thead th.ops {
+#app .app-viewport-admin-wide .data-table thead th.num,
+#app .app-viewport-admin-wide .data-table thead th.ops {
   text-align: right;
 }
 
 /* 试卷预览页的放大镜比其他页大一号、带灰描边 */
-.app-viewport--admin-wide .paper-page .search-icon {
+.app-viewport-admin-wide .paper-page .search-icon {
   width: 15px;
   height: 15px;
   color: var(--app-text-4);

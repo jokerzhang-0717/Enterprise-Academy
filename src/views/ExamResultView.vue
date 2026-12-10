@@ -3,16 +3,16 @@
   <div class="result-overlay" @click.self="close">
     <div class="result-modal" role="dialog" aria-modal="true" aria-label="考试成绩详情">
 
-      <div class="result-modal__head">
-        <span class="result-modal__crumb">在线考核 / 成绩详情</span>
-        <button type="button" class="result-modal__close" aria-label="关闭" @click="close">
-          <X class="result-modal__close-icon" />
+      <div class="result-modal-head">
+        <span class="result-modal-crumb">在线考核 / 成绩详情</span>
+        <button type="button" class="result-modal-close" aria-label="关闭" @click="close">
+          <X class="result-modal-close-icon" />
         </button>
       </div>
 
       <div v-if="loading" class="result-state">成绩详情加载中…</div>
 
-      <div v-else-if="loadError" class="result-state result-state--error">
+      <div v-else-if="loadError" class="result-state result-state-error">
         <span>{{ loadError }}</span>
         <button type="button" class="btn btn-secondary" @click="close">关闭</button>
       </div>
@@ -24,11 +24,11 @@
           {{ refreshError }}（当前显示的是交卷时的本地快照）
         </div>
 
-        <div class="result-card__head">
-          <div :class="['result-icon', `result-icon--${resultTheme}`]">
-            <span class="result-icon__glyph">{{ resultGlyph }}</span>
+        <div class="result-card-head">
+          <div :class="['result-icon', `result-icon-${resultTheme}`]">
+            <span class="result-icon-glyph">{{ resultGlyph }}</span>
           </div>
-          <div class="result-card__heading">
+          <div class="result-card-heading">
             <div class="result-label">{{ resultLabel }}</div>
             <h1 class="result-title">{{ data.examTitle }}</h1>
             <p v-if="data.submittedAt" class="result-meta">
@@ -37,16 +37,16 @@
           </div>
         </div>
 
-        <div class="score-panel" :class="{ 'score-panel--pending': data.pendingReview }">
+        <div class="score-panel" :class="{ 'score-panel-pending': data.pendingReview }">
           <div class="score-caption">
             {{ data.pendingReview ? '客观题机审分（最终成绩待人工评分）' : '最终成绩' }}
           </div>
           <div class="score-display">
-            <span :class="['score-number', `score-number--${resultTheme}`]">{{ data.score }}</span>
+            <span :class="['score-number', `score-number-${resultTheme}`]">{{ data.score }}</span>
             <span class="score-total">/ {{ data.totalScore }} 分</span>
           </div>
           <div class="score-status">
-            <span :class="['pass-badge', `pass-badge--${resultTheme}`]">{{ statusBadge }}</span>
+            <span :class="['pass-badge', `pass-badge-${resultTheme}`]">{{ statusBadge }}</span>
             <span class="pass-line">合格基准线 {{ data.passScore }} 分</span>
           </div>
         </div>
@@ -64,14 +64,14 @@
           class="detail-toggle"
           @click="goDetails"
         >
-          <span class="detail-toggle__left">
-            <ClipboardList class="detail-toggle__icon" />
-            <span class="detail-toggle__title">答题明细</span>
-            <span class="detail-toggle__summary">{{ detailSummary }}</span>
+          <span class="detail-toggle-left">
+            <ClipboardList class="detail-toggle-icon" />
+            <span class="detail-toggle-title">答题明细</span>
+            <span class="detail-toggle-summary">{{ detailSummary }}</span>
           </span>
-          <span class="detail-toggle__right">
+          <span class="detail-toggle-right">
             查看逐题明细
-            <ArrowUpRight class="detail-toggle__arrow" />
+            <ArrowUpRight class="detail-toggle-arrow" />
           </span>
         </button>
 
@@ -267,12 +267,12 @@ const resultGlyph = computed(() => {
 });
 const resultLabel = computed(() =>
   data.value.pendingReview
-    ? 'EXAM RESULT · 待人工评分'
-    : 'EXAM RESULT · 即时测评成绩单'
+    ? '待人工评分'
+    : '即时测评成绩单'
 );
 const statusBadge = computed(() => {
   if (data.value.pendingReview) return '客观题已机审 · 主观题待评分';
-  return data.value.isPassed ? '★ 考核优秀通过' : '未达到合格基准线';
+  return data.value.isPassed ? '考核优秀通过' : '未达到合格基准线';
 });
 
 const answerState = (answer) => {
@@ -333,7 +333,7 @@ const detailSummary = computed(() => {
   from { opacity: 0; transform: translateY(16px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
-.result-modal__head {
+.result-modal-head {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -345,8 +345,8 @@ const detailSummary = computed(() => {
   border-bottom: 1px solid var(--app-border);
   background: var(--app-surface);
 }
-.result-modal__crumb { font-size: 12px; color: var(--app-text-4); }
-.result-modal__close {
+.result-modal-crumb { font-size: 12px; color: var(--app-text-4); }
+.result-modal-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -359,12 +359,12 @@ const detailSummary = computed(() => {
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.result-modal__close:hover {
+.result-modal-close:hover {
   background: var(--app-rose-bg);
   color: var(--app-rose-fg);
   border-color: var(--app-rose-line);
 }
-.result-modal__close-icon { width: 18px; height: 18px; }
+.result-modal-close-icon { width: 18px; height: 18px; }
 
 .result-state {
   display: flex;
@@ -375,7 +375,7 @@ const detailSummary = computed(() => {
   color: var(--app-text-3);
   font-size: 14px;
 }
-.result-state--error { color: var(--app-rose-fg); }
+.result-state-error { color: var(--app-rose-fg); }
 
 .result-stale-tip {
   margin: 18px clamp(20px, 5vw, 48px) 0;
@@ -395,13 +395,13 @@ const detailSummary = computed(() => {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-.result-card__head {
+.result-card-head {
   display: flex;
   align-items: center;
   gap: 20px;
   text-align: left;
 }
-.result-card__heading { min-width: 0; flex: 1; }
+.result-card-heading { min-width: 0; flex: 1; }
 
 .result-icon {
   width: 80px;
@@ -412,10 +412,10 @@ const detailSummary = computed(() => {
   align-items: center;
   justify-content: center;
 }
-.result-icon__glyph { font-size: 38px; line-height: 1; }
-.result-icon--pass { background: var(--app-emerald-bg); color: var(--app-emerald-strong); }
-.result-icon--fail { background: var(--app-amber-bg); color: var(--app-amber-strong); }
-.result-icon--pending { background: var(--app-accent-soft); color: var(--app-accent-deep); }
+.result-icon-glyph { font-size: 38px; line-height: 1; }
+.result-icon-pass { background: var(--app-emerald-bg); color: var(--app-emerald-strong); }
+.result-icon-fail { background: var(--app-amber-bg); color: var(--app-amber-strong); }
+.result-icon-pending { background: var(--app-accent-soft); color: var(--app-accent-deep); }
 
 .result-label {
   font-size: 12px;
@@ -441,23 +441,23 @@ const detailSummary = computed(() => {
   border-radius: 14px;
   text-align: center;
 }
-.score-panel--pending {
+.score-panel-pending {
   background: var(--app-accent-soft);
   border-color: var(--app-accent-line);
 }
 .score-caption { font-size: 12px; font-weight: 600; color: var(--app-text-4); margin-bottom: 8px; }
-.score-panel--pending .score-caption { color: var(--app-accent-deep); }
+.score-panel-pending .score-caption { color: var(--app-accent-deep); }
 .score-display {
   display: flex;
   align-items: baseline;
   justify-content: center;
   gap: 6px;
-  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .score-number { font-size: 72px; font-weight: 900; line-height: 1; }
-.score-number--pass { color: var(--app-emerald-strong); }
-.score-number--fail { color: var(--app-amber-strong); }
-.score-number--pending { color: var(--app-accent-deep); }
+.score-number-pass { color: var(--app-emerald-strong); }
+.score-number-fail { color: var(--app-amber-strong); }
+.score-number-pending { color: var(--app-accent-deep); }
 .score-total { font-size: 22px; color: var(--app-text-4); }
 .score-status {
   margin-top: 16px;
@@ -468,9 +468,9 @@ const detailSummary = computed(() => {
   flex-wrap: wrap;
 }
 .pass-badge { padding: 3px 12px; font-size: 13px; font-weight: 700; border-radius: 9999px; }
-.pass-badge--pass { color: var(--app-emerald-fg); background: var(--app-emerald-soft); border: 1px solid var(--app-emerald-line); }
-.pass-badge--fail { color: var(--app-amber-fg); background: var(--app-amber-50); }
-.pass-badge--pending { color: var(--app-accent-deep); background: var(--app-surface); border: 1px solid var(--app-accent-line); }
+.pass-badge-pass { color: var(--app-emerald-fg); background: var(--app-emerald-soft); border: 1px solid var(--app-emerald-line); }
+.pass-badge-fail { color: var(--app-amber-fg); background: var(--app-amber-50); }
+.pass-badge-pending { color: var(--app-accent-deep); background: var(--app-surface); border: 1px solid var(--app-accent-line); }
 .pass-line { font-size: 12px; color: var(--app-text-4); }
 
 .stats-grid {
@@ -488,7 +488,7 @@ const detailSummary = computed(() => {
 }
 .stats-label { display: block; font-size: 11px; color: var(--app-text-4); margin-bottom: 4px; }
 .stats-value { font-size: 14px; font-weight: 700; color: var(--app-text); }
-.stats-value--amber { color: var(--app-amber-strong); }
+.stats-value-amber { color: var(--app-amber-strong); }
 
 .detail-toggle {
   display: flex;
@@ -507,11 +507,11 @@ const detailSummary = computed(() => {
   transition: border-color 0.15s, background 0.15s;
 }
 .detail-toggle:hover { border-color: var(--app-accent-border); background: var(--app-accent-soft); }
-.detail-toggle__left { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.detail-toggle__icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--app-accent-deep); }
-.detail-toggle__title { font-size: 14px; font-weight: 700; }
-.detail-toggle__summary { font-size: 12px; color: var(--app-text-4); }
-.detail-toggle__right {
+.detail-toggle-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.detail-toggle-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--app-accent-deep); }
+.detail-toggle-title { font-size: 14px; font-weight: 700; }
+.detail-toggle-summary { font-size: 12px; color: var(--app-text-4); }
+.detail-toggle-right {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -520,7 +520,7 @@ const detailSummary = computed(() => {
   font-weight: 600;
   color: var(--app-accent-deep);
 }
-.detail-toggle__arrow { width: 16px; height: 16px; }
+.detail-toggle-arrow { width: 16px; height: 16px; }
 
 .action-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .btn {
@@ -545,7 +545,7 @@ const detailSummary = computed(() => {
 
 @media (max-width: 640px) {
   .result-card { padding: 24px 16px; }
-  .result-card__head { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .result-card-head { flex-direction: column; align-items: flex-start; gap: 12px; }
   .stats-grid { grid-template-columns: 1fr; }
   .score-number { font-size: 56px; }
 }

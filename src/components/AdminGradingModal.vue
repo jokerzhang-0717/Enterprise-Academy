@@ -17,16 +17,16 @@
         </p>
 
         <div v-if="loading" class="grading-state">加载中…</div>
-        <div v-else-if="error" class="grading-state grading-state--error">{{ error }}</div>
+        <div v-else-if="error" class="grading-state grading-state-error">{{ error }}</div>
 
         <div v-else class="grading-layout">
           <aside class="grading-list">
-            <div class="grading-list__head">待评卷 {{ attempts.length }} 份</div>
+            <div class="grading-list-head">待评卷 {{ attempts.length }} 份</div>
             <button
               v-for="item in attempts"
               :key="item.id"
               type="button"
-              class="grading-list__item"
+              class="grading-list-item"
               :class="{ 'is-active': selected && selected.id === item.id }"
               @click="selectAttempt(item)"
             >
@@ -35,12 +35,12 @@
               <span>交卷 {{ item.submittedAt || '—' }}</span>
               <span>客观题 {{ item.objectiveScore ?? 0 }} 分 · 当前 {{ item.totalScore ?? 0 }} 分</span>
             </button>
-            <div v-if="!attempts.length" class="grading-list__empty">暂无待评卷记录</div>
+            <div v-if="!attempts.length" class="grading-list-empty">暂无待评卷记录</div>
           </aside>
 
           <section class="grading-detail">
             <template v-if="selected">
-              <div class="grading-detail__head">
+              <div class="grading-detail-head">
                 <strong>{{ selected.userName || `用户 #${selected.userId}` }}</strong>
                 <span>第 {{ selected.attemptNo }} 次作答</span>
               </div>
@@ -56,19 +56,19 @@
                   :key="rowKey(answer)"
                   class="grading-answer"
                 >
-                  <div class="grading-answer__title">
+                  <div class="grading-answer-title">
                     <span>{{ answer.questionNo }}. {{ answer.title }}</span>
                     <span>满分 {{ answer.score }} 分</span>
                   </div>
-                  <div class="grading-answer__ref">
+                  <div class="grading-answer-ref">
                     <span>参考答案</span>
                     <p>{{ answer.referenceAnswer || '—' }}</p>
                   </div>
-                  <div class="grading-answer__text">
+                  <div class="grading-answer-text">
                     <span>学员作答</span>
                     <p>{{ answer.answerText || '（未作答）' }}</p>
                   </div>
-                  <label class="grading-answer__score">
+                  <label class="grading-answer-score">
                     <span>本题得分</span>
                     <input
                       v-model.number="scores[rowKey(answer)]"
@@ -90,8 +90,8 @@
                 <p v-if="gradeError" class="grading-error">{{ gradeError }}</p>
 
                 <div class="grading-actions">
-                  <button type="button" class="btn btn--ghost" @click="fillFull">主观题全满分</button>
-                  <button type="button" class="btn btn--primary" :disabled="saving" @click="submitGrade">
+                  <button type="button" class="btn btn-ghost" @click="fillFull">主观题全满分</button>
+                  <button type="button" class="btn btn-primary" :disabled="saving" @click="submitGrade">
                     {{ saving ? '提交中…' : '提交评分' }}
                   </button>
                 </div>
@@ -350,7 +350,7 @@ onMounted(loadAttempts);
   font-size: 14px;
   color: var(--app-text-4, #8a94a6);
 }
-.grading-state--error { color: #e05252; }
+.grading-state-error { color: #e05252; }
 
 .grading-layout {
   display: grid;
@@ -367,12 +367,12 @@ onMounted(loadAttempts);
   flex-direction: column;
   gap: 10px;
 }
-.grading-list__head {
+.grading-list-head {
   font-size: 13px;
   font-weight: 700;
   color: var(--app-heading, #1f2937);
 }
-.grading-list__item {
+.grading-list-item {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -385,15 +385,15 @@ onMounted(loadAttempts);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
-.grading-list__item:hover { border-color: var(--app-accent, #3b82f6); }
-.grading-list__item.is-active {
+.grading-list-item:hover { border-color: var(--app-accent, #3b82f6); }
+.grading-list-item.is-active {
   border-color: var(--app-accent, #3b82f6);
   background: var(--app-accent-soft, #eff6ff);
   box-shadow: inset 3px 0 0 var(--app-accent, #3b82f6);
 }
-.grading-list__item strong { font-size: 14px; color: var(--app-heading, #1f2937); }
-.grading-list__item span { font-size: 12px; color: var(--app-text-3, #64748b); }
-.grading-list__empty {
+.grading-list-item strong { font-size: 14px; color: var(--app-heading, #1f2937); }
+.grading-list-item span { font-size: 12px; color: var(--app-text-3, #64748b); }
+.grading-list-empty {
   padding: 32px 16px;
   text-align: center;
   font-size: 13px;
@@ -408,15 +408,15 @@ onMounted(loadAttempts);
   gap: 14px;
   min-width: 0;
 }
-.grading-detail__head {
+.grading-detail-head {
   display: flex;
   gap: 12px;
   align-items: baseline;
   padding: 0 2px 12px;
   border-bottom: 1px solid var(--app-border-soft, #ebeef5);
 }
-.grading-detail__head strong { font-size: 16px; color: var(--app-heading, #1f2937); }
-.grading-detail__head span { font-size: 13px; color: var(--app-text-3, #64748b); }
+.grading-detail-head strong { font-size: 16px; color: var(--app-heading, #1f2937); }
+.grading-detail-head span { font-size: 13px; color: var(--app-text-3, #64748b); }
 
 .grading-answer {
   padding: 18px;
@@ -424,7 +424,7 @@ onMounted(loadAttempts);
   border-radius: 12px;
   background: var(--app-surface, #fff);
 }
-.grading-answer__title {
+.grading-answer-title {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -433,14 +433,14 @@ onMounted(loadAttempts);
   font-weight: 700;
   color: var(--app-heading, #1f2937);
 }
-.grading-answer__title span:last-child {
+.grading-answer-title span:last-child {
   flex-shrink: 0;
   font-size: 13px;
   color: var(--app-text-3, #64748b);
   font-weight: 600;
 }
-.grading-answer__ref,
-.grading-answer__text {
+.grading-answer-ref,
+.grading-answer-text {
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: 10px;
@@ -448,16 +448,16 @@ onMounted(loadAttempts);
   line-height: 1.8;
   color: var(--app-text-2, #334155);
 }
-.grading-answer__ref {
+.grading-answer-ref {
   background: #f4f8ff;
   border-left: 3px solid #6aa5f5;
 }
-.grading-answer__text {
+.grading-answer-text {
   background: #f6fbf7;
   border-left: 3px solid #52b788;
 }
-.grading-answer__ref span,
-.grading-answer__text span {
+.grading-answer-ref span,
+.grading-answer-text span {
   display: block;
   margin-bottom: 4px;
   font-size: 12px;
@@ -465,13 +465,13 @@ onMounted(loadAttempts);
   letter-spacing: 0.02em;
   color: var(--app-text-3, #64748b);
 }
-.grading-answer__ref p,
-.grading-answer__text p {
+.grading-answer-ref p,
+.grading-answer-text p {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
 }
-.grading-answer__score {
+.grading-answer-score {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -480,7 +480,7 @@ onMounted(loadAttempts);
   font-weight: 600;
   color: var(--app-text-2, #334155);
 }
-.grading-answer__score input {
+.grading-answer-score input {
   width: 104px;
   height: 38px;
   padding: 6px 10px;
@@ -491,7 +491,7 @@ onMounted(loadAttempts);
   border-radius: 8px;
   background: var(--app-surface, #fff);
 }
-.grading-answer__score input:focus {
+.grading-answer-score input:focus {
   outline: none;
   border-color: var(--app-accent, #3b82f6);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);

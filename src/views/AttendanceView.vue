@@ -3,101 +3,101 @@
 
     <Transition name="attendance-toast">
       <div v-if="notice" role="status" class="att-toast">
-        <span class="att-toast__icon">
+        <span class="att-toast-icon">
           <CircleCheck class="att-icon" aria-hidden="true" />
         </span>
-        <div class="att-toast__body">
-          <p class="att-toast__title">{{ notice.title }}</p>
-          <p v-if="notice.message" class="att-toast__msg">{{ notice.message }}</p>
+        <div class="att-toast-body">
+          <p class="att-toast-title">{{ notice.title }}</p>
+          <p v-if="notice.message" class="att-toast-msg">{{ notice.message }}</p>
         </div>
-        <button aria-label="关闭提示" class="att-toast__close" @click="clearNotice">
+        <button aria-label="关闭提示" class="att-toast-close" @click="clearNotice">
           <X class="att-icon" aria-hidden="true" />
         </button>
       </div>
     </Transition>
 
     <header class="att-header">
-      <div class="att-header__meta">
-        <span class="att-tag">HYBRID LMS ATTENDANCE</span>
-        <span v-if="employeeId" class="att-header__emp">企业工号: {{ employeeId }}</span>
+      <div class="att-header-meta">
+        <span class="att-tag">月度考勤</span>
+        <span v-if="employeeId" class="att-header-emp">企业工号: {{ employeeId }}</span>
       </div>
-      <h1 class="att-header__title">培训考勤打卡与请假联动中心</h1>
-      <p class="att-header__desc">
+      <h1 class="att-header-title">培训考勤打卡与请假联动中心</h1>
+      <p class="att-header-desc">
         记录今日签到与签退状态，管理培训相关请假申请及审批进度。
       </p>
     </header>
 
     <section class="att-panel att-punch">
-      <div class="att-punch__head">
-        <div class="att-punch__label">
-          <LockKeyhole class="att-icon att-icon--blue" aria-hidden="true" />
+      <div class="att-punch-head">
+        <div class="att-punch-label">
+          <LockKeyhole class="att-icon att-icon-blue" aria-hidden="true" />
           <span>快速打卡通道</span>
         </div>
-        <div class="att-punch__clock">{{ currentTime }}</div>
+        <div class="att-punch-clock">{{ currentTime }}</div>
       </div>
 
-      <div class="att-punch__grid">
+      <div class="att-punch-grid">
 
-        <div v-if="isCheckedIn" class="att-punch__card att-punch__card--done">
-          <span class="att-punch__badge att-punch__badge--done">
+        <div v-if="isCheckedIn" class="att-punch-card att-punch-card-done">
+          <span class="att-punch-badge att-punch-badge-done">
             <CircleCheck class="att-icon" aria-hidden="true" />
           </span>
           <div>
-            <p class="att-punch__state">今日已签到</p>
-            <p class="att-punch__time">
-              {{ checkedInAt }} <span class="att-punch__time-note">签到成功</span>
+            <p class="att-punch-state">今日已签到</p>
+            <p class="att-punch-time">
+              {{ checkedInAt }} <span class="att-punch-time-note">签到成功</span>
             </p>
           </div>
         </div>
         <button
           v-else
           type="button"
-          class="att-punch__card att-punch__btn is-active"
+          class="att-punch-card att-punch-btn is-active"
           @click="handlePunchIn"
         >
-          <span class="att-punch__btn-main">
-            <span class="att-punch__badge is-active">
+          <span class="att-punch-btn-main">
+            <span class="att-punch-badge is-active">
               <CircleCheck class="att-icon" aria-hidden="true" />
             </span>
-            <span class="att-punch__btn-text">
-              <span class="att-punch__state">今日尚未签到</span>
-              <span class="att-punch__time">点击完成签到</span>
+            <span class="att-punch-btn-text">
+              <span class="att-punch-state">今日尚未签到</span>
+              <span class="att-punch-time">点击完成签到</span>
             </span>
           </span>
-          <ChevronRight class="att-icon att-punch__arrow" aria-hidden="true" />
+          <ChevronRight class="att-icon att-punch-arrow" aria-hidden="true" />
         </button>
 
-        <div v-if="isCheckedOut" class="att-punch__card att-punch__card--done">
-          <span class="att-punch__badge att-punch__badge--done">
+        <div v-if="isCheckedOut" class="att-punch-card att-punch-card-done">
+          <span class="att-punch-badge att-punch-badge-done">
             <CircleCheck class="att-icon" aria-hidden="true" />
           </span>
           <div>
-            <p class="att-punch__state">今日已签退</p>
-            <p class="att-punch__time">
+            <p class="att-punch-state">今日已签退</p>
+            <p class="att-punch-time">
               {{ checkedOutAt || '—' }}
-              <span class="att-punch__time-note">签退成功</span>
+              <span class="att-punch-time-note">签退成功</span>
             </p>
           </div>
         </div>
         <button
           v-else
           type="button"
-          class="att-punch__card att-punch__btn"
+          class="att-punch-card att-punch-btn"
           :class="isCheckedIn ? 'is-active' : 'is-disabled'"
           :disabled="!isCheckedIn || punching"
           :title="isCheckedIn ? '点击签退' : '请先完成签到'"
           @click="handlePunchOut"
         >
-          <span class="att-punch__btn-main">
-            <span class="att-punch__badge" :class="{ 'is-active': isCheckedIn }">
+          <span class="att-punch-btn-main">
+            <span class="att-punch-badge" :class="{ 'is-active': isCheckedIn }">
               <LogOut class="att-icon" aria-hidden="true" />
             </span>
-            <span class="att-punch__btn-text">
-              <span class="att-punch__state">完成今日培训</span>
-              <span class="att-punch__time">{{ isCheckedIn ? '点击签退' : '请先完成签到' }}</span>
+            <span class="att-punch-btn-text">
+              <span class="att-punch-state">完成今日培训</span>
+              <span class="att-punch-time">{{ isCheckedIn ? '点击签退' : '请先完成签到' }}</span>
             </span>
           </span>
-          <ChevronRight class="att-icon att-punch__arrow" aria-hidden="true" />
+          <ChevronRight class="att-icon att-punch-arrow" aria-hidden="true" />
         </button>
       </div>
     </section>
@@ -105,18 +105,18 @@
     <section class="att-columns">
 
       <div class="att-panel att-col">
-        <div class="att-panel__head">
-          <div class="att-panel__title">
-            <CalendarDays class="att-icon att-icon--purple" aria-hidden="true" />
+        <div class="att-panel-head">
+          <div class="att-panel-title">
+            <CalendarDays class="att-icon att-icon-purple" aria-hidden="true" />
             <h3>发起培训请假申请</h3>
           </div>
           <span class="att-chip">线上闭环审批</span>
         </div>
 
         <form novalidate class="att-form" @submit.prevent="handleSubmitLeave">
-          <div class="att-form__row">
+          <div class="att-form-row">
             <div class="att-field">
-              <label class="att-field__label" for="leave-type">请假类型</label>
+              <label class="att-field-label" for="leave-type">请假类型</label>
               <input
                 id="leave-type"
                 v-model="leaveType"
@@ -129,11 +129,11 @@
                 aria-describedby="leave-type-error"
                 @input="leaveErrors.type = ''"
               />
-              <p v-if="leaveErrors.type" id="leave-type-error" class="att-field__error">{{ leaveErrors.type }}</p>
+              <p v-if="leaveErrors.type" id="leave-type-error" class="att-field-error">{{ leaveErrors.type }}</p>
             </div>
 
             <div class="att-field">
-              <label class="att-field__label" for="leave-days">请假天数</label>
+              <label class="att-field-label" for="leave-days">请假天数</label>
               <input
                 id="leave-days"
                 v-model.trim="leaveDays"
@@ -149,12 +149,12 @@
                 aria-describedby="leave-days-error"
                 @input="leaveErrors.days = ''"
               />
-              <p v-if="leaveErrors.days" id="leave-days-error" class="att-field__error">{{ leaveErrors.days }}</p>
+              <p v-if="leaveErrors.days" id="leave-days-error" class="att-field-error">{{ leaveErrors.days }}</p>
             </div>
           </div>
 
           <div class="att-field">
-            <span class="att-field__label">请假时间</span>
+            <span class="att-field-label">请假时间</span>
             <div class="att-date-range">
               <label
                 class="att-date-box"
@@ -163,10 +163,10 @@
                   'is-error': Boolean(leaveErrors.time),
                 }"
               >
-                <span class="att-date-box__text">
+                <span class="att-date-box-text">
                   {{ leaveStart || '开始日期' }}
                 </span>
-                <CalendarDays class="att-date-box__icon" aria-hidden="true" />
+                <CalendarDays class="att-date-box-icon" aria-hidden="true" />
                 <input
                   id="leave-start"
                   v-model="leaveStart"
@@ -179,7 +179,7 @@
                   @click="openDatePicker"
                 />
               </label>
-              <span class="att-date-range__sep" aria-hidden="true">至</span>
+              <span class="att-date-range-sep" aria-hidden="true">至</span>
               <label
                 class="att-date-box"
                 :class="{
@@ -187,10 +187,10 @@
                   'is-error': Boolean(leaveErrors.time),
                 }"
               >
-                <span class="att-date-box__text">
+                <span class="att-date-box-text">
                   {{ leaveEnd || '结束日期' }}
                 </span>
-                <CalendarDays class="att-date-box__icon" aria-hidden="true" />
+                <CalendarDays class="att-date-box-icon" aria-hidden="true" />
                 <input
                   id="leave-end"
                   v-model="leaveEnd"
@@ -205,11 +205,11 @@
                 />
               </label>
             </div>
-            <p v-if="leaveErrors.time" id="leave-time-error" class="att-field__error">{{ leaveErrors.time }}</p>
+            <p v-if="leaveErrors.time" id="leave-time-error" class="att-field-error">{{ leaveErrors.time }}</p>
           </div>
 
           <div class="att-field">
-            <label class="att-field__label" for="leave-reason">请假原因</label>
+            <label class="att-field-label" for="leave-reason">请假原因</label>
             <textarea
               id="leave-reason"
               v-model="leaveReason"
@@ -221,20 +221,20 @@
               aria-describedby="leave-reason-error"
               @input="leaveErrors.reason = ''"
             />
-            <p v-if="leaveErrors.reason" id="leave-reason-error" class="att-field__error">{{ leaveErrors.reason }}</p>
+            <p v-if="leaveErrors.reason" id="leave-reason-error" class="att-field-error">{{ leaveErrors.reason }}</p>
           </div>
 
           <button type="submit" class="att-btn-primary">
-            <Send class="att-icon att-icon--sm" aria-hidden="true" />
+            <Send class="att-icon att-icon-sm" aria-hidden="true" />
             <span>提交请假申请</span>
           </button>
         </form>
       </div>
 
       <div class="att-panel att-col">
-        <div class="att-panel__head">
-          <div class="att-panel__title">
-            <FileText class="att-icon att-icon--blue" aria-hidden="true" />
+        <div class="att-panel-head">
+          <div class="att-panel-title">
+            <FileText class="att-icon att-icon-blue" aria-hidden="true" />
             <h3>请假审批记录</h3>
             <span class="att-count"><span v-count-up="leaveRecords.length"></span></span>
           </div>
@@ -242,12 +242,12 @@
 
         <div class="att-records">
           <article v-for="req in paginatedLeaveRecords" :key="req.id" class="att-record">
-            <div class="att-record__top">
-              <div class="att-record__tags">
-                <span class="att-record__type">{{ req.type }}</span>
+            <div class="att-record-top">
+              <div class="att-record-tags">
+                <span class="att-record-type">{{ req.type }}</span>
               </div>
               <span
-                class="att-record__status"
+                class="att-record-status"
                 :class="{
                   'is-pending': req.status === 'pending',
                   'is-passed': req.status === 'approved',
@@ -264,26 +264,26 @@
               </span>
             </div>
 
-            <div class="att-record__time">
-              <Clock class="att-icon att-icon--xs" aria-hidden="true" />
+            <div class="att-record-time">
+              <Clock class="att-icon att-icon-xs" aria-hidden="true" />
               <span>请假时间: {{ req.timeRange }}</span>
             </div>
-            <div v-if="req.days" class="att-record__days">
+            <div v-if="req.days" class="att-record-days">
               请假天数: <strong>{{ req.days }} 天</strong>
             </div>
 
-            <p class="att-record__reason">请假原因: {{ req.reason }}</p>
-            <p v-if="req.status === 'rejected' && req.approveRemark" class="att-record__reject">
+            <p class="att-record-reason">请假原因: {{ req.reason }}</p>
+            <p v-if="req.status === 'rejected' && req.approveRemark" class="att-record-reject">
               驳回理由: {{ req.approveRemark }}
             </p>
           </article>
         </div>
 
         <div v-if="leaveRecords.length" class="att-pagination">
-          <span class="att-pagination__info">
+          <span class="att-pagination-info">
             显示 {{ displayedRange.start }} - {{ displayedRange.end }} 条，共 {{ leaveRecords.length }} 条
           </span>
-          <div v-if="totalPages > 1" class="att-pagination__btns">
+          <div v-if="totalPages > 1" class="att-pagination-btns">
             <button
               type="button"
               class="att-page-arrow"
@@ -291,7 +291,7 @@
               :disabled="currentPage === 1"
               @click="currentPage--"
             >
-              <ChevronLeft class="att-icon att-icon--sm" aria-hidden="true" />
+              <ChevronLeft class="att-icon att-icon-sm" aria-hidden="true" />
             </button>
             <button
               v-for="page in totalPages"
@@ -311,7 +311,7 @@
               :disabled="currentPage === totalPages"
               @click="currentPage++"
             >
-              <ChevronRight class="att-icon att-icon--sm" aria-hidden="true" />
+              <ChevronRight class="att-icon att-icon-sm" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -534,10 +534,10 @@ const clearNotice = () => {
   flex-shrink: 0;
   stroke-width: 1.8;
 }
-.att-icon--sm { width: 14px; height: 14px; }
-.att-icon--xs { width: 12px; height: 12px; }
-.att-icon--blue { color: var(--c-blue); }
-.att-icon--purple { color: var(--c-purple-icon); }
+.att-icon-sm { width: 14px; height: 14px; }
+.att-icon-xs { width: 12px; height: 12px; }
+.att-icon-blue { color: var(--c-blue); }
+.att-icon-purple { color: var(--c-purple-icon); }
 
 .att-toast {
   position: fixed;
@@ -556,7 +556,7 @@ const clearNotice = () => {
   background: var(--app-surface);
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2), 0 0 0 1px var(--app-emerald-bg);
 }
-.att-toast__icon {
+.att-toast-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -567,20 +567,20 @@ const clearNotice = () => {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
 }
-.att-toast__body { min-width: 0; flex: 1; }
-.att-toast__title {
+.att-toast-body { min-width: 0; flex: 1; }
+.att-toast-title {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--c-text);
 }
-.att-toast__msg {
+.att-toast-msg {
   margin: 6px 0 0;
   font-size: 13px;
   line-height: 20px;
   color: var(--c-text-sub);
 }
-.att-toast__close {
+.att-toast-close {
   padding: 6px;
   border: 0;
   border-radius: 8px;
@@ -588,12 +588,12 @@ const clearNotice = () => {
   color: var(--c-muted);
   cursor: pointer;
 }
-.att-toast__close:hover {
+.att-toast-close:hover {
   background: var(--app-surface-3);
   color: var(--c-text);
 }
 
-.att-header__meta {
+.att-header-meta {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -608,19 +608,19 @@ const clearNotice = () => {
   font-weight: 700;
   letter-spacing: 0.04em;
 }
-.att-header__emp {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+.att-header-emp {
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--c-muted);
 }
-.att-header__title {
+.att-header-title {
   margin: 0;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--c-text);
 }
-.att-header__desc {
+.att-header-desc {
   margin: 2px 0 0;
   font-size: 12px;
   color: var(--c-muted);
@@ -633,7 +633,7 @@ const clearNotice = () => {
   padding: 24px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.att-panel__head {
+.att-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -641,12 +641,12 @@ const clearNotice = () => {
   margin-bottom: 16px;
   border-bottom: 1px solid var(--c-border);
 }
-.att-panel__title {
+.att-panel-title {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.att-panel__title h3 {
+.att-panel-title h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
@@ -670,13 +670,13 @@ const clearNotice = () => {
   text-align: center;
 }
 
-.att-punch__head {
+.att-punch-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.att-punch__label {
+.att-punch-label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -684,24 +684,24 @@ const clearNotice = () => {
   font-weight: 700;
   color: var(--c-text);
 }
-.att-punch__clock {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+.att-punch-clock {
+  font-variant-numeric: tabular-nums;
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--c-blue);
 }
-.att-punch__grid {
+.att-punch-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
   padding: 8px 0;
 }
 @media (min-width: 640px) {
-  .att-punch__grid { grid-template-columns: 1fr 1fr; }
+  .att-punch-grid { grid-template-columns: 1fr 1fr; }
 }
 
-.att-punch__card {
+.att-punch-card {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -710,12 +710,12 @@ const clearNotice = () => {
   border-radius: 16px;
   text-align: left;
 }
-.att-punch__card--done {
+.att-punch-card-done {
   border: 1px solid var(--app-emerald-line);
   background: linear-gradient(135deg, var(--app-emerald-soft) 0%, var(--app-surface) 100%);
 }
 
-.att-punch__badge {
+.att-punch-badge {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -724,27 +724,27 @@ const clearNotice = () => {
   flex-shrink: 0;
   border-radius: 50%;
 }
-.att-punch__badge--done {
+.att-punch-badge-done {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-strong);
 }
-.att-punch__badge.is-done {
+.att-punch-badge.is-done {
   background: var(--app-blue-100);
   color: var(--c-blue);
 }
-.att-punch__badge.is-active {
+.att-punch-badge.is-active {
   background: rgba(255, 255, 255, 0.15);
   color: var(--app-on-scrim);
 }
 
-.att-punch__state {
+.att-punch-state {
   display: block;
   margin: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--app-emerald-deep);
 }
-.att-punch__time {
+.att-punch-time {
   display: block;
   margin: 4px 0 0;
   font-size: 14px;
@@ -752,12 +752,12 @@ const clearNotice = () => {
   font-variant-numeric: tabular-nums;
   color: var(--app-emerald-fg);
 }
-.att-punch__time-note {
+.att-punch-time-note {
   font-size: 11px;
   font-weight: 500;
 }
 
-.att-punch__btn {
+.att-punch-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -767,54 +767,54 @@ const clearNotice = () => {
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
-.att-punch__btn-main {
+.att-punch-btn-main {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.att-punch__btn-text { display: block; }
-.att-punch__btn .att-punch__state { color: inherit; }
-.att-punch__btn .att-punch__time { color: inherit; }
+.att-punch-btn-text { display: block; }
+.att-punch-btn .att-punch-state { color: inherit; }
+.att-punch-btn .att-punch-time { color: inherit; }
 
-.att-punch__btn.is-active {
+.att-punch-btn.is-active {
   border-color: var(--c-sky);
   background: var(--c-sky);
   color: var(--app-on-accent-solid);
 }
-.att-punch__btn.is-active:hover { background: var(--c-sky-hover); }
-.att-punch__btn.is-active .att-punch__state,
-.att-punch__btn.is-active .att-punch__time { color: var(--app-on-accent-solid); }
+.att-punch-btn.is-active:hover { background: var(--c-sky-hover); }
+.att-punch-btn.is-active .att-punch-state,
+.att-punch-btn.is-active .att-punch-time { color: var(--app-on-accent-solid); }
 
-.att-punch__btn.is-disabled {
+.att-punch-btn.is-disabled {
   border-color: var(--app-border-soft);
   background: var(--app-surface-3);
   color: var(--c-muted);
   cursor: not-allowed;
   opacity: 0.75;
 }
-.att-punch__btn.is-disabled:hover { background: var(--app-surface-3); }
-.att-punch__btn.is-disabled .att-punch__state,
-.att-punch__btn.is-disabled .att-punch__time { color: var(--c-muted); }
-.att-punch__btn.is-disabled .att-punch__arrow { color: var(--c-muted); }
+.att-punch-btn.is-disabled:hover { background: var(--app-surface-3); }
+.att-punch-btn.is-disabled .att-punch-state,
+.att-punch-btn.is-disabled .att-punch-time { color: var(--c-muted); }
+.att-punch-btn.is-disabled .att-punch-arrow { color: var(--c-muted); }
 
-.att-punch__btn.is-done {
+.att-punch-btn.is-done {
   border-color: var(--app-blue-line-200);
   background: var(--app-blue-50);
   color: var(--c-blue);
   cursor: default;
 }
-.att-punch__btn.is-done .att-punch__state,
-.att-punch__btn.is-done .att-punch__time { color: var(--c-blue); }
+.att-punch-btn.is-done .att-punch-state,
+.att-punch-btn.is-done .att-punch-time { color: var(--c-blue); }
 
-.att-punch__btn:focus-visible {
+.att-punch-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 4px var(--app-blue-100);
 }
-.att-punch__arrow {
+.att-punch-arrow {
   color: rgba(255, 255, 255, 0.7);
   transition: transform 0.2s ease;
 }
-.att-punch__btn:hover .att-punch__arrow { transform: translateX(2px); }
+.att-punch-btn:hover .att-punch-arrow { transform: translateX(2px); }
 
 .att-columns {
   display: grid;
@@ -832,13 +832,13 @@ const clearNotice = () => {
   gap: 16px;
   font-size: 12px;
 }
-.att-form__row {
+.att-form-row {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
 }
 @media (min-width: 640px) {
-  .att-form__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .att-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .att-date-range {
   display: flex;
@@ -868,7 +868,7 @@ const clearNotice = () => {
   box-shadow: 0 0 0 3px var(--c-blue-bg);
 }
 .att-date-box.is-error { border-color: var(--app-red-400); }
-.att-date-box__text {
+.att-date-box-text {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -879,11 +879,11 @@ const clearNotice = () => {
   font-variant-numeric: tabular-nums;
   color: var(--c-text);
 }
-.att-date-box.is-empty .att-date-box__text {
+.att-date-box.is-empty .att-date-box-text {
   font-weight: 400;
   color: var(--c-faint);
 }
-.att-date-box__icon {
+.att-date-box-icon {
   width: 15px;
   height: 15px;
   flex: none;
@@ -900,19 +900,19 @@ const clearNotice = () => {
   opacity: 0;
   cursor: pointer;
 }
-.att-date-range__sep {
+.att-date-range-sep {
   flex: none;
   color: var(--c-muted);
   font-size: 11px;
 }
 
-.att-field__label {
+.att-field-label {
   display: block;
   margin-bottom: 4px;
   color: var(--c-muted);
   font-weight: 500;
 }
-.att-field__error {
+.att-field-error {
   margin: 4px 0 0;
   font-size: 11px;
   color: var(--app-red-600);
@@ -981,19 +981,19 @@ const clearNotice = () => {
 }
 .att-record:hover { background: var(--app-surface); }
 
-.att-record__top {
+.att-record-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
 }
-.att-record__tags {
+.att-record-tags {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.att-record__type {
+.att-record-type {
   padding: 2px 8px;
   border: 1px solid var(--c-border-strong);
   border-radius: 4px;
@@ -1002,50 +1002,50 @@ const clearNotice = () => {
   font-weight: 600;
   color: var(--c-text);
 }
-.att-record__status {
+.att-record-status {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
 }
-.att-record__status.is-pending {
+.att-record-status.is-pending {
   background: var(--app-amber-bg);
   color: var(--app-amber-deep);
 }
-.att-record__status.is-passed {
+.att-record-status.is-passed {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-deep);
 }
-.att-record__status.is-rejected {
+.att-record-status.is-rejected {
   background: var(--app-red-100);
   color: var(--app-red-700);
 }
 
-.att-record__title {
+.att-record-title {
   margin: 0 0 6px;
   font-size: 12px;
   font-weight: 700;
   color: var(--c-text);
 }
-.att-record__time {
+.att-record-time {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--c-muted);
 }
-.att-record__time .att-icon { color: var(--c-faint); }
-.att-record__days {
+.att-record-time .att-icon { color: var(--c-faint); }
+.att-record-days {
   margin-top: 6px;
   font-size: 11px;
   color: var(--c-muted);
 }
-.att-record__days strong {
+.att-record-days strong {
   color: var(--app-text-2);
 }
-.att-record__reason {
+.att-record-reason {
   margin: 8px 0 0;
   padding: 8px;
   border: 1px solid var(--app-surface-3);
@@ -1055,7 +1055,7 @@ const clearNotice = () => {
   line-height: 1.625;
   color: var(--c-text-sub);
 }
-.att-record__reject {
+.att-record-reject {
   margin: 6px 0 0;
   padding: 8px;
   border: 1px solid var(--app-rose-line);
@@ -1078,7 +1078,7 @@ const clearNotice = () => {
   font-size: 12px;
   color: var(--c-muted);
 }
-.att-pagination__btns {
+.att-pagination-btns {
   display: flex;
   align-items: center;
   gap: 4px;

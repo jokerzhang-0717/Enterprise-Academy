@@ -1,8 +1,8 @@
 <template>
-  <div class="code-text" :class="{ 'code-text--inline': inlineMode }">
+  <div class="code-text" :class="{ 'code-text-inline': inlineMode }">
     <template v-for="(seg, index) in segments" :key="index">
-      <pre v-if="seg.type === 'code'" class="code-block"><span class="code-block__lang">{{ seg.lang }}</span><code v-html="seg.html"></code></pre>
-      <p v-else class="code-text__p" v-html="seg.html"></p>
+      <pre v-if="seg.type === 'code'" class="code-block"><span class="code-block-lang">{{ seg.lang }}</span><code v-html="seg.html"></code></pre>
+      <p v-else class="code-text-p" v-html="seg.html"></p>
     </template>
   </div>
 </template>
@@ -27,14 +27,14 @@ const segments = computed(() => splitCodeSegments(props.text));
   min-width: 0;
 }
 
-.code-text__p {
+.code-text-p {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.7;
 }
 
-.code-text--inline {
+.code-text-inline {
   display: inline;
 }
 
@@ -56,7 +56,7 @@ const segments = computed(() => splitCodeSegments(props.text));
   overscroll-behavior-x: contain;
 }
 
-.code-block__lang {
+.code-block-lang {
   position: absolute;
   top: 6px;
   right: 10px;

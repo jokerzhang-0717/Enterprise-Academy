@@ -1,13 +1,13 @@
 <template>
-  <aside :class="['sidebar', { 'sidebar--collapsed': collapsed }]">
+  <aside :class="['sidebar', { 'sidebar-collapsed': collapsed }]">
 
-    <div class="brand-header" :title="collapsed ? '云舒艺境 · ENTERPRISE ACADEMY' : undefined" @click="$emit('select-view', 'home')">
+    <div class="brand-header" :title="collapsed ? '云舒艺境 · 企业学习平台' : undefined" @click="$emit('select-view', 'home')">
       <div class="brand-logo">
         <School class="sidebar-icon sidebar-brand-icon" />
       </div>
       <div class="brand-text">
         <div class="brand-name">云舒艺境</div>
-        <div class="brand-sub">ENTERPRISE ACADEMY</div>
+        <div class="brand-sub">企业学习平台</div>
       </div>
     </div>
 
@@ -15,7 +15,7 @@
       <button
         v-for="item in navItems"
         :key="item.id"
-        :class="['nav-item', isItemActive(item.id) ? 'nav-item--active' : '']"
+        :class="['nav-item', isItemActive(item.id) ? 'nav-item-active' : '']"
         :title="item.label"
         :aria-current="isItemActive(item.id) ? 'page' : undefined"
         @click="$emit('select-view', item.id)"
@@ -31,8 +31,7 @@
       <div class="user-card">
         <div class="user-card-info">
           <div class="user-card-avatar">
-            <img v-if="user?.avatarUrl" :src="user.avatarUrl" alt="" class="user-card-img" />
-            <User v-else class="sidebar-icon sidebar-user-icon" />
+            <img :src="user?.avatarUrl || defaultAvatar" alt="" class="user-card-img" />
           </div>
           <div class="user-card-text">
             <div class="user-card-name">{{ user?.name || '未命名用户' }}</div>
@@ -68,6 +67,7 @@ import {
   School
 } from '@element-plus/icons-vue';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next';
+import defaultAvatar from '../assets/avatar-default.svg';
 
 const props = defineProps({
   currentView:         { type: String,  default: 'home' },
@@ -209,19 +209,15 @@ button {
 }
 
 .brand-name {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-16);
+  font-weight: 600;
   color: var(--app-text);
-  letter-spacing: -0.025em;
-  line-height: 1.375;
+  line-height: 1.35;
 }
 
 .brand-sub {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--fs-12);
   color: var(--app-text-4);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .nav-menu {
@@ -258,13 +254,13 @@ button {
   color: var(--app-text);
 }
 
-.nav-item--active {
+.nav-item-active {
   background: var(--app-accent);
   color: var(--app-on-accent-solid);
   font-weight: 600;
 }
 
-.nav-item--active:hover {
+.nav-item-active:hover {
   background: var(--app-accent);
   color: var(--app-on-accent-solid);
 }
@@ -300,12 +296,12 @@ button {
   flex-shrink: 0;
 }
 
-.nav-badge--purple {
+.nav-badge-purple {
   background: var(--app-violet);
   color: var(--app-ink-solid);
 }
 
-.nav-badge--red {
+.nav-badge-red {
   background: var(--app-red-600);
   color: var(--app-on-fill);
 }
@@ -450,53 +446,53 @@ button {
 }
 
 /* 折叠态：只留 76px 图标列。文字靠收窄淡出而不是 display:none，避免点击瞬间跳变 */
-.sidebar--collapsed {
+.sidebar-collapsed {
   width: 76px;
 }
 
-.sidebar--collapsed .brand-header {
+.sidebar-collapsed .brand-header {
   padding: 16px 8px 16px 12px;
   gap: 0;
 }
 
 /* 和管理端对齐：折叠后 logo 收到 36px，别把 76px 的栏顶满 */
-.sidebar--collapsed .brand-logo {
+.sidebar-collapsed .brand-logo {
   width: 36px;
   height: 36px;
   border-radius: 11px;
 }
 
-.sidebar--collapsed .brand-text,
-.sidebar--collapsed .nav-label,
-.sidebar--collapsed .user-card-text {
+.sidebar-collapsed .brand-text,
+.sidebar-collapsed .nav-label,
+.sidebar-collapsed .user-card-text {
   opacity: 0;
   max-width: 0;
   pointer-events: none;
 }
 
 /* 竖排时这行字看不见但仍占高度，会把折叠按钮顶下去，折叠态连高度一起收到 0 */
-.sidebar--collapsed .user-card-text {
+.sidebar-collapsed .user-card-text {
   max-height: 0;
   margin-left: 0;
 }
 
-.sidebar--collapsed .nav-menu {
+.sidebar-collapsed .nav-menu {
   padding: 12px 8px;
 }
 
-.sidebar--collapsed .nav-item {
+.sidebar-collapsed .nav-item {
   padding: 11px 0 11px 22px;
 }
 
-.sidebar--collapsed .nav-item-left {
+.sidebar-collapsed .nav-item-left {
   gap: 0;
 }
 
-.sidebar--collapsed .sidebar-footer {
+.sidebar-collapsed .sidebar-footer {
   padding: 8px;
 }
 
-.sidebar--collapsed .user-card {
+.sidebar-collapsed .user-card {
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -504,12 +500,12 @@ button {
   padding: 8px 0;
 }
 
-.sidebar--collapsed .user-card-avatar {
+.sidebar-collapsed .user-card-avatar {
   width: 32px;
   height: 32px;
 }
 
-.sidebar--collapsed .logout-btn {
+.sidebar-collapsed .logout-btn {
   margin-left: 0;
 }
 </style>

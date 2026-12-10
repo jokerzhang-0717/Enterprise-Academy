@@ -7,7 +7,7 @@
         <p class="page-sub">平台运营数据全景 · 数据更新于 {{ todayText }}</p>
       </div>
       <div class="head-actions">
-        <button class="btn btn--ghost" @click="$emit('navigate', 'admin-announcements')">
+        <button class="btn btn-ghost" @click="$emit('navigate', 'admin-announcements')">
           <Promotion class="btn-icon" /> 发布公告
         </button>
       </div>
@@ -17,7 +17,7 @@
       <div class="welcome-copy">
         <div class="welcome-title">
           {{ greeting }}，{{ userName }}
-          <span class="welcome-wave">👋</span>
+          
         </div>
         <p class="welcome-desc">
           平台数据已更新，愿今天的每项工作都推进顺利。
@@ -29,7 +29,7 @@
             v-for="(ch, i) in clockChars"
             :key="i"
             class="clock-digit-slot"
-            :class="{ 'clock-digit-slot--sep': ch === ':' }"
+            :class="{ 'clock-digit-slot-sep': ch === ':' }"
           >
             <Transition v-if="ch !== ':'" name="digit-roll">
               <span :key="ch" class="clock-digit">{{ ch }}</span>
@@ -67,7 +67,7 @@
 
     <section class="dash-row">
 
-      <article class="panel panel--chart" v-reveal="{ delay: 30 }">
+      <article class="panel panel-chart" v-reveal="{ delay: 30 }">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">各部门累计学时分布</h2>
@@ -90,7 +90,7 @@
         </div>
       </article>
 
-      <article class="panel panel--todo" v-reveal="{ delay: 60 }">
+      <article class="panel panel-todo" v-reveal="{ delay: 60 }">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">待办事项</h2>
@@ -110,7 +110,7 @@
             @keydown.enter.prevent="$emit('navigate', todo.view)"
             @keydown.space.prevent="$emit('navigate', todo.view)"
           >
-            <span class="todo-dot" :class="`todo-dot--${todo.level}`"></span>
+            <span class="todo-dot" :class="`todo-dot-${todo.level}`"></span>
             <div class="todo-text">
               <div class="todo-title">{{ todo.title }}</div>
               <div class="todo-meta">{{ todo.meta }}</div>
@@ -133,7 +133,7 @@
       </div>
       <div class="activity-list" v-reveal-rows="{ rowDelay: 90, itemDelay: 50 }">
         <div v-for="act in activities" :key="act.id" class="activity-item">
-          <span class="activity-icon" :class="`activity-icon--${act.type}`">
+          <span class="activity-icon" :class="`activity-icon-${act.type}`">
             <component :is="activityIcon(act.type)" />
           </span>
           <div class="activity-main">
@@ -458,7 +458,7 @@ button { font-family: inherit; cursor: pointer; }
   text-align: center;
 }
 
-.clock-digit-slot--sep {
+.clock-digit-slot-sep {
   width: 0.34em;
 }
 
@@ -787,9 +787,9 @@ button { font-family: inherit; cursor: pointer; }
   border-radius: 50%;
   flex-shrink: 0;
 }
-.todo-dot--high { background: #E85D75; }
-.todo-dot--mid  { background: var(--app-brand); }
-.todo-dot--low  { background: #2FBF8F; }
+.todo-dot-high { background: #E85D75; }
+.todo-dot-mid  { background: var(--app-brand); }
+.todo-dot-low  { background: #2FBF8F; }
 
 .todo-text { flex: 1; min-width: 0; }
 
@@ -846,11 +846,11 @@ button { font-family: inherit; cursor: pointer; }
 }
 .activity-icon :deep(svg) { width: 15px; height: 15px; }
 
-.activity-icon--course  { background: var(--app-accent-soft); color: var(--app-accent-deep); }
-.activity-icon--user    { background: var(--app-violet-bg); color: var(--app-violet-fg); }
-.activity-icon--exam    { background: var(--app-orange-bg); color: var(--app-orange-fg); }
-.activity-icon--notice  { background: var(--app-amber-bg); color: var(--app-amber-fg); }
-.activity-icon--approve { background: var(--app-emerald-bg); color: var(--app-emerald-fg); }
+.activity-icon-course  { background: var(--app-accent-soft); color: var(--app-accent-deep); }
+.activity-icon-user    { background: var(--app-violet-bg); color: var(--app-violet-fg); }
+.activity-icon-exam    { background: var(--app-orange-bg); color: var(--app-orange-fg); }
+.activity-icon-notice  { background: var(--app-amber-bg); color: var(--app-amber-fg); }
+.activity-icon-approve { background: var(--app-emerald-bg); color: var(--app-emerald-fg); }
 
 .activity-main { flex: 1; min-width: 0; }
 

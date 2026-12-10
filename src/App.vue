@@ -11,7 +11,7 @@
     class="app-shell"
     :class="'theme-' + theme"
   >
-    <div class="app-body" :class="{ 'app-body--user': !isAdmin }">
+    <div class="app-body" :class="{ 'app-body-user': !isAdmin }">
 
       <AdminSidebar
         v-if="isAdmin && !examLocked"
@@ -51,10 +51,10 @@
           class="app-viewport"
           @scroll.passive="handleViewportScroll"
           :class="{
-            'app-viewport--admin': isAdmin && currentView !== 'admin-profile',
-            'app-viewport--admin-wide': isAdmin,
-            'app-viewport--user': !isAdmin,
-            'app-viewport--exam': examLocked,
+            'app-viewport-admin': isAdmin && currentView !== 'admin-profile',
+            'app-viewport-admin-wide': isAdmin,
+            'app-viewport-user': !isAdmin,
+            'app-viewport-exam': examLocked,
           }"
         >
           <Transition name="view" mode="out-in" @before-enter="onBeforeViewEnter" @after-enter="onViewEntered">
@@ -62,8 +62,8 @@
               :key="viewTransitionKey"
               class="view-transition"
               :class="{
-                'view-transition--home': currentView === 'home',
-                'view-transition--instant': skipViewTransition,
+                'view-transition-home': currentView === 'home',
+                'view-transition-instant': skipViewTransition,
               }"
             >
               <AdminDashboardView
@@ -921,11 +921,11 @@ const handleViewResult = async (record) => {
 }
 #app [data-scroll-reveal='hidden'],
 #app [data-scroll-reveal='visible'] {
-  --reveal-duration: 520ms;
+  --reveal-duration: 320ms;
   --reveal-stagger: 1;
   --reveal-ease: cubic-bezier(0.25, 0.7, 0.3, 1);
   opacity: 0;
-  transform: translate3d(var(--reveal-x, 0), var(--reveal-y, var(--reveal-distance, 22px)), 0);
+  transform: translate3d(var(--reveal-x, 0), var(--reveal-y, var(--reveal-distance, 8px)), 0);
   transition:
     opacity var(--reveal-duration) var(--reveal-ease),
     transform var(--reveal-duration) var(--reveal-ease);
@@ -1375,13 +1375,13 @@ textarea {
 }
 
 /* 考试模式：隐藏侧栏和顶栏，占满全宽 */
-.app-viewport--exam {
+.app-viewport-exam {
   max-width: none;
   padding: 0;
 }
 
 /* 管理端内容列固定 1560px 居中 */
-#app .app-viewport--admin-wide {
+#app .app-viewport-admin-wide {
   max-width: 1560px;
   margin-left: auto;
   margin-right: auto;
@@ -1389,7 +1389,7 @@ textarea {
   padding-right: clamp(16px, 1.6vw, 32px);
 }
 
-#app .app-viewport--admin {
+#app .app-viewport-admin {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1401,74 +1401,74 @@ textarea {
   scrollbar-width: thin;
   scrollbar-color: var(--app-border-strong, #cbd5e1) transparent;
 }
-#app .app-viewport--admin::-webkit-scrollbar {
+#app .app-viewport-admin::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
-#app .app-viewport--admin::-webkit-scrollbar-track {
+#app .app-viewport-admin::-webkit-scrollbar-track {
   background: transparent;
 }
-#app .app-viewport--admin::-webkit-scrollbar-thumb {
+#app .app-viewport-admin::-webkit-scrollbar-thumb {
   background: var(--app-border-strong, #cbd5e1);
   background-clip: content-box;
   border: 2px solid transparent;
   border-radius: 999px;
 }
-#app .app-viewport--admin::-webkit-scrollbar-thumb:hover {
+#app .app-viewport-admin::-webkit-scrollbar-thumb:hover {
   background: var(--app-text-5, #94a3b8);
   background-clip: content-box;
 }
 
-#app .app-viewport--admin > .view-transition {
+#app .app-viewport-admin > .view-transition {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   height: auto;
   min-height: 100%;
 }
-#app .app-viewport--admin .view-transition > * {
+#app .app-viewport-admin .view-transition > * {
   min-height: 0;
   height: auto;
 }
-#app .app-viewport--admin .admin-fit-page {
+#app .app-viewport-admin .admin-fit-page {
   flex: 1 0 auto;
   gap: 12px;
 }
 
-#app .app-viewport--admin .table-wrap,
-#app .app-viewport--admin .notice-list,
-#app .app-viewport--admin .question-list {
+#app .app-viewport-admin .table-wrap,
+#app .app-viewport-admin .notice-list,
+#app .app-viewport-admin .question-list {
   flex: 0 0 auto;
   min-height: 0;
 }
 
-#app .app-viewport--admin > .view-transition > .admin-fit-page {
+#app .app-viewport-admin > .view-transition > .admin-fit-page {
   height: auto;
   min-height: 100%;
   overflow: visible;
 }
-#app .app-viewport--admin .admin-fit-page > :not(.table-wrap):not(.question-list):not(.notice-list) {
+#app .app-viewport-admin .admin-fit-page > :not(.table-wrap):not(.question-list):not(.notice-list) {
   flex: 0 0 auto;
 }
-#app .app-viewport--admin .admin-fit-page .table-wrap,
-#app .app-viewport--admin .admin-fit-page .question-list,
-#app .app-viewport--admin .admin-fit-page .notice-list {
+#app .app-viewport-admin .admin-fit-page .table-wrap,
+#app .app-viewport-admin .admin-fit-page .question-list,
+#app .app-viewport-admin .admin-fit-page .notice-list {
   flex: 0 0 auto;
   min-height: 0;
 }
-#app .app-viewport--admin .admin-fit-page .table-wrap {
+#app .app-viewport-admin .admin-fit-page .table-wrap {
   overflow-y: hidden;
 }
-#app .app-viewport--admin .admin-fit-page .table-wrap .data-table.data-table--wide {
+#app .app-viewport-admin .admin-fit-page .table-wrap .data-table.data-table-wide {
   min-width: 900px;
 }
 
-#app .app-viewport--admin .pager {
+#app .app-viewport-admin .pager {
   position: static;
   padding-bottom: 1.25rem;
 }
 
-#app .app-viewport--admin .admin-dashboard {
+#app .app-viewport-admin .admin-dashboard {
   padding-bottom: 1.25rem;
 }
 /* 回到顶部按钮，贴在右下角 */
@@ -1514,10 +1514,10 @@ textarea {
     transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.view-transition--instant.view-enter-active,
-.view-transition--instant.view-leave-active,
-.view-transition--instant.view-enter-from,
-.view-transition--instant.view-leave-to {
+.view-transition-instant.view-enter-active,
+.view-transition-instant.view-leave-active,
+.view-transition-instant.view-enter-from,
+.view-transition-instant.view-leave-to {
   transition-duration: 0s !important;
   animation-duration: 0s !important;
 }
@@ -1526,13 +1526,13 @@ textarea {
   transform: translateY(12px);
 }
 
-#app .app-viewport--admin .view-enter-from {
+#app .app-viewport-admin .view-enter-from {
   transform: none;
 }
-#app .app-viewport--admin .view-enter-active {
+#app .app-viewport-admin .view-enter-active {
   transition: opacity 300ms ease-out;
 }
-.view-enter-active:not(.view-transition--home) :is(
+.view-enter-active:not(.view-transition-home) :is(
   h1,
   h2,
   h3,
@@ -1549,7 +1549,7 @@ textarea {
 ) {
   animation: view-content-in 480ms ease-out both;
 }
-.view-enter-active:not(.view-transition--home) :is(
+.view-enter-active:not(.view-transition-home) :is(
   h1,
   h2,
   h3,
@@ -1566,7 +1566,7 @@ textarea {
 ):nth-child(2) {
   animation-delay: 45ms;
 }
-.view-enter-active:not(.view-transition--home) :is(
+.view-enter-active:not(.view-transition-home) :is(
   h1,
   h2,
   h3,
@@ -1583,7 +1583,7 @@ textarea {
 ):nth-child(3) {
   animation-delay: 90ms;
 }
-.view-enter-active:not(.view-transition--home) :is(
+.view-enter-active:not(.view-transition-home) :is(
   h1,
   h2,
   h3,
@@ -1614,157 +1614,157 @@ textarea {
   .app-viewport { padding: 2rem; }
 }
 
-.app-shell.theme-black .cf-icon--danger,
-.app-shell.theme-black .cf-tip--danger {
+.app-shell.theme-black .cf-icon-danger,
+.app-shell.theme-black .cf-tip-danger {
   background: var(--app-rose-bg);
   color: var(--app-rose-fg);
 }
-.app-shell.theme-black .cf-tip--danger { border-color: var(--app-rose-line); }
-.app-shell.theme-black .cf-icon--success,
-.app-shell.theme-black .cf-tip--success {
+.app-shell.theme-black .cf-tip-danger { border-color: var(--app-rose-line); }
+.app-shell.theme-black .cf-icon-success,
+.app-shell.theme-black .cf-tip-success {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
 }
-.app-shell.theme-black .cf-tip--success { border-color: var(--app-emerald-line); }
-.app-shell.theme-black .cf-icon--primary,
-.app-shell.theme-black .cf-tip--primary,
-.app-shell.theme-black .cf-tip--warning {
+.app-shell.theme-black .cf-tip-success { border-color: var(--app-emerald-line); }
+.app-shell.theme-black .cf-icon-primary,
+.app-shell.theme-black .cf-tip-primary,
+.app-shell.theme-black .cf-tip-warning {
   background: var(--app-amber-bg);
   color: var(--app-amber-fg);
 }
-.app-shell.theme-black .cf-tip--primary,
-.app-shell.theme-black .cf-tip--warning { border-color: var(--app-amber-line); }
+.app-shell.theme-black .cf-tip-primary,
+.app-shell.theme-black .cf-tip-warning { border-color: var(--app-amber-line); }
 .app-shell.theme-black .cf-backdrop { background: rgba(0, 0, 0, 0.62); }
 
-.app-shell.theme-black .pager-btn--active { color: var(--app-brand-on); }
+.app-shell.theme-black .pager-btn-active { color: var(--app-brand-on); }
 
 @media (max-width: 1280px) {
-  #app .app-viewport--admin {
+  #app .app-viewport-admin {
     padding-left: 1.25rem;
     padding-right: 1.25rem;
   }
-  #app .app-viewport--admin .overview-strip {
+  #app .app-viewport-admin .overview-strip {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 }
 
 @media (max-width: 1080px) {
-  #app .app-viewport--admin {
+  #app .app-viewport-admin {
     padding-left: 1rem;
     padding-right: 1rem;
   }
 
-  #app .app-viewport--admin .data-table {
+  #app .app-viewport-admin .data-table {
     font-size: 12.5px;
   }
-  #app .app-viewport--admin .data-table thead th,
-  #app .app-viewport--admin .data-table tbody td {
+  #app .app-viewport-admin .data-table thead th,
+  #app .app-viewport-admin .data-table tbody td {
     padding-left: 10px;
     padding-right: 10px;
     padding-top: 8px;
     padding-bottom: 8px;
   }
 
-  #app .app-viewport--admin .table-wrap {
+  #app .app-viewport-admin .table-wrap {
     scrollbar-width: thin;
   }
-  #app .app-viewport--admin .table-wrap::-webkit-scrollbar {
+  #app .app-viewport-admin .table-wrap::-webkit-scrollbar {
     height: 8px;
   }
-  #app .app-viewport--admin .table-wrap::-webkit-scrollbar-thumb {
+  #app .app-viewport-admin .table-wrap::-webkit-scrollbar-thumb {
     background: var(--app-border-strong, #cbd5e1);
     border-radius: 999px;
   }
 }
 
 @media (max-width: 820px) {
-  #app .app-viewport--admin {
+  #app .app-viewport-admin {
     padding: 10px 0.75rem 0;
   }
-  #app .app-viewport--admin .page-head {
+  #app .app-viewport-admin .page-head {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
   }
-  #app .app-viewport--admin .page-head > * {
+  #app .app-viewport-admin .page-head > * {
     width: 100%;
   }
-  #app .app-viewport--admin .page-title {
+  #app .app-viewport-admin .page-title {
     font-size: 20px;
   }
-  #app .app-viewport--admin .page-sub {
+  #app .app-viewport-admin .page-sub {
     font-size: 12px;
   }
-  #app .app-viewport--admin .overview-strip,
-  #app .app-viewport--admin .stat-grid {
+  #app .app-viewport-admin .overview-strip,
+  #app .app-viewport-admin .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  #app .app-viewport--admin .overview-item {
+  #app .app-viewport-admin .overview-item {
     padding: 10px;
   }
-  #app .app-viewport--admin .overview-value {
+  #app .app-viewport-admin .overview-value {
     font-size: 18px;
   }
-  #app .app-viewport--admin .toolbar {
+  #app .app-viewport-admin .toolbar {
     gap: 8px;
     padding: 10px;
   }
-  #app .app-viewport--admin .toolbar .search-box {
+  #app .app-viewport-admin .toolbar .search-box {
     flex: 1 1 100%;
     min-width: 0;
   }
-  #app .app-viewport--admin .toolbar-result {
+  #app .app-viewport-admin .toolbar-result {
     margin-left: 0;
   }
-  #app .app-viewport--admin .filter-tabs {
+  #app .app-viewport-admin .filter-tabs {
     gap: 6px;
   }
-  #app .app-viewport--admin .filter-tab {
+  #app .app-viewport-admin .filter-tab {
     padding: 6px 10px;
     font-size: 12px;
   }
-  #app .app-viewport--admin .table-wrap {
+  #app .app-viewport-admin .table-wrap {
     border-radius: 10px;
     overflow-x: auto;
   }
-  #app .app-viewport--admin .data-table {
+  #app .app-viewport-admin .data-table {
     min-width: 720px;
   }
-  #app .app-viewport--admin .data-table thead th,
-  #app .app-viewport--admin .data-table tbody td {
+  #app .app-viewport-admin .data-table thead th,
+  #app .app-viewport-admin .data-table tbody td {
     padding: 7px 10px;
   }
-  #app .app-viewport--admin .pager {
+  #app .app-viewport-admin .pager {
     gap: 8px;
   }
 }
 
 @media (max-width: 560px) {
-  #app .app-viewport--admin {
+  #app .app-viewport-admin {
     padding-left: 0.625rem;
     padding-right: 0.625rem;
   }
-  #app .app-viewport--admin .pager-controls {
+  #app .app-viewport-admin .pager-controls {
     flex-wrap: wrap;
   }
-  #app .app-header--admin {
+  #app .app-header-admin {
     padding: 0 14px;
   }
-  .app-header--admin .user-meta,
-  .app-header--admin .admin-tag {
+  .app-header-admin .user-meta,
+  .app-header-admin .admin-tag {
     display: none;
   }
 }
 
-#app .app-viewport--user {
+#app .app-viewport-user {
   width: 100%;
   max-width: none;
   padding: clamp(12px, 2vw, 32px);
   overflow-x: hidden;
 }
 
-#app .app-viewport--user > .view-transition {
+#app .app-viewport-user > .view-transition {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
@@ -1772,58 +1772,58 @@ textarea {
 }
 
 @media (max-width: 560px) {
-  #app .app-viewport--user {
+  #app .app-viewport-user {
     padding: 12px;
   }
 }
 
 @media (max-height: 800px) {
-  #app .app-viewport--admin .view-transition > * {
+  #app .app-viewport-admin .view-transition > * {
     gap: 10px;
   }
-  #app .app-viewport--admin .admin-fit-page {
+  #app .app-viewport-admin .admin-fit-page {
     gap: 8px;
   }
-  #app .app-viewport--admin .page-title {
+  #app .app-viewport-admin .page-title {
     font-size: 21px;
   }
-  #app .app-viewport--admin .page-sub {
+  #app .app-viewport-admin .page-sub {
     margin-top: 2px;
   }
-  #app .app-viewport--admin .overview-strip,
-  #app .app-viewport--admin .stat-strip {
+  #app .app-viewport-admin .overview-strip,
+  #app .app-viewport-admin .stat-strip {
     gap: 10px;
   }
-  #app .app-viewport--admin .overview-item,
-  #app .app-viewport--admin .stat-item {
+  #app .app-viewport-admin .overview-item,
+  #app .app-viewport-admin .stat-item {
     padding: 10px 12px;
   }
-  #app .app-viewport--admin .overview-value {
+  #app .app-viewport-admin .overview-value {
     font-size: 19px;
   }
-  #app .app-viewport--admin .data-table thead th {
+  #app .app-viewport-admin .data-table thead th {
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  #app .app-viewport--admin .data-table tbody td {
+  #app .app-viewport-admin .data-table tbody td {
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  #app .app-viewport--admin .question-item {
+  #app .app-viewport-admin .question-item {
     gap: 8px;
     padding: 11px 12px;
   }
-  #app .app-viewport--admin .notice-card {
+  #app .app-viewport-admin .notice-card {
     gap: 10px;
     padding: 9px 14px;
   }
-  #app .app-viewport--admin .notice-list {
+  #app .app-viewport-admin .notice-list {
     gap: 6px;
   }
-  #app .app-viewport--admin .toolbar {
+  #app .app-viewport-admin .toolbar {
     padding: 9px 12px;
   }
-  #app .app-viewport--admin .pager {
+  #app .app-viewport-admin .pager {
     padding-top: 0;
     padding-bottom: 10px;
   }

@@ -8,7 +8,7 @@
       <div class="top-info">
         <div class="top-eyebrow">
         <template v-if="!currentLesson">
-          <span class="live live--pending">课程内容尚未准备好</span>
+          <span class="live live-pending">课程内容尚未准备好</span>
           <span class="sep">·</span>
         </template>
         <span class="eyebrow-lesson">{{ currentLessonLabel }}</span>
@@ -21,8 +21,8 @@
     </header>
 
     <div v-if="loadError" class="player-error">
-      <p class="player-error__text">{{ loadError }}</p>
-      <button class="player-error__btn" type="button" @click="$emit('back')">返回课程列表</button>
+      <p class="player-error-text">{{ loadError }}</p>
+      <button class="player-error-btn" type="button" @click="$emit('back')">返回课程列表</button>
     </div>
 
     <div class="layout">
@@ -30,7 +30,7 @@
       <div class="col-main">
         <div
           class="screen"
-          :class="{ 'screen--cursor-active': cursorActive }"
+          :class="{ 'screen-cursor-active': cursorActive }"
           @mousemove="onScreenMouseMove"
           @mouseleave="onScreenMouseLeave"
         >
@@ -56,23 +56,23 @@
             v-if="hasVideo"
             type="button"
             class="center-play"
-            :class="{ 'center-play--playing': isPlaying }"
+            :class="{ 'center-play-playing': isPlaying }"
             :aria-label="isPlaying ? '暂停' : '播放'"
             @click.stop="togglePlayback"
           >
-            <svg v-if="isPlaying" viewBox="0 0 24 24" fill="currentColor" class="center-play__icon">
+            <svg v-if="isPlaying" viewBox="0 0 24 24" fill="currentColor" class="center-play-icon">
               <rect x="6" y="4" width="4" height="16" rx="1.5" />
               <rect x="14" y="4" width="4" height="16" rx="1.5" />
             </svg>
-            <svg v-else viewBox="0 0 24 24" fill="currentColor" class="center-play__icon">
+            <svg v-else viewBox="0 0 24 24" fill="currentColor" class="center-play-icon">
               <path d="M8 5v14l11-7z" />
             </svg>
           </button>
 
           <template v-else>
-            <img class="cover" :class="{ 'cover--poster': currentLesson && !hasVideo }" :src="courseCover" alt="" />
+            <img class="cover" :class="{ 'cover-poster': currentLesson && !hasVideo }" :src="courseCover" alt="" />
             <div v-if="!currentLesson" class="empty-player" role="status">
-              <FileText class="empty-player__icon" />
+              <FileText class="empty-player-icon" />
               <strong>课程内容正在准备中</strong>
               <span>当前课程还没有可播放的小节，请稍后再来学习。</span>
             </div>
@@ -105,9 +105,8 @@
           </div>
 
           <div v-if="!composerOpen" class="eval-mine-bar">
-            <span class="eval-avatar eval-avatar--me">
-              <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
-              <template v-else>{{ initialOf(user && user.name) }}</template>
+            <span class="eval-avatar eval-avatar-me">
+              <img :src="(user && user.avatarUrl) || defaultAvatar" alt="" class="eval-avatar-img" />
             </span>
             <div class="eval-mine-bar-text">
               <span class="eval-mine-bar-tip">你已经评价过这门课</span>
@@ -116,20 +115,19 @@
                   v-for="n in 5"
                   :key="n"
                   class="eval-star"
-                  :class="{ 'eval-star--on': n <= evaluation.myRating }"
+                  :class="{ 'eval-star-on': n <= evaluation.myRating }"
                 >★</span>
                 <span class="eval-mine-bar-score">{{ evalRatingWords(evaluation.myRating) }}</span>
               </span>
             </div>
-            <button type="button" class="eval-btn eval-btn--ghost eval-mine-bar-btn" @click="focusComposer">
+            <button type="button" class="eval-btn eval-btn-ghost eval-mine-bar-btn" @click="focusComposer">
               修改评价
             </button>
           </div>
 
           <div v-else class="eval-editor">
-            <span class="eval-avatar eval-avatar--me">
-              <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
-              <template v-else>{{ initialOf(user && user.name) }}</template>
+            <span class="eval-avatar eval-avatar-me">
+              <img :src="(user && user.avatarUrl) || defaultAvatar" alt="" class="eval-avatar-img" />
             </span>
             <form class="eval-composer" @submit.prevent="submitEvaluation">
               <div class="eval-input-box">
@@ -154,14 +152,14 @@
                     :key="n"
                     type="button"
                     class="eval-star-btn"
-                    :class="{ 'eval-star-btn--on': n <= evalForm.rating }"
+                    :class="{ 'eval-star-btn-on': n <= evalForm.rating }"
                     :aria-label="`${n} 星`"
                     :aria-checked="n === evalForm.rating"
                     @click="evalForm.rating = n"
                   >★</button>
                 </div>
                 <span class="eval-rating-text">{{ evalRatingText }}</span>
-                <button type="submit" class="eval-btn eval-btn--primary eval-publish" :disabled="evalSubmitting">
+                <button type="submit" class="eval-btn eval-btn-primary eval-publish" :disabled="evalSubmitting">
                   {{ evalSubmitting ? '提交中...' : (evaluation.myRating ? '保存修改' : '发布') }}
                 </button>
               </div>
@@ -172,12 +170,10 @@
             <li v-for="item in pageItems" :key="item.id" class="eval-comment">
               <span class="eval-avatar">
                 <img
-                  v-if="item.mine ? (user && user.avatarUrl) : item.avatarUrl"
-                  :src="item.mine ? user.avatarUrl : item.avatarUrl"
+                  :src="(item.mine ? (user && user.avatarUrl) : item.avatarUrl) || defaultAvatar"
                   alt=""
                   class="eval-avatar-img"
                 />
-                <template v-else>{{ initialOf(item.mine ? (user && user.name) : item.userName) }}</template>
               </span>
               <div class="eval-comment-body">
                 <div class="eval-comment-top">
@@ -186,7 +182,7 @@
                 </div>
                 <p
                   class="eval-comment-text"
-                  :class="{ 'eval-comment-text--clamp': !isExpanded(item.id) }"
+                  :class="{ 'eval-comment-text-clamp': !isExpanded(item.id) }"
                   :data-eval-id="String(item.id)"
                 >{{ item.content }}</p>
                 <div class="eval-comment-foot">
@@ -195,14 +191,14 @@
                       v-for="n in 5"
                       :key="n"
                       class="eval-star"
-                      :class="{ 'eval-star--on': n <= item.rating }"
+                      :class="{ 'eval-star-on': n <= item.rating }"
                     >★</span>
                   </span>
                   <span class="eval-comment-time">{{ formatEvalTime(item.createdAt) }}</span>
                   <button
                     v-if="isOverflowing(item)"
                     type="button"
-                    class="eval-comment-act eval-comment-act--quiet"
+                    class="eval-comment-act eval-comment-act-quiet"
                     @click="toggleExpand(item.id)"
                   >{{ isExpanded(item.id) ? '收起' : '展开' }}</button>
                   <button
@@ -214,7 +210,7 @@
                   <button
                     v-if="item.mine"
                     type="button"
-                    class="eval-comment-act eval-comment-act--danger"
+                    class="eval-comment-act eval-comment-act-danger"
                     @click="deleteMyEvaluation"
                   >删除</button>
                 </div>
@@ -237,7 +233,7 @@
                 v-else
                 type="button"
                 class="eval-pager-btn"
-                :class="{ 'eval-pager-btn--on': entry.page === evalPage }"
+                :class="{ 'eval-pager-btn-on': entry.page === evalPage }"
                 :aria-current="entry.page === evalPage"
                 @click="goEvalPage(entry.page)"
               >{{ entry.page }}</button>
@@ -269,7 +265,7 @@
                   <button type="button" class="eval-dialog-btn" @click="closeDeleteConfirm">取消</button>
                   <button
                     type="button"
-                    class="eval-dialog-btn eval-dialog-btn--danger"
+                    class="eval-dialog-btn eval-dialog-btn-danger"
                     :disabled="evalSubmitting"
                     @click="doDeleteEvaluation"
                   >{{ evalSubmitting ? '删除中…' : '删除评价' }}</button>
@@ -344,6 +340,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { pad2 } from '../utils/format.js';
 import { ArrowLeft, FileText } from 'lucide-vue-next';
+import defaultAvatar from '../assets/avatar-default.svg';
 import { Delete } from '@element-plus/icons-vue';
 import { learnerStore } from '../learnerStore.js';
 import {
@@ -470,14 +467,14 @@ const measureOverflow = () => {
     const id = el.dataset.evalId;
     if (!id) return;
 // 已展开的条目测不到溢出，沿用上一轮判定
-    if (!el.classList.contains('eval-comment-text--clamp') && overflowIds.value.includes(id)) {
+    if (!el.classList.contains('eval-comment-text-clamp') && overflowIds.value.includes(id)) {
       found.push(id);
       return;
     }
 // 截断后 scrollHeight 不准，摘掉类再量一次
-    el.classList.remove('eval-comment-text--clamp');
+    el.classList.remove('eval-comment-text-clamp');
     const fullHeight = el.offsetHeight;
-    el.classList.add('eval-comment-text--clamp');
+    el.classList.add('eval-comment-text-clamp');
     const clampedHeight = el.offsetHeight;
     if (fullHeight - clampedHeight > 1) found.push(id);
   });
@@ -1249,13 +1246,13 @@ onBeforeUnmount(() => {
   color: var(--app-danger, #b42323);
 }
 
-.player-error__text {
+.player-error-text {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
 }
 
-.player-error__btn {
+.player-error-btn {
   flex: none;
   padding: 8px 16px;
   border: 1px solid currentColor;
@@ -1267,7 +1264,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.player-error__btn:hover {
+.player-error-btn:hover {
   background: rgba(180, 35, 35, 0.08);
 }
 
@@ -1346,7 +1343,7 @@ onBeforeUnmount(() => {
   color: var(--app-emerald-fg);
   white-space: nowrap;
 }
-.live--pending { color: var(--app-text-4); }
+.live-pending { color: var(--app-text-4); }
 
 .chip {
   display: inline-flex;
@@ -1460,7 +1457,7 @@ onBeforeUnmount(() => {
   -webkit-backdrop-filter: blur(8px);
 }
 
-.center-play__icon {
+.center-play-icon {
   width: 34px;
   height: 34px;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
@@ -1472,8 +1469,8 @@ onBeforeUnmount(() => {
 }
 
 /* 暂停时显示播放键 */
-.center-play:not(.center-play--playing),
-.screen--cursor-active .center-play {
+.center-play:not(.center-play-playing),
+.screen-cursor-active .center-play {
   opacity: 1;
 }
 
@@ -1486,7 +1483,7 @@ onBeforeUnmount(() => {
   opacity: 0.32;
 }
 
-.cover--poster {
+.cover-poster {
   opacity: 0.75;
 }
 
@@ -1504,7 +1501,7 @@ onBeforeUnmount(() => {
   color: #f8fafc;
   text-align: center;
 }
-.empty-player__icon {
+.empty-player-icon {
   width: 30px;
   height: 30px;
   color: #7dd3fc;
@@ -1645,7 +1642,7 @@ onBeforeUnmount(() => {
   color: var(--app-heading);
 }
 .bili-head-count {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   font-weight: 700;
   color: var(--app-text-3);
@@ -1694,7 +1691,7 @@ onBeforeUnmount(() => {
 }
 .bili-episode-active .bili-episode-name { font-weight: 700; color: var(--app-accent-deep); }
 .bili-episode-dur {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 600;
   color: var(--app-text-3);
@@ -1723,7 +1720,7 @@ onBeforeUnmount(() => {
   transition: color 0.15s ease;
 }
 .eval-tab:hover { color: var(--app-text-2); }
-.eval-tab--on { color: var(--app-text-1); font-weight: 600; }
+.eval-tab-on { color: var(--app-text-1); font-weight: 600; }
 
 .eval-avatar {
   flex: 0 0 auto;
@@ -1740,7 +1737,7 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 .eval-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-.eval-avatar--me { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
+.eval-avatar-me { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
 
 .eval-editor { display: flex; align-items: flex-start; gap: 14px; padding: 2px 20px 20px; }
 
@@ -1809,7 +1806,7 @@ onBeforeUnmount(() => {
   transition: color 0.12s ease, transform 0.12s ease;
 }
 .eval-star-btn:hover { transform: translateY(-1px); }
-.eval-star-btn--on { color: #f0a020; }
+.eval-star-btn-on { color: #f0a020; }
 .eval-rating-text { margin-left: 8px; font-size: 12.5px; font-weight: 600; color: var(--app-text-3); }
 
 
@@ -1848,13 +1845,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.eval-btn--primary { background: var(--app-accent); color: var(--app-on-accent-solid); }
-.eval-btn--primary:hover:not(:disabled) { background: var(--app-accent); filter: brightness(1.06); color: var(--app-on-accent-solid); }
-.eval-btn--primary:focus-visible { outline: 2px solid var(--app-accent-strong); outline-offset: 2px; }
-.eval-btn--primary:disabled { opacity: 0.6; cursor: default; }
-.eval-btn--ghost { background: var(--app-surface); border-color: var(--app-border); color: var(--app-text-3); }
-.eval-btn--ghost:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
-.eval-btn--ghost:disabled { opacity: 0.45; cursor: default; }
+.eval-btn-primary { background: var(--app-accent); color: var(--app-on-accent-solid); }
+.eval-btn-primary:hover:not(:disabled) { background: var(--app-accent); filter: brightness(1.06); color: var(--app-on-accent-solid); }
+.eval-btn-primary:focus-visible { outline: 2px solid var(--app-accent-strong); outline-offset: 2px; }
+.eval-btn-primary:disabled { opacity: 0.6; cursor: default; }
+.eval-btn-ghost { background: var(--app-surface); border-color: var(--app-border); color: var(--app-text-3); }
+.eval-btn-ghost:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
+.eval-btn-ghost:disabled { opacity: 0.45; cursor: default; }
 
 .eval-comments {
   list-style: none;
@@ -1888,13 +1885,13 @@ onBeforeUnmount(() => {
   color: var(--app-text-2);
   overflow-wrap: anywhere;
 }
-.eval-comment-text--clamp {
+.eval-comment-text-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
 }
-.eval-comment-text--full { white-space: pre-wrap; }
+.eval-comment-text-full { white-space: pre-wrap; }
 
 .eval-comment-toggle {
   margin-top: 2px;
@@ -1917,7 +1914,7 @@ onBeforeUnmount(() => {
 }
 .eval-stars { display: inline-flex; gap: 1px; line-height: 1; }
 .eval-star { font-size: 13px; color: var(--app-border); }
-.eval-star--on { color: #f5a623; }
+.eval-star-on { color: #f5a623; }
 .eval-comment-time { color: var(--app-text-5); }
 .eval-comment-act {
   border: none;
@@ -1930,9 +1927,9 @@ onBeforeUnmount(() => {
   transition: color 0.15s ease;
 }
 .eval-comment-act:hover { color: var(--app-accent-deep); }
-.eval-comment-act--quiet { color: var(--app-text-5); }
-.eval-comment-act--danger { color: var(--app-red-600, #d64545); }
-.eval-comment-act--danger:hover { color: var(--app-red-600, #d64545); text-decoration: underline; }
+.eval-comment-act-quiet { color: var(--app-text-5); }
+.eval-comment-act-danger { color: var(--app-red-600, #d64545); }
+.eval-comment-act-danger:hover { color: var(--app-red-600, #d64545); text-decoration: underline; }
 
 .eval-mine-bar {
   display: flex;
@@ -2059,14 +2056,14 @@ onBeforeUnmount(() => {
 
 .eval-dialog-btn:hover { border-color: var(--app-accent-border, #9fd2f0); color: var(--app-accent-deep, #005576); }
 
-.eval-dialog-btn--danger {
+.eval-dialog-btn-danger {
   border-color: transparent;
 /* 破坏性操作：白字对比度 6.4，两套主题都够 */
   background: #c62828;
   color: #fff;
 }
 
-.eval-dialog-btn--danger:hover {
+.eval-dialog-btn-danger:hover {
   border-color: transparent;
   background: #a51f1f;
   color: #fff;
@@ -2083,8 +2080,8 @@ onBeforeUnmount(() => {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.eval-comment-act--quiet:hover { color: var(--app-text-3); }
-.eval-comment-foot .eval-comment-act--quiet { margin-left: auto; }
+.eval-comment-act-quiet:hover { color: var(--app-text-3); }
+.eval-comment-foot .eval-comment-act-quiet { margin-left: auto; }
 .eval-empty {
   margin: 0;
   padding: 20px 20px 24px;
@@ -2115,7 +2112,7 @@ onBeforeUnmount(() => {
 }
 .eval-pager-btn:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
 .eval-pager-btn:disabled { opacity: 0.4; cursor: default; }
-.eval-pager-btn--on {
+.eval-pager-btn-on {
   border-color: var(--app-accent-deep);
   background: var(--app-accent-soft);
   color: var(--app-accent-deep);

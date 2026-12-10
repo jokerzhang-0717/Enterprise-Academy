@@ -6,7 +6,7 @@
           v-for="item in toasts"
           :key="item.id"
           class="toast"
-          :class="`toast--${item.type}`"
+          :class="`toast-${item.type}`"
         >
           <span class="toast-icon">
             <component :is="iconOf(item.type)" />
@@ -72,9 +72,9 @@ const iconOf = (type) => iconMap[type] || InfoFilled;
   color: var(--app-text-2);
 }
 
-.toast--error .toast-icon   { color: #BE123C; }
-.toast--success .toast-icon { color: #047857; }
-.toast--info .toast-icon    { color: #B45309; }
+.toast-error .toast-icon   { color: #BE123C; }
+.toast-success .toast-icon { color: #047857; }
+.toast-info .toast-icon    { color: #B45309; }
 
 .toast-enter-active,
 .toast-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }

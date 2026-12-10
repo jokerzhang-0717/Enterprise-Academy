@@ -5,7 +5,7 @@
         <div class="cf-modal" role="dialog" aria-modal="true" :aria-label="title">
 
           <div class="cf-head">
-            <span class="cf-icon" :class="`cf-icon--${tone}`">
+            <span class="cf-icon" :class="`cf-icon-${tone}`">
               <component :is="iconComponent" />
             </span>
             <div class="cf-heading">
@@ -21,20 +21,20 @@
             </div>
           </div>
 
-          <div v-if="list.length" class="cf-body cf-body--list">
+          <div v-if="list.length" class="cf-body cf-body-list">
             <div v-for="(text, i) in list" :key="i" class="cf-list-row">
               <span class="cf-list-idx">{{ String(i + 1).padStart(2, '0') }}</span>
               <span class="cf-list-text">{{ text }}</span>
             </div>
           </div>
 
-          <p v-if="tip" class="cf-tip" :class="`cf-tip--${tone}`">{{ tip }}</p>
+          <p v-if="tip" class="cf-tip" :class="`cf-tip-${tone}`">{{ tip }}</p>
 
           <div class="cf-actions">
-            <button v-if="!hideCancel" class="cf-btn cf-btn--ghost" @click="emit('cancel')">
+            <button v-if="!hideCancel" class="cf-btn cf-btn-ghost" @click="emit('cancel')">
               {{ cancelText }}
             </button>
-            <button ref="confirmBtn" class="cf-btn" :class="`cf-btn--${tone}`" @click="emit('confirm')">
+            <button ref="confirmBtn" class="cf-btn" :class="`cf-btn-${tone}`" @click="emit('confirm')">
               {{ confirmText }}
             </button>
           </div>
@@ -132,11 +132,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .cf-icon svg { width: 22px; height: 22px; }
 
-.cf-icon--danger  { color: #BE123C; background: #FFE4E6; }
-.cf-icon--success { color: #047857; background: #D1FAE5; }
-.cf-icon--primary { color: #B45309; background: #FEF3C7; }
-.cf-icon--warn,
-.cf-icon--warning { color: #D97706; background: var(--app-brand-tint); }
+.cf-icon-danger  { color: #BE123C; background: #FFE4E6; }
+.cf-icon-success { color: #047857; background: #D1FAE5; }
+.cf-icon-primary { color: #B45309; background: #FEF3C7; }
+.cf-icon-warn,
+.cf-icon-warning { color: #D97706; background: var(--app-brand-tint); }
 
 .cf-heading { min-width: 0; padding-top: 1px; }
 
@@ -175,7 +175,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .cf-row:last-child { border-bottom: none; }
 
-.cf-body--list { padding: 8px 0; }
+.cf-body-list { padding: 8px 0; }
 
 .cf-list-row {
   display: flex;
@@ -219,11 +219,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
   line-height: 1.65;
   border-radius: 10px;
 }
-.cf-tip--danger  { color: #BE123C; background: #FFF1F2; border: 1px solid #FECDD3; }
-.cf-tip--success { color: #047857; background: #F0FDF4; border: 1px solid #D1FAE5; }
-.cf-tip--primary { color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; }
-.cf-tip--warn,
-.cf-tip--warning { color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; }
+.cf-tip-danger  { color: #BE123C; background: #FFF1F2; border: 1px solid #FECDD3; }
+.cf-tip-success { color: #047857; background: #F0FDF4; border: 1px solid #D1FAE5; }
+.cf-tip-primary { color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; }
+.cf-tip-warn,
+.cf-tip-warning { color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; }
 
 .cf-actions {
   display: flex;
@@ -251,32 +251,32 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .cf-btn:active { transform: translateY(1px); }
 .cf-btn:focus-visible { outline: 2px solid rgba(148, 163, 184, 0.7); outline-offset: 2px; }
 
-.cf-btn--ghost {
+.cf-btn-ghost {
   color: var(--app-text-3);
   background: var(--app-surface-2);
   border-color: var(--app-text-6);
   box-shadow: none;
 }
-.cf-btn--ghost:hover { background: var(--app-surface-2); border-color: var(--app-text-6); color: var(--app-text); }
+.cf-btn-ghost:hover { background: var(--app-surface-2); border-color: var(--app-text-6); color: var(--app-text); }
 
-.cf-btn--danger  { color: #fff; background: #BE123C; box-shadow: 0 2px 8px rgba(190, 18, 60, 0.35); }
-.cf-btn--danger:hover  { background: #9F1239; box-shadow: 0 4px 12px rgba(190, 18, 60, 0.45); }
+.cf-btn-danger  { color: #fff; background: #BE123C; box-shadow: 0 2px 8px rgba(190, 18, 60, 0.35); }
+.cf-btn-danger:hover  { background: #9F1239; box-shadow: 0 4px 12px rgba(190, 18, 60, 0.45); }
 
-.cf-btn--success { color: #fff; background: #047857; box-shadow: 0 2px 8px rgba(4, 120, 87, 0.35); }
-.cf-btn--success:hover { background: #036B4E; box-shadow: 0 4px 12px rgba(4, 120, 87, 0.45); }
+.cf-btn-success { color: #fff; background: #047857; box-shadow: 0 2px 8px rgba(4, 120, 87, 0.35); }
+.cf-btn-success:hover { background: #036B4E; box-shadow: 0 4px 12px rgba(4, 120, 87, 0.45); }
 
-.cf-btn--primary { color: var(--app-brand-on); background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep)); box-shadow: 0 2px 8px var(--app-brand-glow); }
-.cf-btn--primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); box-shadow: 0 4px 12px var(--app-brand-a45); }
+.cf-btn-primary { color: var(--app-brand-on); background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep)); box-shadow: 0 2px 8px var(--app-brand-glow); }
+.cf-btn-primary:hover { background: linear-gradient(135deg, var(--app-brand-hi), var(--app-brand-deep)); box-shadow: 0 4px 12px var(--app-brand-a45); }
 
-.cf-btn--warn,
-.cf-btn--warning {
+.cf-btn-warn,
+.cf-btn-warning {
   color: #fff;
   background: linear-gradient(135deg, #F59E0B, #D97706);
   border-color: #D97706;
   box-shadow: 0 3px 10px rgba(217, 119, 6, 0.4);
 }
-.cf-btn--warn:hover,
-.cf-btn--warning:hover {
+.cf-btn-warn:hover,
+.cf-btn-warning:hover {
   background: linear-gradient(135deg, #FBBF24, #D97706);
   box-shadow: 0 5px 14px rgba(217, 119, 6, 0.5);
 }

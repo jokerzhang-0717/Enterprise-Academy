@@ -7,10 +7,10 @@
         <p class="page-sub">统一维护题库 · 组卷时从题库复制题目入库，改完题库可同步到未发布卷面</p>
       </div>
       <div class="page-head-actions">
-        <button class="btn btn--secondary" @click="openImportModal">
+        <button class="btn btn-secondary" @click="openImportModal">
           <Upload class="btn-icon" /> 批量导入
         </button>
-        <button class="btn btn--primary" @click="openAdd">
+        <button class="btn btn-primary" @click="openAdd">
           <Plus class="btn-icon" /> 新增题目
         </button>
       </div>
@@ -22,19 +22,19 @@
         <span class="stat-label">总题数</span>
       </div>
       <div class="stat-item">
-        <span class="stat-value stat-value--blue">{{ typeCount('single') }}</span>
+        <span class="stat-value stat-value-blue">{{ typeCount('single') }}</span>
         <span class="stat-label">单选题</span>
       </div>
       <div class="stat-item">
-        <span class="stat-value stat-value--purple">{{ typeCount('multiple') }}</span>
+        <span class="stat-value stat-value-purple">{{ typeCount('multiple') }}</span>
         <span class="stat-label">多选题</span>
       </div>
       <div class="stat-item">
-        <span class="stat-value stat-value--gold">{{ typeCount('judgment') }}</span>
+        <span class="stat-value stat-value-gold">{{ typeCount('judgment') }}</span>
         <span class="stat-label">判断题</span>
       </div>
       <div class="stat-item">
-        <span class="stat-value stat-value--green">{{ typeCount('application') }}</span>
+        <span class="stat-value stat-value-green">{{ typeCount('application') }}</span>
         <span class="stat-label">问答题</span>
       </div>
     </div>
@@ -71,13 +71,13 @@
         v-for="(q, idx) in pagedQuestions"
         :key="q.id"
         class="question-item"
-        :class="{ 'question-item--locked': isQuestionLocked(q) }"
+        :class="{ 'question-item-locked': isQuestionLocked(q) }"
         @click="openEdit(q)"
       >
         <div class="q-index">{{ (page - 1) * PAGE_SIZE + idx + 1 }}</div>
         <div class="q-main">
           <div class="q-top">
-            <span class="q-type-chip" :class="`q-type-chip--${q.type}`">{{ q.typeLabel }}</span>
+            <span class="q-type-chip" :class="`q-type-chip-${q.type}`">{{ q.typeLabel }}</span>
             <span class="q-score">{{ q.score }} 分</span>
             <span class="q-exam">{{ examTitle(q.examId) }}</span>
             <span v-if="!q.examId && Number(q.referenceCount || 0) > 0" class="q-ref">
@@ -102,14 +102,14 @@
             @click="openEdit(q)"
           ><EditPen /></button>
           <button
-            class="icon-btn icon-btn--danger"
+            class="icon-btn icon-btn-danger"
             :title="isQuestionLocked(q) ? '该考试已发布或已有作答，删除已锁定' : '删除'"
             :disabled="isQuestionLocked(q)"
             @click="removeQ(q)"
           ><Delete /></button>
         </div>
       </article>
-      <p v-if="pageError" class="empty-tip empty-tip--error">{{ pageError }}</p>
+      <p v-if="pageError" class="empty-tip empty-tip-error">{{ pageError }}</p>
       <p v-else-if="!filteredQuestions.length" class="empty-tip">没有匹配的题目,点击右上角「新增题目」添加。</p>
     </div>
 
@@ -130,7 +130,7 @@
           <p v-if="readonlyView" class="modal-note">
             该考试已发布或已有作答，试卷题目已锁定：此处仅可查看题干、选项、答案与解析。
           </p>
-          <form class="modal-body" :class="{ 'modal-body--readonly': readonlyView }" @submit.prevent="saveQ">
+          <form class="modal-body" :class="{ 'modal-body-readonly': readonlyView }" @submit.prevent="saveQ">
             <label class="field">
               <span class="field-label">题型</span>
               <select v-model="form.type" class="field-input" @change="switchType">
@@ -148,13 +148,13 @@
                 <span v-if="stemHasCode" class="stem-switch">
                   <button
                     type="button"
-                    class="stem-switch__btn"
+                    class="stem-switch-btn"
                     :class="{ 'is-active': stemMode === 'preview' }"
                     @click="stemMode = 'preview'"
                   >代码预览</button>
                   <button
                     type="button"
-                    class="stem-switch__btn"
+                    class="stem-switch-btn"
                     :class="{ 'is-active': stemMode === 'edit' }"
                     @click="stemMode = 'edit'"
                   >编辑原文</button>
@@ -165,7 +165,7 @@
                 v-model.trim="form.title"
                 rows="3"
                 class="field-input field-textarea"
-                :class="{ 'field-textarea--code': stemHasCode }"
+                :class="{ 'field-textarea-code': stemHasCode }"
                 placeholder="请输入题目内容，含代码时可用 ``` 包起来，或直接整行粘贴代码"
               ></textarea>
               <CodeText v-else class="stem-preview" :text="form.title" />
@@ -222,8 +222,8 @@
             </template>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">{{ readonlyView ? '关闭' : '取消' }}</button>
-              <button v-if="!readonlyView" type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">{{ readonlyView ? '关闭' : '取消' }}</button>
+              <button v-if="!readonlyView" type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '添加题目') }}</button>
             </div>
           </form>
         </div>
@@ -232,7 +232,7 @@
 
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="importModalOpen" class="modal-backdrop" @click.self="closeImportModal">
-        <div class="modal modal--import">
+        <div class="modal modal-import">
           <div class="modal-head">
             <h2 class="modal-title">批量导入题目</h2>
             <button type="button" class="modal-close" @click="closeImportModal"><Close /></button>
@@ -291,10 +291,10 @@
             </p>
 
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeImportModal">取消</button>
+              <button type="button" class="btn btn-ghost" @click="closeImportModal">取消</button>
               <button
                 type="button"
-                class="btn btn--primary"
+                class="btn btn-primary"
                 :disabled="!parsedList.length || importing"
                 @click="confirmImport"
               >
@@ -931,12 +931,12 @@ button, input, select, textarea { font-family: inherit; }
   gap: 10px;
 }
 
-.btn--secondary {
+.btn-secondary {
   background: var(--app-blue-bg);
   color: var(--app-blue-fg);
   border-color: var(--app-blue-line);
 }
-.btn--secondary:hover {
+.btn-secondary:hover {
   background: var(--app-blue-bg);
   color: var(--app-blue-fg);
   border-color: var(--app-blue-line);
@@ -966,10 +966,10 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--app-heading);
   font-variant-numeric: tabular-nums;
 }
-.stat-value--blue   { color: var(--app-accent-deep); }
-.stat-value--purple { color: var(--app-violet-fg); }
-.stat-value--gold   { color: var(--app-amber-fg); }
-.stat-value--green  { color: var(--app-emerald-fg); }
+.stat-value-blue   { color: var(--app-accent-deep); }
+.stat-value-purple { color: var(--app-violet-fg); }
+.stat-value-gold   { color: var(--app-amber-fg); }
+.stat-value-green  { color: var(--app-emerald-fg); }
 
 .stat-label {
   font-size: 12px;
@@ -1074,10 +1074,10 @@ button, input, select, textarea { font-family: inherit; }
 .question-item:hover .q-title,
 .question-item:hover .q-score,
 .question-item:hover .q-exam { color: var(--app-accent-deep); }
-.question-item--locked { cursor: default; }
+.question-item-locked { cursor: default; }
 
 .question-item:hover .q-index,
-.question-item:hover .q-type-chip--single { background: var(--app-surface); }
+.question-item:hover .q-type-chip-single { background: var(--app-surface); }
 
 .q-index {
   width: 26px;
@@ -1111,10 +1111,10 @@ button, input, select, textarea { font-family: inherit; }
   font-weight: 700;
   border-radius: 9999px;
 }
-.q-type-chip--single      { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.q-type-chip--multiple    { color: var(--app-violet-fg); background: var(--app-violet-bg); }
-.q-type-chip--judgment    { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.q-type-chip--application { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.q-type-chip-single      { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.q-type-chip-multiple    { color: var(--app-violet-fg); background: var(--app-violet-bg); }
+.q-type-chip-judgment    { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.q-type-chip-application { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
 
 .q-score {
   font-size: 11px;
@@ -1170,7 +1170,7 @@ button, input, select, textarea { font-family: inherit; }
   font-size: 13px;
   color: var(--app-text-5);
 }
-.empty-tip--error {
+.empty-tip-error {
   color: #b23b3b;
 }
 
@@ -1196,9 +1196,9 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* 只读查看：能选中复制不能编辑 */
-.modal-body--readonly input,
-.modal-body--readonly textarea,
-.modal-body--readonly select {
+.modal-body-readonly input,
+.modal-body-readonly textarea,
+.modal-body-readonly select {
   pointer-events: none;
   background: var(--app-surface-2);
   color: var(--app-text-2);
@@ -1230,7 +1230,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* 题干含代码时用等宽字体 */
-.field-textarea--code {
+.field-textarea-code {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12.5px;
   line-height: 1.65;
@@ -1252,7 +1252,7 @@ button, input, select, textarea { font-family: inherit; }
   background: var(--app-surface-3, rgba(15, 27, 42, 0.06));
 }
 
-.stem-switch__btn {
+.stem-switch-btn {
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 600;
@@ -1264,7 +1264,7 @@ button, input, select, textarea { font-family: inherit; }
   transition: background 0.15s, color 0.15s;
 }
 
-.stem-switch__btn.is-active {
+.stem-switch-btn.is-active {
   color: var(--app-text);
   background: var(--app-surface);
   box-shadow: 0 1px 2px rgba(15, 27, 42, 0.12);
@@ -1274,7 +1274,7 @@ button, input, select, textarea { font-family: inherit; }
 
 
 
-.modal--import {
+.modal-import {
   max-width: 600px;
 }
 

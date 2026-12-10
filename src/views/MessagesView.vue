@@ -1,30 +1,30 @@
 <template>
   <div class="messages-page">
-    <div class="messages-page__head">
+    <div class="messages-page-head">
       <div v-if="!detailMode">
-        <div class="msg-head__row">
-          <h1 class="msg-head__title">消息中心</h1>
-          <span class="msg-head__tag">实时推送已开启</span>
+        <div class="msg-head-row">
+          <h1 class="msg-head-title">消息中心</h1>
+          <span class="msg-head-tag">实时推送已开启</span>
         </div>
-        <p class="msg-head__hint">
+        <p class="msg-head-hint">
           汇集全企培训公告与通知，与管理员在「公告管理」中发布的已发布公告实时同步
         </p>
       </div>
 
-      <div v-if="!detailMode" class="msg-head__actions">
+      <div v-if="!detailMode" class="msg-head-actions">
         <button
           v-if="selectedIds.length"
           @click="handleMarkSelectedRead"
-          class="msg-head__btn"
+          class="msg-head-btn"
         >
-          <MailOpen class="msg-head__icon" />
+          <MailOpen class="msg-head-icon" />
           <span>标记已读 (<span v-count-up="selectedIds.length"></span>)</span>
         </button>
         <button
           @click="handleMarkAllRead"
-          class="msg-head__btn"
+          class="msg-head-btn"
         >
-          <CheckCheck class="msg-head__icon" />
+          <CheckCheck class="msg-head-icon" />
           <span>全部已读</span>
         </button>
       </div>
@@ -38,18 +38,18 @@
           style="position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto; z-index: 70"
           class="msg-toast"
         >
-          <span class="msg-toast__icon">
-            <CheckCheck class="msg-toast__svg" />
+          <span class="msg-toast-icon">
+            <CheckCheck class="msg-toast-svg" />
           </span>
-          <div class="msg-toast__body">
-            <p class="msg-toast__text">{{ deleteNotice }}</p>
+          <div class="msg-toast-body">
+            <p class="msg-toast-text">{{ deleteNotice }}</p>
           </div>
           <button
             aria-label="关闭提示"
             @click="clearDeleteNotice"
             class="toast-close"
           >
-            <X class="msg-toast__svg" />
+            <X class="msg-toast-svg" />
           </button>
         </div>
       </Transition>
@@ -61,73 +61,73 @@
         class="back-link"
         @click="goBackToList"
       >
-        <ChevronLeft class="back-link__icon" />
+        <ChevronLeft class="back-link-icon" />
         <span>返回消息列表</span>
       </button>
 
       <article class="msg-detail">
-        <div class="msg-detail__head">
-          <div class="msg-detail__meta">
-            <span class="msg-detail__type">{{ selectedMessage.typeLabel }}</span>
-            <span class="msg-detail__sender">{{ selectedMessage.sender }}</span>
-            <span class="msg-detail__time">{{ selectedMessage.time }}</span>
+        <div class="msg-detail-head">
+          <div class="msg-detail-meta">
+            <span class="msg-detail-type">{{ selectedMessage.typeLabel }}</span>
+            <span class="msg-detail-sender">{{ selectedMessage.sender }}</span>
+            <span class="msg-detail-time">{{ selectedMessage.time }}</span>
           </div>
-          <h2 class="msg-detail__title">{{ selectedMessage.title }}</h2>
+          <h2 class="msg-detail-title">{{ selectedMessage.title }}</h2>
         </div>
 
-        <div class="msg-detail__body">
-          <div class="msg-detail__content">
+        <div class="msg-detail-body">
+          <div class="msg-detail-content">
             {{ selectedMessage.details?.fullContent || selectedMessage.preview }}
           </div>
 
-          <section v-if="selectedMessage.details?.bulletPoints?.length" class="msg-detail__note">
-            <h3 class="msg-detail__note-title">注意事项</h3>
-            <ul class="msg-detail__note-list">
-              <li v-for="(point, index) in selectedMessage.details.bulletPoints" :key="index" class="msg-detail__note-item">
-                <span class="msg-detail__dot" />
+          <section v-if="selectedMessage.details?.bulletPoints?.length" class="msg-detail-note">
+            <h3 class="msg-detail-note-title">注意事项</h3>
+            <ul class="msg-detail-note-list">
+              <li v-for="(point, index) in selectedMessage.details.bulletPoints" :key="index" class="msg-detail-note-item">
+                <span class="msg-detail-dot" />
                 <span>{{ point }}</span>
               </li>
             </ul>
           </section>
 
-          <section v-if="selectedMessage.details?.attachments?.length" class="msg-detail__attach">
-            <h3 class="msg-detail__note-title">附件（{{ selectedMessage.details.attachments.length }}）</h3>
-            <div class="msg-detail__attach-grid">
-              <div v-for="attachment in selectedMessage.details.attachments" :key="attachment.name" class="msg-detail__attach-item">
-                <span class="msg-detail__attach-icon"><FileText class="msg-detail__attach-svg" /></span>
-                <div class="msg-detail__attach-body">
-                  <p class="msg-detail__attach-name">{{ attachment.name }}</p>
-                  <p class="msg-detail__attach-meta">{{ attachment.size }}<span v-if="attachment.source"> · {{ attachment.source }}</span></p>
+          <section v-if="selectedMessage.details?.attachments?.length" class="msg-detail-attach">
+            <h3 class="msg-detail-note-title">附件（{{ selectedMessage.details.attachments.length }}）</h3>
+            <div class="msg-detail-attach-grid">
+              <div v-for="attachment in selectedMessage.details.attachments" :key="attachment.name" class="msg-detail-attach-item">
+                <span class="msg-detail-attach-icon"><FileText class="msg-detail-attach-svg" /></span>
+                <div class="msg-detail-attach-body">
+                  <p class="msg-detail-attach-name">{{ attachment.name }}</p>
+                  <p class="msg-detail-attach-meta">{{ attachment.size }}<span v-if="attachment.source"> · {{ attachment.source }}</span></p>
                 </div>
               </div>
             </div>
           </section>
 
-          <section v-if="selectedMessage.details?.officialNoticeId || selectedMessage.details?.examDuration || selectedMessage.details?.passingScore" class="msg-detail__facts">
-            <div v-if="selectedMessage.details.officialNoticeId" class="msg-detail__fact">
-              <p class="msg-detail__fact-label">通知编号</p>
-              <p class="msg-detail__fact-value">{{ selectedMessage.details.officialNoticeId }}</p>
+          <section v-if="selectedMessage.details?.officialNoticeId || selectedMessage.details?.examDuration || selectedMessage.details?.passingScore" class="msg-detail-facts">
+            <div v-if="selectedMessage.details.officialNoticeId" class="msg-detail-fact">
+              <p class="msg-detail-fact-label">通知编号</p>
+              <p class="msg-detail-fact-value">{{ selectedMessage.details.officialNoticeId }}</p>
             </div>
-            <div v-if="selectedMessage.details.examDuration" class="msg-detail__fact">
-              <p class="msg-detail__fact-label">考试时长</p>
-              <p class="msg-detail__fact-value">{{ selectedMessage.details.examDuration }}</p>
+            <div v-if="selectedMessage.details.examDuration" class="msg-detail-fact">
+              <p class="msg-detail-fact-label">考试时长</p>
+              <p class="msg-detail-fact-value">{{ selectedMessage.details.examDuration }}</p>
             </div>
-            <div v-if="selectedMessage.details.passingScore" class="msg-detail__fact">
-              <p class="msg-detail__fact-label">合格标准</p>
-              <p class="msg-detail__fact-value">{{ selectedMessage.details.passingScore }}</p>
+            <div v-if="selectedMessage.details.passingScore" class="msg-detail-fact">
+              <p class="msg-detail-fact-label">合格标准</p>
+              <p class="msg-detail-fact-value">{{ selectedMessage.details.passingScore }}</p>
             </div>
           </section>
         </div>
       </article>
     </div>
-    <div v-else-if="detailMode" class="msg-detail__empty">
+    <div v-else-if="detailMode" class="msg-detail-empty">
       未找到这条消息，请返回消息列表重新选择。
     </div>
 
     <div v-else class="messages-list-page">
       <div class="messages-list-column">
         <div class="msg-list-bar">
-          <label class="msg-list-bar__select">
+          <label class="msg-list-bar-select">
             <input
               type="checkbox"
               :checked="paginatedMessages.length > 0 && paginatedMessages.every(message => selectedIds.includes(message.id))"
@@ -147,7 +147,7 @@
             :class="[{ 'search-result-target': searchTargetId === `message-${msg.id}` }, 'msg-card']"
             @click="emit('open-message', msg.id)"
           >
-            <div class="msg-card__row">
+            <div class="msg-card-row">
               <input
                 type="checkbox"
                 :checked="selectedIds.includes(msg.id)"
@@ -155,24 +155,24 @@
                 class="msg-check"
               />
 
-              <div class="msg-card__main">
-                <div class="msg-card__meta">
-                  <div class="msg-card__meta-left">
-                    <span class="msg-card__type">{{ msg.typeLabel }}</span>
-                    <span v-if="!msg.isRead" class="msg-card__unread">未读</span>
-                    <span class="msg-card__sender">{{ msg.sender }}</span>
+              <div class="msg-card-main">
+                <div class="msg-card-meta">
+                  <div class="msg-card-meta-left">
+                    <span class="msg-card-type">{{ msg.typeLabel }}</span>
+                    <span v-if="!msg.isRead" class="msg-card-unread">未读</span>
+                    <span class="msg-card-sender">{{ msg.sender }}</span>
                   </div>
-                  <span class="msg-card__time">{{ msg.time }}</span>
+                  <span class="msg-card-time">{{ msg.time }}</span>
                 </div>
 
-                <h3 class="msg-card__title">{{ msg.title }}</h3>
+                <h3 class="msg-card-title">{{ msg.title }}</h3>
 
-                <p class="msg-card__preview">{{ msg.preview }}</p>
+                <p class="msg-card-preview">{{ msg.preview }}</p>
               </div>
 
-              <span class="msg-card__more">
+              <span class="msg-card-more">
                 <span>查看详情</span>
-                <ChevronRight class="msg-card__more-icon" />
+                <ChevronRight class="msg-card-more-icon" />
               </span>
             </div>
           </div>
@@ -186,10 +186,10 @@
               type="button"
               :disabled="currentPage === 1"
               @click="currentPage--"
-              class="msg-pager__nav"
+              class="msg-pager-nav"
               aria-label="上一页"
             >
-              <ChevronLeft class="msg-pager__icon" />
+              <ChevronLeft class="msg-pager-icon" />
             </button>
             <button
               v-for="page in totalPages"
@@ -197,8 +197,8 @@
               type="button"
               @click="currentPage = page"
               :aria-current="currentPage === page ? 'page' : undefined"
-              class="msg-pager__page"
-              :class="{ 'msg-pager__page--active': currentPage === page }"
+              class="msg-pager-page"
+              :class="{ 'msg-pager-page-active': currentPage === page }"
             >
               {{ page }}
             </button>
@@ -206,10 +206,10 @@
               type="button"
               :disabled="currentPage === totalPages"
               @click="currentPage++"
-              class="msg-pager__nav"
+              class="msg-pager-nav"
               aria-label="下一页"
             >
-              <ChevronRight class="msg-pager__icon" />
+              <ChevronRight class="msg-pager-icon" />
             </button>
           </div>
         </div>
@@ -457,7 +457,7 @@ const toggleSelectAll = () => {
   to { opacity: 1; }
 }
 
-.messages-page__head {
+.messages-page-head {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -465,13 +465,13 @@ const toggleSelectAll = () => {
   gap: 16px;
 }
 
-.msg-head__row {
+.msg-head-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.msg-head__title {
+.msg-head-title {
   margin: 0;
   font-size: 24px;
   line-height: 32px;
@@ -480,7 +480,7 @@ const toggleSelectAll = () => {
   color: var(--app-text);
 }
 
-.msg-head__tag {
+.msg-head-tag {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--app-accent-soft);
@@ -490,20 +490,20 @@ const toggleSelectAll = () => {
   font-weight: 600;
 }
 
-.msg-head__hint {
+.msg-head-hint {
   margin: 2px 0 0;
   font-size: 12px;
   line-height: 16px;
   color: var(--app-text-4);
 }
 
-.msg-head__actions {
+.msg-head-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.msg-head__btn {
+.msg-head-btn {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -519,17 +519,17 @@ const toggleSelectAll = () => {
   transition: background-color .15s cubic-bezier(.4, 0, .2, 1);
 }
 
-.msg-head__btn:hover {
+.msg-head-btn:hover {
   background: var(--app-accent-soft);
 }
 
-.msg-head__icon {
+.msg-head-icon {
   width: 14px;
   height: 14px;
 }
 
 @media (min-width: 768px) {
-  .messages-page__head {
+  .messages-page-head {
     flex-direction: row;
     align-items: center;
   }
@@ -546,7 +546,7 @@ const toggleSelectAll = () => {
   box-shadow: 0 10px 15px -3px rgba(15, 23, 42, .1), 0 4px 6px -4px rgba(15, 23, 42, .1);
 }
 
-.msg-toast__icon {
+.msg-toast-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -558,17 +558,17 @@ const toggleSelectAll = () => {
   color: var(--app-emerald-strong);
 }
 
-.msg-toast__svg {
+.msg-toast-svg {
   width: 16px;
   height: 16px;
 }
 
-.msg-toast__body {
+.msg-toast-body {
   min-width: 0;
   flex: 1 1 0%;
 }
 
-.msg-toast__text {
+.msg-toast-text {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
@@ -598,7 +598,7 @@ const toggleSelectAll = () => {
   color: var(--app-text-4);
 }
 
-.msg-list-bar__select {
+.msg-list-bar-select {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -651,18 +651,18 @@ const toggleSelectAll = () => {
   background: var(--app-accent-soft);
 }
 
-.msg-card__row {
+.msg-card-row {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.msg-card__main {
+.msg-card-main {
   min-width: 0;
   flex: 1 1 0%;
 }
 
-.msg-card__meta {
+.msg-card-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -670,19 +670,19 @@ const toggleSelectAll = () => {
   line-height: 16px;
 }
 
-.msg-card__meta-left {
+.msg-card-meta-left {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.msg-card__type {
+.msg-card-type {
   font-size: 11px;
   font-weight: 600;
   color: var(--app-text);
 }
 
-.msg-card__unread {
+.msg-card-unread {
   padding: 0 6px;
   border-radius: 4px;
   background: var(--app-red-100);
@@ -691,7 +691,7 @@ const toggleSelectAll = () => {
   font-weight: 700;
 }
 
-.msg-card__sender {
+.msg-card-sender {
   font-size: 11px;
   color: var(--app-text-4);
   overflow: hidden;
@@ -699,12 +699,12 @@ const toggleSelectAll = () => {
   white-space: nowrap;
 }
 
-.msg-card__time {
+.msg-card-time {
   font-size: 11px;
   color: var(--app-text-5);
 }
 
-.msg-card__title {
+.msg-card-title {
   margin: 10px 0 0;
   font-size: 14px;
   line-height: 20px;
@@ -712,7 +712,7 @@ const toggleSelectAll = () => {
   color: var(--app-text);
 }
 
-.msg-card__preview {
+.msg-card-preview {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.375;
@@ -722,7 +722,7 @@ const toggleSelectAll = () => {
   white-space: nowrap;
 }
 
-.msg-card__more {
+.msg-card-more {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -733,7 +733,7 @@ const toggleSelectAll = () => {
   color: var(--app-text);
 }
 
-.msg-card__more-icon {
+.msg-card-more-icon {
   width: 12px;
   height: 12px;
 }
@@ -768,7 +768,7 @@ const toggleSelectAll = () => {
   gap: 4px;
 }
 
-.msg-pager__nav {
+.msg-pager-nav {
   padding: 4px;
   border: 1px solid var(--app-border);
   border-radius: 4px;
@@ -777,16 +777,16 @@ const toggleSelectAll = () => {
   cursor: pointer;
 }
 
-.msg-pager__nav:hover:not(:disabled) {
+.msg-pager-nav:hover:not(:disabled) {
   background: var(--app-surface);
 }
 
-.msg-pager__nav:disabled {
+.msg-pager-nav:disabled {
   cursor: not-allowed;
   opacity: .4;
 }
 
-.msg-pager__page {
+.msg-pager-page {
   padding: 2px 10px;
   border: 1px solid var(--app-accent-border);
   border-radius: 4px;
@@ -797,17 +797,17 @@ const toggleSelectAll = () => {
   cursor: pointer;
 }
 
-.msg-pager__page:hover {
+.msg-pager-page:hover {
   background: var(--app-accent-soft);
 }
 
-.msg-pager__page--active {
+.msg-pager-page-active {
   background: var(--app-accent);
   color: var(--app-ink-solid);
   font-weight: 700;
 }
 
-.msg-pager__icon {
+.msg-pager-icon {
   width: 14px;
   height: 14px;
 }
@@ -858,7 +858,7 @@ const toggleSelectAll = () => {
   box-shadow: none;
 }
 
-.back-link__icon {
+.back-link-icon {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
@@ -872,13 +872,13 @@ const toggleSelectAll = () => {
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, .05);
 }
 
-.msg-detail__head {
+.msg-detail-head {
   padding: 20px 24px;
   border-bottom: 1px solid var(--app-blue-70);
   background-image: linear-gradient(to right, var(--app-blue-25), var(--app-surface));
 }
 
-.msg-detail__meta {
+.msg-detail-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -887,7 +887,7 @@ const toggleSelectAll = () => {
   line-height: 16px;
 }
 
-.msg-detail__type {
+.msg-detail-type {
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--app-accent-soft);
@@ -895,16 +895,16 @@ const toggleSelectAll = () => {
   font-weight: 600;
 }
 
-.msg-detail__sender {
+.msg-detail-sender {
   color: var(--app-text-4);
 }
 
-.msg-detail__time {
+.msg-detail-time {
   margin-left: auto;
   color: var(--app-text-5);
 }
 
-.msg-detail__title {
+.msg-detail-title {
   margin: 16px 0 0;
   font-size: 20px;
   line-height: 1.625;
@@ -912,26 +912,26 @@ const toggleSelectAll = () => {
   color: var(--app-text);
 }
 
-.msg-detail__body {
+.msg-detail-body {
   margin-top: 24px;
   padding: 24px;
 }
 
-.msg-detail__content {
+.msg-detail-content {
   white-space: pre-line;
   font-size: 14px;
   line-height: 1.75rem;
   color: var(--app-text-3);
 }
 
-.msg-detail__note {
+.msg-detail-note {
   margin-top: 24px;
   padding: 16px;
   border-radius: 12px;
   background: var(--app-surface-2);
 }
 
-.msg-detail__note-title {
+.msg-detail-note-title {
   margin: 0 0 12px;
   font-size: 14px;
   line-height: 20px;
@@ -939,13 +939,13 @@ const toggleSelectAll = () => {
   color: var(--app-text);
 }
 
-.msg-detail__note-list {
+.msg-detail-note-list {
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.msg-detail__note-item {
+.msg-detail-note-item {
   display: flex;
   gap: 10px;
   font-size: 14px;
@@ -953,7 +953,7 @@ const toggleSelectAll = () => {
   color: var(--app-text-3);
 }
 
-.msg-detail__dot {
+.msg-detail-dot {
   flex: none;
   width: 6px;
   height: 6px;
@@ -962,19 +962,19 @@ const toggleSelectAll = () => {
   background: var(--app-accent-ink-2);
 }
 
-.msg-detail__attach,
-.msg-detail__facts {
+.msg-detail-attach,
+.msg-detail-facts {
   margin-top: 24px;
   padding-top: 20px;
   border-top: 1px solid var(--app-blue-70);
 }
 
-.msg-detail__attach-grid {
+.msg-detail-attach-grid {
   display: grid;
   gap: 12px;
 }
 
-.msg-detail__attach-item {
+.msg-detail-attach-item {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -983,7 +983,7 @@ const toggleSelectAll = () => {
   border-radius: 12px;
 }
 
-.msg-detail__attach-icon {
+.msg-detail-attach-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -995,16 +995,16 @@ const toggleSelectAll = () => {
   color: var(--app-accent-ink);
 }
 
-.msg-detail__attach-svg {
+.msg-detail-attach-svg {
   width: 16px;
   height: 16px;
 }
 
-.msg-detail__attach-body {
+.msg-detail-attach-body {
   min-width: 0;
 }
 
-.msg-detail__attach-name {
+.msg-detail-attach-name {
   margin: 0;
   word-break: break-all;
   font-size: 12px;
@@ -1013,30 +1013,30 @@ const toggleSelectAll = () => {
   color: var(--app-text-2);
 }
 
-.msg-detail__attach-meta {
+.msg-detail-attach-meta {
   margin: 4px 0 0;
   font-size: 11px;
   color: var(--app-text-5);
 }
 
-.msg-detail__facts {
+.msg-detail-facts {
   display: grid;
   gap: 12px;
 }
 
-.msg-detail__fact {
+.msg-detail-fact {
   padding: 12px;
   border-radius: 8px;
   background: var(--app-surface-2);
 }
 
-.msg-detail__fact-label {
+.msg-detail-fact-label {
   margin: 0;
   font-size: 11px;
   color: var(--app-text-5);
 }
 
-.msg-detail__fact-value {
+.msg-detail-fact-value {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 16px;
@@ -1044,7 +1044,7 @@ const toggleSelectAll = () => {
   color: var(--app-text-2);
 }
 
-.msg-detail__empty {
+.msg-detail-empty {
   padding: 32px;
   border: 1px solid var(--app-border);
   border-radius: 12px;
@@ -1056,18 +1056,18 @@ const toggleSelectAll = () => {
 }
 
 @media (min-width: 640px) {
-  .msg-detail__head {
+  .msg-detail-head {
     padding-left: 32px;
     padding-right: 32px;
   }
-  .msg-detail__body {
+  .msg-detail-body {
     padding-left: 32px;
     padding-right: 32px;
   }
-  .msg-detail__attach-grid {
+  .msg-detail-attach-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .msg-detail__facts {
+  .msg-detail-facts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

@@ -3,67 +3,67 @@
 
     <header class="exam-topbar">
 
-      <div class="exam-topbar__brand">
-        <div class="exam-brand__logo">考</div>
+      <div class="exam-topbar-brand">
+        <div class="exam-brand-logo">考</div>
         <div>
-          <div class="exam-brand__title-row">
-            <span class="exam-brand__title">{{ exam ? exam.title : '在线考核' }} · 统一考场</span>
+          <div class="exam-brand-title-row">
+            <span class="exam-brand-title">{{ exam ? exam.title : '在线考核' }} · 统一考场</span>
             <span class="exam-live-badge">作弊监测运行中</span>
           </div>
-          <div class="exam-brand__meta">
+          <div class="exam-brand-meta">
             考生: {{ user.name }} (工号: {{ user.employeeId }}) · {{ user.department }}
           </div>
         </div>
       </div>
 
-      <div class="exam-topbar__tools">
+      <div class="exam-topbar-tools">
         <div class="exam-timer">
-          <div class="exam-timer__icon">
-            <Clock class="exam-icon exam-icon--sm" />
+          <div class="exam-timer-icon">
+            <Clock class="exam-icon exam-icon-sm" />
           </div>
           <div>
-            <div class="exam-timer__label">剩余答题时间</div>
-            <div class="exam-timer__value">{{ formattedTimer }}</div>
+            <div class="exam-timer-label">剩余答题时间</div>
+            <div class="exam-timer-value">{{ formattedTimer }}</div>
           </div>
         </div>
 
-        <button type="button" class="exam-btn exam-btn--ghost" @click="showRulesHint">
-          <HelpCircle class="exam-icon exam-icon--xs" />
+        <button type="button" class="exam-btn exam-btn-ghost" @click="showRulesHint">
+          <HelpCircle class="exam-icon exam-icon-xs" />
           <span>考规帮助</span>
         </button>
 
-        <button type="button" class="exam-btn exam-btn--sky" @click="openSubmitConfirm">
-          <Award class="exam-icon exam-icon--xs" />
+        <button type="button" class="exam-btn exam-btn-sky" @click="openSubmitConfirm">
+          <Award class="exam-icon exam-icon-xs" />
           <span>提前交卷</span>
         </button>
       </div>
     </header>
 
-    <div class="exam-layout" :class="{ 'exam-layout--solo': pageError }">
+    <div class="exam-layout" :class="{ 'exam-layout-solo': pageError }">
 
       <div class="exam-main">
         <div v-if="pageError" class="exam-panel exam-state">
-          <h3 class="exam-state__title">试卷加载失败</h3>
-          <p class="exam-state__text">{{ pageError }}</p>
-          <div class="exam-state__actions">
-            <button type="button" class="exam-btn exam-btn--sky" @click="loadSession">重新加载</button>
-            <button type="button" class="exam-btn exam-btn--prev" @click="$emit('back')">
+          <h3 class="exam-state-title">试卷加载失败</h3>
+          <p class="exam-state-text">{{ pageError }}</p>
+          <div class="exam-state-actions">
+            <button type="button" class="exam-btn exam-btn-sky" @click="loadSession">重新加载</button>
+            <button type="button" class="exam-btn exam-btn-prev" @click="$emit('back')">
               返回考试中心
             </button>
           </div>
         </div>
 
         <div v-else-if="loading" class="exam-panel exam-state">
-          <p class="exam-state__text">正在加载试卷与断点续答进度…</p>
+          <p class="exam-state-text">正在加载试卷与断点续答进度…</p>
         </div>
 
 <!-- 组卷没题时的空状态页 -->
         <div v-else-if="!currentQuestion" class="exam-panel exam-state">
-          <h3 class="exam-state__title">试卷暂无题目</h3>
-          <p class="exam-state__text">这份试卷还没有配置试题，请联系管理员完成组卷后再进入考试。</p>
-          <div class="exam-state__actions">
-            <button type="button" class="exam-btn exam-btn--sky" @click="reclaimSession">重新加载</button>
-            <button type="button" class="exam-btn exam-btn--prev" @click="$emit('back')">
+          <h3 class="exam-state-title">试卷暂无题目</h3>
+          <p class="exam-state-text">这份试卷还没有配置试题，请联系管理员完成组卷后再进入考试。</p>
+          <div class="exam-state-actions">
+            <button type="button" class="exam-btn exam-btn-sky" @click="reclaimSession">重新加载</button>
+            <button type="button" class="exam-btn exam-btn-prev" @click="$emit('back')">
               返回考试中心
             </button>
           </div>
@@ -72,13 +72,13 @@
         <div v-else class="exam-panel">
 
           <div class="exam-qmeta">
-            <div class="exam-qmeta__left">
+            <div class="exam-qmeta-left">
               <span class="exam-chip">第 {{ currentQuestionIdx }} 题</span>
-              <span class="exam-qmeta__muted">共 {{ totalQuestions }} 题</span>
+              <span class="exam-qmeta-muted">共 {{ totalQuestions }} 题</span>
               <span>·</span>
-              <span class="exam-chip exam-chip--type">{{ currentQuestion.typeLabel }}</span>
+              <span class="exam-chip exam-chip-type">{{ currentQuestion.typeLabel }}</span>
               <span>·</span>
-              <span class="exam-qmeta__muted">
+              <span class="exam-qmeta-muted">
                 本题分值: <strong>{{ currentQuestion.score }} 分</strong>
               </span>
             </div>
@@ -89,17 +89,17 @@
               :class="isFlagged ? 'is-flagged' : ''"
               @click="toggleFlag"
             >
-              <Flag class="exam-icon exam-icon--xs" />
+              <Flag class="exam-icon exam-icon-xs" />
               <span>{{ isFlagged ? '已标记复查' : '标记复查' }}</span>
             </button>
           </div>
 
-          <div class="exam-question__title">
-            <CodeText class="exam-question__stem" :text="`Q${currentQuestionIdx}. ${currentQuestion.title}`" />
+          <div class="exam-question-title">
+            <CodeText class="exam-question-stem" :text="`Q${currentQuestionIdx}. ${currentQuestion.title}`" />
           </div>
 
           <div v-if="currentQuestion.type === 'application'" class="exam-answer">
-            <label :for="`answer-${currentQuestionIdx}`" class="exam-answer__label">
+            <label :for="`answer-${currentQuestionIdx}`" class="exam-answer-label">
               请在下方填写作答内容
             </label>
             <textarea
@@ -111,7 +111,7 @@
               class="exam-textarea"
               @input="handleApplicationInput($event.target.value)"
             />
-            <p class="exam-answer__count">{{ (currentAnswer || '').length }} / 2000</p>
+            <p class="exam-answer-count">{{ (currentAnswer || '').length }} / 2000</p>
           </div>
 
           <div v-else class="exam-options">
@@ -124,7 +124,7 @@
             >
 
               <div
-                class="exam-option__indicator"
+                class="exam-option-indicator"
                 :class="[
                   currentQuestion.type === 'multiple' ? 'is-square' : 'is-circle',
                   selectedOptions.includes(opt.key) ? 'is-checked' : ''
@@ -132,19 +132,19 @@
               >
                 <span
                   v-if="selectedOptions.includes(opt.key)"
-                  class="exam-option__dot"
+                  class="exam-option-dot"
                   :class="currentQuestion.type === 'multiple' ? 'is-square' : 'is-circle'"
                 />
               </div>
 
-              <div class="exam-option__body">
-                <div class="exam-option__text">
-                  <strong class="exam-option__key">{{ opt.key }}.</strong>
+              <div class="exam-option-body">
+                <div class="exam-option-text">
+                  <strong class="exam-option-key">{{ opt.key }}.</strong>
                   <span>{{ opt.text }}</span>
                 </div>
                 <div
                   v-if="opt.explanation"
-                  class="exam-option__explanation"
+                  class="exam-option-explanation"
                   :class="selectedOptions.includes(opt.key) ? 'is-highlight' : ''"
                 >
                   {{ opt.explanation }}
@@ -156,41 +156,41 @@
           <div class="exam-nav">
             <button
               type="button"
-              class="exam-btn exam-btn--prev"
+              class="exam-btn exam-btn-prev"
               :disabled="currentQuestionIdx === 1"
               @click="handlePrevQuestion"
             >
-              <ArrowLeft class="exam-icon exam-icon--xs" />
+              <ArrowLeft class="exam-icon exam-icon-xs" />
               <span>上一题 (Q{{ Math.max(1, currentQuestionIdx - 1) }})</span>
             </button>
 
-            <button type="button" class="exam-btn exam-btn--clear" @click="clearCurrentSelection">
+            <button type="button" class="exam-btn exam-btn-clear" @click="clearCurrentSelection">
               清除本题选择
             </button>
 
             <button
               type="button"
-              class="exam-btn exam-btn--next"
+              class="exam-btn exam-btn-next"
               :disabled="submitting"
               @click="currentQuestionIdx === totalQuestions ? openSubmitConfirm() : handleNextQuestion()"
             >
               <template v-if="currentQuestionIdx === totalQuestions">
                 <span>提交试卷</span>
-                <Award class="exam-icon exam-icon--xs" />
+                <Award class="exam-icon exam-icon-xs" />
               </template>
               <template v-else>
                 <span>保存并前往下一题 (Q{{ currentQuestionIdx + 1 }})</span>
-                <ArrowRight class="exam-icon exam-icon--xs" />
+                <ArrowRight class="exam-icon exam-icon-xs" />
               </template>
             </button>
           </div>
         </div>
 
         <div v-if="sessionLost" class="exam-session-lost">
-          <span class="exam-session-lost__text">
+          <span class="exam-session-lost-text">
             {{ saveError || '这份答卷已在其他窗口打开，这里的修改不会被保存。' }}
           </span>
-          <button type="button" class="exam-session-lost__btn" @click="reclaimSession">
+          <button type="button" class="exam-session-lost-btn" @click="reclaimSession">
             重新进入考场
           </button>
         </div>
@@ -198,98 +198,98 @@
         <div v-if="saveError && !sessionLost" class="exam-save-error">{{ saveError }}</div>
 
         <div class="exam-secure">
-          <div class="exam-secure__left">
-            <span class="exam-secure__dot" />
+          <div class="exam-secure-left">
+            <span class="exam-secure-dot" />
             <span>当前会话采用企业硬件密钥隔离保护，试题内容实时加密同步，网络瞬断具备断点续答能力</span>
           </div>
-          <span class="exam-secure__node">NODE: AP-SH-POD-09</span>
+          
         </div>
       </div>
 
       <aside v-if="!pageError" class="exam-side">
 
-        <div class="exam-panel exam-side__panel">
-          <div class="exam-progress__head">
-            <h3 class="exam-side__title">答题进度概览</h3>
-            <div class="exam-progress__percent">
-              <span class="exam-progress__num">{{ progressPercent }}%</span>
-              <span class="exam-progress__label">已完成进度</span>
+        <div class="exam-panel exam-side-panel">
+          <div class="exam-progress-head">
+            <h3 class="exam-side-title">答题进度概览</h3>
+            <div class="exam-progress-percent">
+              <span class="exam-progress-num">{{ progressPercent }}%</span>
+              <span class="exam-progress-label">已完成进度</span>
             </div>
           </div>
 
-          <div class="exam-progress__track">
-            <div class="exam-progress__bar" :style="{ width: `${progressPercent}%` }" />
+          <div class="exam-progress-track">
+            <div class="exam-progress-bar" :style="{ width: `${progressPercent}%` }" />
           </div>
 
-          <div class="exam-progress__stats">
-            <div class="exam-stat-box exam-stat-box--answered">
-              <span class="exam-stat-box__num">{{ answeredCount }}</span>
-              <span class="exam-stat-box__label">已作答</span>
+          <div class="exam-progress-stats">
+            <div class="exam-stat-box exam-stat-box-answered">
+              <span class="exam-stat-box-num">{{ answeredCount }}</span>
+              <span class="exam-stat-box-label">已作答</span>
             </div>
-            <div class="exam-stat-box exam-stat-box--blank">
-              <span class="exam-stat-box__num">{{ totalQuestions - answeredCount }}</span>
-              <span class="exam-stat-box__label">未作答</span>
+            <div class="exam-stat-box exam-stat-box-blank">
+              <span class="exam-stat-box-num">{{ totalQuestions - answeredCount }}</span>
+              <span class="exam-stat-box-label">未作答</span>
             </div>
-            <div class="exam-stat-box exam-stat-box--flagged">
-              <span class="exam-stat-box__num">{{ flaggedCount }}</span>
-              <span class="exam-stat-box__label">标记复查</span>
+            <div class="exam-stat-box exam-stat-box-flagged">
+              <span class="exam-stat-box-num">{{ flaggedCount }}</span>
+              <span class="exam-stat-box-label">标记复查</span>
             </div>
           </div>
 
           <div class="exam-legend">
-            <span class="exam-legend__item">
-              <span class="exam-legend__swatch exam-legend__swatch--answered" />
+            <span class="exam-legend-item">
+              <span class="exam-legend-swatch exam-legend-swatch-answered" />
               已答
             </span>
-            <span class="exam-legend__item">
-              <span class="exam-legend__swatch exam-legend__swatch--blank" />
+            <span class="exam-legend-item">
+              <span class="exam-legend-swatch exam-legend-swatch-blank" />
               未答
             </span>
-            <span class="exam-legend__item">
-              <span class="exam-legend__swatch exam-legend__swatch--current" />
+            <span class="exam-legend-item">
+              <span class="exam-legend-swatch exam-legend-swatch-current" />
               当前题
             </span>
-            <span class="exam-legend__item">
-              <span class="exam-legend__swatch exam-legend__swatch--flag" />
+            <span class="exam-legend-item">
+              <span class="exam-legend-swatch exam-legend-swatch-flag" />
               已标记
             </span>
           </div>
         </div>
 
-        <div class="exam-panel exam-side__panel">
-          <div class="exam-sheet__top">
-            <h3 class="exam-side__title">全卷答题卡</h3>
-            <span class="exam-sheet__hint">{{ totalQuestions }} 题 · 点击题号跳转</span>
+        <div class="exam-panel exam-side-panel">
+          <div class="exam-sheet-top">
+            <h3 class="exam-side-title">全卷答题卡</h3>
+            <span class="exam-sheet-hint">{{ totalQuestions }} 题 · 点击题号跳转</span>
           </div>
-          <div v-for="section in sheetSections" :key="section.type" class="exam-sheet__section">
-            <div class="exam-sheet__head">
+          <div v-for="section in sheetSections" :key="section.type" class="exam-sheet-section">
+            <div class="exam-sheet-head">
               <span>{{ section.label }}</span>
-              <span class="exam-sheet__range">第 {{ section.start }}–{{ section.end }} 题</span>
+              <span class="exam-sheet-range">第 {{ section.start }}–{{ section.end }} 题</span>
             </div>
-            <div class="exam-sheet__grid">
+            <div class="exam-sheet-grid">
               <button
                 v-for="qNum in section.numbers"
                 :key="qNum"
                 type="button"
-                class="exam-sheet__cell"
+                class="exam-sheet-cell"
                 :class="getGridButtonClass(qNum)"
                 :aria-label="`跳转到第 ${qNum} 题`"
                 :aria-current="qNum === currentQuestionIdx ? 'step' : undefined"
                 @click="jumpToQuestion(qNum)"
               >
                 {{ qNum }}
-                <span v-if="flags[qNum]" class="exam-sheet__flag" />
+                <span v-if="flags[qNum]" class="exam-sheet-flag" />
               </button>
             </div>
           </div>
 
           <button
             type="button"
-            class="exam-btn exam-btn--submit"
+            class="exam-btn exam-btn-submit"
             :disabled="submitting"
             @click="openSubmitConfirm"
           >
-            <Award class="exam-icon exam-icon--sm" />
+            <Award class="exam-icon exam-icon-sm" />
             <span>提交试卷</span>
           </button>
         </div>
@@ -795,8 +795,8 @@ const showRulesHint = () => {
   height: 18px;
   flex-shrink: 0;
 }
-.exam-icon--sm { width: 16px; height: 16px; }
-.exam-icon--xs { width: 14px; height: 14px; }
+.exam-icon-sm { width: 16px; height: 16px; }
+.exam-icon-xs { width: 14px; height: 14px; }
 
 .exam-topbar {
   display: flex;
@@ -816,12 +816,12 @@ const showRulesHint = () => {
   }
 }
 
-.exam-topbar__brand {
+.exam-topbar-brand {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.exam-brand__logo {
+.exam-brand-logo {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -834,13 +834,13 @@ const showRulesHint = () => {
   font-size: 15px;
   font-weight: 700;
 }
-.exam-brand__title-row {
+.exam-brand-title-row {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.exam-brand__title {
+.exam-brand-title {
   font-size: 14px;
   font-weight: 700;
   color: var(--c-text);
@@ -854,20 +854,20 @@ const showRulesHint = () => {
   font-size: 10px;
   font-weight: 600;
 }
-.exam-brand__meta {
+.exam-brand-meta {
   margin-top: 2px;
   font-size: 11px;
   color: var(--c-muted);
 }
 
-.exam-topbar__tools {
+.exam-topbar-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 @media (min-width: 768px) {
-  .exam-topbar__tools { margin-left: auto; }
+  .exam-topbar-tools { margin-left: auto; }
 }
 
 .exam-timer {
@@ -879,7 +879,7 @@ const showRulesHint = () => {
   border-radius: 12px;
   background: var(--c-blue-bg);
 }
-.exam-timer__icon {
+.exam-timer-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -889,11 +889,11 @@ const showRulesHint = () => {
   background: rgba(131, 201, 244, 0.3);
   color: var(--c-blue);
 }
-.exam-timer__label {
+.exam-timer-label {
   font-size: 10px;
   color: var(--c-muted);
 }
-.exam-timer__value {
+.exam-timer-value {
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 20px;
   font-weight: 700;
@@ -912,22 +912,22 @@ const showRulesHint = () => {
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
 }
-.exam-btn--ghost {
+.exam-btn-ghost {
   padding: 8px 12px;
   border: 1px solid var(--c-border-strong);
   background: var(--c-bg-soft);
   color: var(--c-text-soft);
   font-weight: 600;
 }
-.exam-btn--ghost:hover { background: var(--c-border-soft); }
-.exam-btn--sky {
+.exam-btn-ghost:hover { background: var(--c-border-soft); }
+.exam-btn-sky {
   padding: 8px 16px;
   background: var(--c-sky);
   color: var(--app-on-fill);
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
-.exam-btn--sky:hover { background: var(--c-sky-hover); }
+.exam-btn-sky:hover { background: var(--c-sky-hover); }
 
 .exam-layout {
   display: grid;
@@ -940,7 +940,7 @@ const showRulesHint = () => {
   .exam-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
 }
 /* 没有答题卡时单列 */
-.exam-layout.exam-layout--solo { grid-template-columns: minmax(0, 1fr); }
+.exam-layout.exam-layout-solo { grid-template-columns: minmax(0, 1fr); }
 .exam-main {
   display: flex;
   min-width: 0;
@@ -965,11 +965,11 @@ const showRulesHint = () => {
   flex-direction: column;
   gap: 20px;
 }
-.exam-side__panel {
+.exam-side-panel {
   padding: 20px;
   gap: 16px;
 }
-.exam-side__title {
+.exam-side-title {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
@@ -984,24 +984,24 @@ const showRulesHint = () => {
   text-align: center;
 }
 /* 单列下状态卡收窄居中 */
-.exam-layout--solo .exam-state {
+.exam-layout-solo .exam-state {
   align-self: center;
   width: 100%;
   max-width: 560px;
   min-height: 240px;
 }
-.exam-state__title {
+.exam-state-title {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--c-text);
 }
-.exam-state__text {
+.exam-state-text {
   margin: 0;
   font-size: 13px;
   color: var(--c-text-soft);
 }
-.exam-state__actions {
+.exam-state-actions {
   display: flex;
   gap: 10px;
   margin-top: 4px;
@@ -1030,10 +1030,10 @@ const showRulesHint = () => {
   font-size: 12px;
   font-weight: 600;
 }
-.exam-session-lost__text {
+.exam-session-lost-text {
   line-height: 1.5;
 }
-.exam-session-lost__btn {
+.exam-session-lost-btn {
   flex: none;
   padding: 6px 12px;
   border: 1px solid currentColor;
@@ -1044,7 +1044,7 @@ const showRulesHint = () => {
   font-weight: 700;
   cursor: pointer;
 }
-.exam-session-lost__btn:hover {
+.exam-session-lost-btn:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
@@ -1057,14 +1057,14 @@ const showRulesHint = () => {
   border-bottom: 1px solid var(--c-border);
   font-size: 12px;
 }
-.exam-qmeta__left {
+.exam-qmeta-left {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.exam-qmeta__muted { color: var(--c-muted); }
-.exam-qmeta__muted strong {
+.exam-qmeta-muted { color: var(--c-muted); }
+.exam-qmeta-muted strong {
   font-family: 'SFMono-Regular', Consolas, monospace;
   color: var(--c-text);
 }
@@ -1077,7 +1077,7 @@ const showRulesHint = () => {
   font-size: 12px;
   font-weight: 700;
 }
-.exam-chip--type {
+.exam-chip-type {
   background: var(--c-blue-bg);
   color: var(--app-accent-deep);
   font-family: inherit;
@@ -1107,7 +1107,7 @@ const showRulesHint = () => {
   font-weight: 700;
 }
 
-.exam-question__title {
+.exam-question-title {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
@@ -1115,14 +1115,14 @@ const showRulesHint = () => {
   color: var(--c-text);
 }
 @media (min-width: 768px) {
-  .exam-question__title { font-size: 16px; }
+  .exam-question-title { font-size: 16px; }
 }
 
 /* 题干代码块不继承标题字重 */
-.exam-question__stem {
+.exam-question-stem {
   font-weight: 400;
 }
-.exam-question__stem :deep(.code-block) {
+.exam-question-stem :deep(.code-block) {
   margin: 8px 0;
   font-weight: 400;
   text-align: left;
@@ -1133,7 +1133,7 @@ const showRulesHint = () => {
   flex-direction: column;
   gap: 8px;
 }
-.exam-answer__label {
+.exam-answer-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--c-text-soft);
@@ -1157,7 +1157,7 @@ const showRulesHint = () => {
   border-color: var(--c-sky);
   box-shadow: 0 0 0 3px rgba(131, 201, 244, 0.3);
 }
-.exam-answer__count {
+.exam-answer-count {
   margin: 0;
   text-align: right;
   font-size: 11px;
@@ -1189,7 +1189,7 @@ const showRulesHint = () => {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
-.exam-option__indicator {
+.exam-option-indicator {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1201,39 +1201,39 @@ const showRulesHint = () => {
   background: var(--app-surface);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
-.exam-option__indicator.is-circle { border-radius: 50%; }
-.exam-option__indicator.is-square { border-radius: 6px; }
-.exam-option__indicator.is-checked {
+.exam-option-indicator.is-circle { border-radius: 50%; }
+.exam-option-indicator.is-square { border-radius: 6px; }
+.exam-option-indicator.is-checked {
   border-color: var(--c-sky);
   background: var(--c-sky);
 }
-.exam-option__dot {
+.exam-option-dot {
   width: 8px;
   height: 8px;
   background: var(--app-surface);
 }
-.exam-option__dot.is-circle { border-radius: 50%; }
-.exam-option__dot.is-square { border-radius: 2px; }
+.exam-option-dot.is-circle { border-radius: 50%; }
+.exam-option-dot.is-square { border-radius: 2px; }
 
-.exam-option__body {
+.exam-option-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.exam-option__text {
+.exam-option-text {
   font-size: 12px;
   line-height: 1.625;
   color: var(--c-text);
 }
-.exam-option__key {
+.exam-option-key {
   margin-right: 8px;
   font-family: 'SFMono-Regular', Consolas, monospace;
 }
-.exam-option__explanation {
+.exam-option-explanation {
   font-size: 11px;
   color: var(--c-muted);
 }
-.exam-option__explanation.is-highlight {
+.exam-option-explanation.is-highlight {
   color: var(--c-blue);
   font-weight: 600;
 }
@@ -1247,32 +1247,32 @@ const showRulesHint = () => {
   padding-top: 16px;
   border-top: 1px solid var(--c-border);
 }
-.exam-btn--prev {
+.exam-btn-prev {
   padding: 8px 16px;
   border: 1px solid var(--c-border-strong);
   background: var(--app-surface);
   color: var(--c-text-soft);
   font-weight: 600;
 }
-.exam-btn--prev:hover:not(:disabled) { background: var(--c-bg-soft); }
-.exam-btn--prev:disabled { opacity: 0.4; cursor: not-allowed; }
+.exam-btn-prev:hover:not(:disabled) { background: var(--c-bg-soft); }
+.exam-btn-prev:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.exam-btn--clear {
+.exam-btn-clear {
   padding: 8px 12px;
   background: transparent;
   color: var(--c-muted);
   font-weight: 500;
 }
-.exam-btn--clear:hover { color: var(--app-red-600); }
+.exam-btn-clear:hover { color: var(--app-red-600); }
 
-.exam-btn--next {
+.exam-btn-next {
   padding: 8px 20px;
   background: var(--c-sky);
   color: var(--app-on-fill);
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
-.exam-btn--next:hover {
+.exam-btn-next:hover {
   background: var(--c-sky-hover);
   transform: scale(1.01);
 }
@@ -1295,56 +1295,56 @@ const showRulesHint = () => {
     justify-content: space-between;
   }
 }
-.exam-secure__left {
+.exam-secure-left {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.exam-secure__dot {
+.exam-secure-dot {
   width: 8px;
   height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--c-green);
 }
-.exam-secure__node {
+.exam-secure-node {
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 10px;
   color: var(--c-faint);
 }
 
-.exam-progress__head {
+.exam-progress-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.exam-progress__percent { text-align: right; }
-.exam-progress__num {
+.exam-progress-percent { text-align: right; }
+.exam-progress-num {
   display: block;
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 18px;
   font-weight: 700;
   color: var(--c-blue);
 }
-.exam-progress__label {
+.exam-progress-label {
   display: block;
   font-size: 10px;
   color: var(--c-muted);
 }
-.exam-progress__track {
+.exam-progress-track {
   width: 100%;
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--c-border);
 }
-.exam-progress__bar {
+.exam-progress-bar {
   height: 100%;
   border-radius: 999px;
   background: var(--c-sky);
   transition: width 0.3s ease;
 }
-.exam-progress__stats {
+.exam-progress-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
@@ -1354,28 +1354,28 @@ const showRulesHint = () => {
   border-radius: 8px;
   text-align: center;
 }
-.exam-stat-box--answered { background: var(--c-sky); }
-.exam-stat-box--blank {
+.exam-stat-box-answered { background: var(--c-sky); }
+.exam-stat-box-blank {
   border: 1px solid var(--c-border-strong);
   background: var(--app-surface);
 }
-.exam-stat-box--flagged { background: var(--c-purple); }
-.exam-stat-box__num {
+.exam-stat-box-flagged { background: var(--c-purple); }
+.exam-stat-box-num {
   display: block;
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 16px;
   font-weight: 700;
 }
-.exam-stat-box--answered .exam-stat-box__num { color: var(--app-on-accent-solid); }
-.exam-stat-box--answered .exam-stat-box__label { color: var(--app-on-accent-muted); }
-.exam-stat-box--blank .exam-stat-box__num { color: var(--c-faint); }
-.exam-stat-box--flagged .exam-stat-box__num { color: var(--app-on-fill); }
-.exam-stat-box__label {
+.exam-stat-box-answered .exam-stat-box-num { color: var(--app-on-accent-solid); }
+.exam-stat-box-answered .exam-stat-box-label { color: var(--app-on-accent-muted); }
+.exam-stat-box-blank .exam-stat-box-num { color: var(--c-faint); }
+.exam-stat-box-flagged .exam-stat-box-num { color: var(--app-on-fill); }
+.exam-stat-box-label {
   display: block;
   font-size: 10px;
   color: var(--c-muted);
 }
-.exam-stat-box--flagged .exam-stat-box__label { color: var(--app-on-fill); }
+.exam-stat-box-flagged .exam-stat-box-label { color: var(--app-on-fill); }
 
 .exam-legend {
   display: flex;
@@ -1386,39 +1386,39 @@ const showRulesHint = () => {
   font-size: 10px;
   color: var(--c-muted);
 }
-.exam-legend__item {
+.exam-legend-item {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.exam-legend__swatch {
+.exam-legend-swatch {
   width: 10px;
   height: 10px;
   border-radius: 4px;
 }
-.exam-legend__swatch--answered { background: var(--c-sky); }
-.exam-legend__swatch--current { background: var(--app-green-300); }
-.exam-legend__swatch--blank {
+.exam-legend-swatch-answered { background: var(--c-sky); }
+.exam-legend-swatch-current { background: var(--app-green-300); }
+.exam-legend-swatch-blank {
   border: 1px solid var(--c-border-strong);
   background: var(--app-surface);
 }
-.exam-legend__swatch--flag { background: var(--c-purple); }
+.exam-legend-swatch-flag { background: var(--c-purple); }
 
-.exam-sheet__top {
+.exam-sheet-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.exam-sheet__hint {
+.exam-sheet-hint {
   font-size: 10px;
   color: var(--c-muted);
 }
-.exam-sheet__section {
+.exam-sheet-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.exam-sheet__head {
+.exam-sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1426,18 +1426,18 @@ const showRulesHint = () => {
   font-weight: 600;
   color: var(--c-text);
 }
-.exam-sheet__range {
+.exam-sheet-range {
   font-size: 10px;
   font-weight: 400;
   color: var(--c-muted);
 }
-.exam-sheet__grid {
+.exam-sheet-grid {
   display: grid;
   min-width: 0;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
-.exam-sheet__cell {
+.exam-sheet-cell {
   position: relative;
   min-width: 0;
   width: 100%;
@@ -1450,26 +1450,26 @@ const showRulesHint = () => {
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
-.exam-sheet__cell.is-current {
+.exam-sheet-cell.is-current {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
   box-shadow: 0 0 0 2px var(--app-green-300), 0 0 0 3px var(--app-surface);
 }
-.exam-sheet__cell.is-flagged {
+.exam-sheet-cell.is-flagged {
   background: var(--c-purple);
   color: var(--app-ink-solid);
 }
-.exam-sheet__cell.is-answered {
+.exam-sheet-cell.is-answered {
   background: var(--c-sky);
   color: var(--app-on-accent-solid);
 }
-.exam-sheet__cell.is-blank {
+.exam-sheet-cell.is-blank {
   border-color: var(--c-border-strong);
   background: var(--app-surface);
   color: var(--c-muted);
 }
-.exam-sheet__cell.is-blank:hover { background: var(--c-border-soft); }
-.exam-sheet__flag {
+.exam-sheet-cell.is-blank:hover { background: var(--c-border-soft); }
+.exam-sheet-flag {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -1479,7 +1479,7 @@ const showRulesHint = () => {
   background: var(--app-amber-solid);
 }
 
-.exam-btn--submit {
+.exam-btn-submit {
   width: 100%;
   padding: 12px 0;
   background: var(--c-purple);
@@ -1487,7 +1487,7 @@ const showRulesHint = () => {
   font-weight: 700;
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
 }
-.exam-btn--submit:hover {
+.exam-btn-submit:hover {
   background: var(--c-purple-hover);
   transform: scale(1.01);
 }

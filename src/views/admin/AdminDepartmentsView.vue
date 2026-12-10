@@ -6,7 +6,7 @@
         <h1 class="page-title">部门管理</h1>
         <p class="page-sub">共 {{ departments.length }} 个部门 · {{ activeCount }} 个启用中</p>
       </div>
-      <button class="btn btn--primary" @click="openCreate">
+      <button class="btn btn-primary" @click="openCreate">
         <Plus class="btn-icon" /> 新增部门
       </button>
     </div>
@@ -85,7 +85,7 @@
             <td class="num">{{ dept.learners }}</td>
             <td class="desc-cell" :title="dept.desc">{{ dept.desc }}</td>
             <td>
-              <span class="status-pill" :class="dept.status === 'active' ? 'status-pill--on' : 'status-pill--off'">
+              <span class="status-pill" :class="dept.status === 'active' ? 'status-pill-on' : 'status-pill-off'">
                 {{ dept.status === 'active' ? '启用' : '已停用' }}
               </span>
             </td>
@@ -93,7 +93,7 @@
               <div class="row-actions">
                 <button
                   class="status-toggle-btn"
-                  :class="dept.status === 'active' ? 'status-toggle-btn--off' : 'status-toggle-btn--on'"
+                  :class="dept.status === 'active' ? 'status-toggle-btn-off' : 'status-toggle-btn-on'"
                   :title="dept.status === 'active' ? '停用此部门' : '启用此部门'"
                   @click.stop="toggleStatus(dept)"
                 >
@@ -103,7 +103,7 @@
                 <button class="icon-btn" title="编辑" @click.stop="openEdit(dept)">
                   <EditPen />
                 </button>
-                <button class="icon-btn icon-btn--danger" title="删除" @click.stop="removeDept(dept)">
+                <button class="icon-btn icon-btn-danger" title="删除" @click.stop="removeDept(dept)">
                   <Delete />
                 </button>
               </div>
@@ -126,7 +126,7 @@
 
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="detailModalOpen" class="modal-backdrop" @click.self="detailModalOpen = false">
-        <div class="modal modal--detail">
+        <div class="modal modal-detail">
           <div class="modal-head">
             <h2 class="modal-title">部门详细资料</h2>
             <button type="button" class="modal-close" @click="detailModalOpen = false"><Close /></button>
@@ -137,7 +137,7 @@
               <div class="detail-main">
                 <div class="detail-name-row">
                   <h3 class="detail-name">{{ selectedDept.name }}</h3>
-                  <span class="status-pill" :class="selectedDept.status === 'active' ? 'status-pill--on' : 'status-pill--off'">
+                  <span class="status-pill" :class="selectedDept.status === 'active' ? 'status-pill-on' : 'status-pill-off'">
                     {{ selectedDept.status === 'active' ? '正常启用' : '已停用' }}
                   </span>
                 </div>
@@ -168,8 +168,8 @@
             </div>
 
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="detailModalOpen = false">关闭</button>
-              <button type="button" class="btn btn--primary" @click="openEditFromDetail">编辑此部门</button>
+              <button type="button" class="btn btn-ghost" @click="detailModalOpen = false">关闭</button>
+              <button type="button" class="btn btn-primary" @click="openEditFromDetail">编辑此部门</button>
             </div>
           </div>
         </div>
@@ -207,8 +207,8 @@
             </label>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建部门') }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建部门') }}</button>
             </div>
           </form>
         </div>
@@ -506,39 +506,39 @@ button, input, select, textarea { font-family: inherit; }
 .cell-name {
   font-weight: 600;
   white-space: nowrap;
-}.status-pill--on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--off { color: var(--app-text-4); background: var(--app-chip); }.toggle-dot {
+}.status-pill-on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-off { color: var(--app-text-4); background: var(--app-chip); }.toggle-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
 }
 
-.status-toggle-btn--off {
+.status-toggle-btn-off {
   background: var(--app-orange-bg);
   color: var(--app-orange-fg);
   border-color: var(--app-orange-line);
 }
-.status-toggle-btn--off .toggle-dot {
+.status-toggle-btn-off .toggle-dot {
   background: #EA580C;
 }
-.status-toggle-btn--off:hover {
+.status-toggle-btn-off:hover {
   background: var(--app-rose-bg);
   color: #DC2626;
   border-color: var(--app-rose-line);
 }
-.status-toggle-btn--off:hover .toggle-dot {
+.status-toggle-btn-off:hover .toggle-dot {
   background: #DC2626;
 }
 
-.status-toggle-btn--on {
+.status-toggle-btn-on {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
   border-color: var(--app-emerald-line);
 }
-.status-toggle-btn--on .toggle-dot {
+.status-toggle-btn-on .toggle-dot {
   background: #16A34A;
 }
-.status-toggle-btn--on:hover {
+.status-toggle-btn-on:hover {
   background: var(--app-emerald-bg);
   color: var(--app-emerald-fg);
   border-color: var(--app-emerald-line);
@@ -546,8 +546,8 @@ button, input, select, textarea { font-family: inherit; }
 
 
 .icon-btn:hover { background: var(--app-accent-soft); color: var(--app-accent-deep); border-color: var(--app-accent-border); }
-.icon-btn--warn:hover { background: var(--app-orange-bg); color: var(--app-orange-fg); border-color: var(--app-orange-line); }
-.icon-btn--ok:hover   { background: var(--app-emerald-bg); color: var(--app-emerald-fg); border-color: var(--app-emerald-line); }
+.icon-btn-warn:hover { background: var(--app-orange-bg); color: var(--app-orange-fg); border-color: var(--app-orange-line); }
+.icon-btn-ok:hover   { background: var(--app-emerald-bg); color: var(--app-emerald-fg); border-color: var(--app-emerald-line); }
 
 
 .modal {
@@ -575,7 +575,7 @@ button, input, select, textarea { font-family: inherit; }
 
 
 
-.modal--detail {
+.modal-detail {
   max-width: 520px;
 }
 

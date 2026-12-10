@@ -72,7 +72,7 @@
           <button
             v-if="stepIndex > 0"
             type="button"
-            class="onboarding-button onboarding-button--ghost"
+            class="onboarding-button onboarding-button-ghost"
             :disabled="saving"
             @click="previous"
           >
@@ -81,7 +81,7 @@
           <button
             ref="primaryButton"
             type="button"
-            class="onboarding-button onboarding-button--primary"
+            class="onboarding-button onboarding-button-primary"
             :disabled="saving"
             @click="next"
           >
@@ -445,23 +445,23 @@ onBeforeUnmount(() => {
   opacity: 0.6;
 }
 
-.onboarding-button--ghost {
+.onboarding-button-ghost {
   border: 1px solid var(--app-border);
   background: var(--app-surface);
   color: var(--app-text-3);
 }
 
-.onboarding-button--ghost:hover:not(:disabled) {
+.onboarding-button-ghost:hover:not(:disabled) {
   background: var(--app-surface-3);
 }
 
-.onboarding-button--primary {
+.onboarding-button-primary {
   border: 0;
   background: var(--app-accent-deep);
   color: var(--app-on-fill);
 }
 
-.onboarding-button--primary:hover:not(:disabled) {
+.onboarding-button-primary:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 

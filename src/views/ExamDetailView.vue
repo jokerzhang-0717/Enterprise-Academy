@@ -1,35 +1,35 @@
 <template>
   <div class="exd-page">
     <button type="button" class="exd-back" @click="$emit('back')">
-      <ArrowLeft class="exd-icon exd-icon--sm" />
+      <ArrowLeft class="exd-icon exd-icon-sm" />
       <span>返回考试中心</span>
     </button>
 
     <div v-if="loading" class="exd-state">正在加载考核详情…</div>
 
-    <div v-else-if="loadError" class="exd-state exd-state--error">
+    <div v-else-if="loadError" class="exd-state exd-state-error">
       <p>{{ loadError }}</p>
-      <button type="button" class="exd-btn exd-btn--primary" @click="loadDetail">重新加载</button>
+      <button type="button" class="exd-btn exd-btn-primary" @click="loadDetail">重新加载</button>
     </div>
 
     <template v-else>
 
       <section class="exd-hero">
-        <div class="exd-hero__top">
+        <div class="exd-hero-top">
           <span class="exd-badge" :class="statusClass">{{ statusText }}</span>
 
           <button
             v-if="hasAttempt && canStart"
             type="button"
-            class="exd-btn exd-btn--primary exd-btn--compact"
+            class="exd-btn exd-btn-primary exd-btn-compact"
             @click="$emit('start-exam', exam)"
           >
-            <FileCheck2 class="exd-icon exd-icon--sm" />
+            <FileCheck2 class="exd-icon exd-icon-sm" />
             <span>{{ startLabel }}</span>
           </button>
         </div>
-        <h1 class="exd-hero__title">{{ exam.title }}</h1>
-        <p class="exd-hero__sub">
+        <h1 class="exd-hero-title">{{ exam.title }}</h1>
+        <p class="exd-hero-sub">
           <template v-if="exam.code">考试编号 {{ exam.code }}</template>
           <template v-if="exam.code && exam.organizer"> · </template>
           <template v-if="exam.organizer">主办部门 {{ exam.organizer }}</template>
@@ -44,41 +44,41 @@
         @click="$emit('view-result', pastRecord)"
         @keydown.enter.prevent="$emit('view-result', pastRecord)"
       >
-        <div class="exd-result__head">
-          <span class="exd-result__label">我的考试成绩</span>
-          <span class="exd-result__status" :class="resultStatusClass">{{ resultLabel }}</span>
+        <div class="exd-result-head">
+          <span class="exd-result-label">我的考试成绩</span>
+          <span class="exd-result-status" :class="resultStatusClass">{{ resultLabel }}</span>
         </div>
-        <div class="exd-result__score">
+        <div class="exd-result-score">
           <strong>{{ resultScore }}</strong>
           <span v-if="pastRecord.pendingReview">
             满分 {{ pastRecord.totalScore || exam.totalScore }} 分 · 主观题复核中
           </span>
           <span v-else>/ {{ pastRecord.totalScore || exam.totalScore }} 分</span>
         </div>
-        <div class="exd-result__foot">
+        <div class="exd-result-foot">
           <span>第 {{ pastRecord.attemptNo || 1 }} 次 · {{ pastRecord.completionDate }}</span>
-          <span class="exd-result__link">点击查看成绩详情</span>
+          <span class="exd-result-link">点击查看成绩详情</span>
         </div>
       </section>
 
       <section v-else class="exd-noattempt">
-        <div class="exd-noattempt__text">
-          <div class="exd-noattempt__title">{{ canStart ? '尚未参加本场考核' : '本场考核暂未开放' }}</div>
-          <div class="exd-noattempt__sub">
+        <div class="exd-noattempt-text">
+          <div class="exd-noattempt-title">{{ canStart ? '尚未参加本场考核' : '本场考核暂未开放' }}</div>
+          <div class="exd-noattempt-sub">
             {{ canStart ? '点击下方按钮即可进入在线作答' : '请在考试开放时间内进入作答' }}
           </div>
         </div>
         <button
           v-if="canStart"
           type="button"
-          class="exd-btn exd-btn--primary"
+          class="exd-btn exd-btn-primary"
           @click="$emit('start-exam', exam)"
         >
-          <FileCheck2 class="exd-icon exd-icon--sm" />
+          <FileCheck2 class="exd-icon exd-icon-sm" />
           <span>开始考试</span>
         </button>
-        <button v-else type="button" class="exd-btn exd-btn--disabled" disabled>
-          <Clock class="exd-icon exd-icon--sm" />
+        <button v-else type="button" class="exd-btn exd-btn-disabled" disabled>
+          <Clock class="exd-icon exd-icon-sm" />
           <span>暂未开放</span>
         </button>
       </section>
@@ -86,29 +86,29 @@
       <div class="exd-grid">
 
         <section class="exd-card">
-          <h2 class="exd-card__title">考核信息</h2>
+          <h2 class="exd-card-title">考核信息</h2>
           <dl class="exd-info">
-            <div class="exd-info__row">
+            <div class="exd-info-row">
               <dt>考试时间</dt>
               <dd>{{ exam.timeWindow || '另行通知' }}</dd>
             </div>
-            <div class="exd-info__row">
+            <div class="exd-info-row">
               <dt>考试时长</dt>
               <dd>{{ exam.durationMinutes }} 分钟</dd>
             </div>
-            <div class="exd-info__row">
+            <div class="exd-info-row">
               <dt>试卷满分</dt>
               <dd>{{ exam.totalScore }} 分</dd>
             </div>
-            <div class="exd-info__row">
+            <div class="exd-info-row">
               <dt>及格分数</dt>
               <dd>{{ exam.passScore || '—' }} 分</dd>
             </div>
-            <div class="exd-info__row">
+            <div class="exd-info-row">
               <dt>题目数量</dt>
               <dd>{{ exam.questionCount }} 题</dd>
             </div>
-            <div v-if="exam.location" class="exd-info__row">
+            <div v-if="exam.location" class="exd-info-row">
               <dt>考试地点</dt>
               <dd>{{ exam.location }}</dd>
             </div>
@@ -116,9 +116,9 @@
         </section>
 
         <section class="exd-card">
-          <h2 class="exd-card__title">题型分布</h2>
+          <h2 class="exd-card-title">题型分布</h2>
           <div v-if="typeGroups.length" class="exd-types">
-            <div v-for="group in typeGroups" :key="group.label" class="exd-types__row">
+            <div v-for="group in typeGroups" :key="group.label" class="exd-types-row">
               <span>{{ group.label }}</span>
               <strong>{{ group.count }} 题 · {{ group.score }} 分</strong>
             </div>
@@ -126,8 +126,8 @@
           <p v-else class="exd-empty">本场考核暂未编排题目</p>
         </section>
 
-        <section class="exd-card exd-card--wide">
-          <h2 class="exd-card__title">考试须知</h2>
+        <section class="exd-card exd-card-wide">
+          <h2 class="exd-card-title">考试须知</h2>
           <ol class="exd-rules">
             <li>请在规定时间内进入作答，考试开始后系统按试卷时长倒计时。</li>
             <li>答题过程中会自动保存作答进度，可标记题目稍后复查。</li>
@@ -221,9 +221,9 @@ const statusText = computed(() => {
 
 const statusClass = computed(() => {
   const status = exam.value.status;
-  if (status === 'in_progress' || status === 'available') return 'exd-badge--live';
-  if (status === 'completed') return 'exd-badge--done';
-  return 'exd-badge--wait';
+  if (status === 'in_progress' || status === 'available') return 'exd-badge-live';
+  if (status === 'completed') return 'exd-badge-done';
+  return 'exd-badge-wait';
 });
 
 // 窗口开放且有次数才给进，状态未知时不放行，后端会给原因
@@ -245,9 +245,9 @@ const resultLabel = computed(() => {
 });
 const resultStatusClass = computed(() => {
   const status = String(props.pastRecord?.status || '');
-  if (status === 'pending_review') return 'exd-result__status--pending';
-  if (status.startsWith('passed')) return 'exd-result__status--passed';
-  if (status === 'failed') return 'exd-result__status--failed';
+  if (status === 'pending_review') return 'exd-result-status-pending';
+  if (status.startsWith('passed')) return 'exd-result-status-passed';
+  if (status === 'failed') return 'exd-result-status-failed';
   return '';
 });
 
@@ -283,7 +283,7 @@ const typeGroups = computed(() => {
   font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
 }
 .exd-icon { width: 20px; height: 20px; flex-shrink: 0; }
-.exd-icon--sm { width: 16px; height: 16px; }
+.exd-icon-sm { width: 16px; height: 16px; }
 
 .exd-back {
   display: inline-flex;
@@ -310,7 +310,7 @@ const typeGroups = computed(() => {
   font-size: 13px;
   text-align: center;
 }
-.exd-state--error { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.exd-state-error { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 
 .exd-hero {
   display: flex;
@@ -323,32 +323,32 @@ const typeGroups = computed(() => {
   background: var(--app-surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.exd-hero__top {
+.exd-hero-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   gap: 12px;
 }
-.exd-btn--compact { padding: 8px 16px; }
+.exd-btn-compact { padding: 8px 16px; }
 .exd-badge {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
 }
-.exd-badge--live { background: var(--c-blue-bg); color: var(--c-blue); }
-.exd-badge--wait { background: var(--app-surface-3); color: var(--c-muted); }
-.exd-badge--done { background: var(--app-emerald-soft); color: var(--app-emerald-fg); }
+.exd-badge-live { background: var(--c-blue-bg); color: var(--c-blue); }
+.exd-badge-wait { background: var(--app-surface-3); color: var(--c-muted); }
+.exd-badge-done { background: var(--app-emerald-soft); color: var(--app-emerald-fg); }
 
-.exd-hero__title {
+.exd-hero-title {
   margin: 0;
   font-size: 22px;
   line-height: 1.4;
   font-weight: 700;
   color: var(--c-text);
 }
-.exd-hero__sub {
+.exd-hero-sub {
   margin: 0;
   font-size: 12px;
   color: var(--c-muted);
@@ -368,9 +368,9 @@ const typeGroups = computed(() => {
 }
 .exd-result:hover { border-color: var(--c-sky); background: var(--c-blue-bg); }
 .exd-result:focus-visible { outline: 2px solid var(--c-sky); outline-offset: 2px; }
-.exd-result__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.exd-result__label { font-size: 12px; font-weight: 600; color: var(--c-muted); }
-.exd-result__status {
+.exd-result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.exd-result-label { font-size: 12px; font-weight: 600; color: var(--c-muted); }
+.exd-result-status {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 11px;
@@ -378,13 +378,13 @@ const typeGroups = computed(() => {
   background: var(--app-surface-3);
   color: var(--c-muted);
 }
-.exd-result__status--passed { background: var(--app-emerald-soft); color: var(--app-emerald-fg); }
-.exd-result__status--failed,
-.exd-result__status--pending { background: var(--app-amber-50, var(--app-surface-3)); color: var(--app-amber-strong, var(--c-muted)); }
-.exd-result__score { display: flex; align-items: baseline; gap: 6px; font-family: 'SFMono-Regular', Consolas, monospace; }
-.exd-result__score strong { font-size: 32px; color: var(--c-text); }
-.exd-result__score span { font-size: 13px; color: var(--c-muted); }
-.exd-result__foot {
+.exd-result-status-passed { background: var(--app-emerald-soft); color: var(--app-emerald-fg); }
+.exd-result-status-failed,
+.exd-result-status-pending { background: var(--app-amber-50, var(--app-surface-3)); color: var(--app-amber-strong, var(--c-muted)); }
+.exd-result-score { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.exd-result-score strong { font-size: 32px; color: var(--c-text); }
+.exd-result-score span { font-size: 13px; color: var(--c-muted); }
+.exd-result-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -392,7 +392,7 @@ const typeGroups = computed(() => {
   font-size: 11px;
   color: var(--c-faint);
 }
-.exd-result__link { color: var(--c-blue); font-weight: 600; }
+.exd-result-link { color: var(--c-blue); font-weight: 600; }
 
 .exd-noattempt {
   display: flex;
@@ -409,8 +409,8 @@ const typeGroups = computed(() => {
 @media (min-width: 768px) {
   .exd-noattempt { flex-direction: row; align-items: center; }
 }
-.exd-noattempt__title { font-size: 15px; font-weight: 700; color: var(--c-text); }
-.exd-noattempt__sub { margin-top: 4px; font-size: 12px; color: var(--c-muted); }
+.exd-noattempt-title { font-size: 15px; font-weight: 700; color: var(--c-text); }
+.exd-noattempt-sub { margin-top: 4px; font-size: 12px; color: var(--c-muted); }
 
 .exd-grid {
   display: grid;
@@ -419,7 +419,7 @@ const typeGroups = computed(() => {
 }
 @media (min-width: 900px) {
   .exd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .exd-card--wide { grid-column: 1 / -1; }
+  .exd-card-wide { grid-column: 1 / -1; }
 }
 .exd-card {
   padding: 20px 24px;
@@ -428,16 +428,16 @@ const typeGroups = computed(() => {
   background: var(--app-surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.exd-card__title {
+.exd-card-title {
   margin: 0 0 16px;
   font-size: 14px;
   font-weight: 700;
   color: var(--c-text);
 }
 .exd-info { margin: 0; display: flex; flex-direction: column; gap: 12px; }
-.exd-info__row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.exd-info__row dt { font-size: 12px; color: var(--c-muted); flex-shrink: 0; }
-.exd-info__row dd {
+.exd-info-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.exd-info-row dt { font-size: 12px; color: var(--c-muted); flex-shrink: 0; }
+.exd-info-row dd {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
@@ -445,7 +445,7 @@ const typeGroups = computed(() => {
   text-align: right;
 }
 .exd-types { display: flex; flex-direction: column; gap: 12px; }
-.exd-types__row {
+.exd-types-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -453,8 +453,8 @@ const typeGroups = computed(() => {
   font-size: 13px;
   color: var(--c-sub);
 }
-.exd-types__row strong {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+.exd-types-row strong {
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--c-blue);
 }
@@ -480,19 +480,19 @@ const typeGroups = computed(() => {
   font-weight: 700;
   cursor: pointer;
 }
-.exd-btn--primary {
+.exd-btn-primary {
   background: var(--c-sky);
   color: var(--app-on-fill);
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
 }
-.exd-btn--primary:hover { background: var(--c-sky-hover); }
-.exd-btn--ghost {
+.exd-btn-primary:hover { background: var(--c-sky-hover); }
+.exd-btn-ghost {
   border: 1px solid var(--c-border);
   background: var(--app-surface);
   color: var(--c-blue);
 }
-.exd-btn--ghost:hover { border-color: var(--c-sky); background: var(--c-blue-bg); }
-.exd-btn--disabled {
+.exd-btn-ghost:hover { border-color: var(--c-sky); background: var(--c-blue-bg); }
+.exd-btn-disabled {
   padding: 10px 20px;
   border: 1px solid var(--c-border);
   background: var(--app-surface-3);

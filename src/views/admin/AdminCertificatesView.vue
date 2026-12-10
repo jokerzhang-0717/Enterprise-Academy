@@ -6,7 +6,7 @@
         <h1 class="page-title">证书管理</h1>
         <p class="page-sub">证书发放台账 · 区块链存证已启用</p>
       </div>
-      <button class="btn btn--primary" @click="openIssue">
+      <button class="btn btn-primary" @click="openIssue">
         <Plus class="btn-icon" /> 发放证书
       </button>
     </div>
@@ -17,11 +17,11 @@
         <span class="overview-label">已发放</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--gold">{{ pendingCount }}</span>
+        <span class="overview-value overview-value-gold">{{ pendingCount }}</span>
         <span class="overview-label">待发放</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--red">{{ revokedCount }}</span>
+        <span class="overview-value overview-value-red">{{ revokedCount }}</span>
         <span class="overview-label">已撤销</span>
       </div>
       <div class="overview-item">
@@ -65,7 +65,7 @@
     </div>
 
     <div class="table-wrap">
-      <table class="data-table data-table--wide">
+      <table class="data-table data-table-wide">
         <thead>
           <tr>
             <th>持证人</th>
@@ -105,7 +105,7 @@
             <td class="cell-muted">{{ cert.issueDate }}</td>
             <td class="cell-muted">{{ cert.validity }}</td>
             <td>
-              <span class="status-pill" :class="`status-pill--${cert.status}`">
+              <span class="status-pill" :class="`status-pill-${cert.status}`">
                 {{ statusLabel(cert.status) }}
               </span>
             </td>
@@ -113,18 +113,18 @@
               <div class="row-actions" @click.stop>
                 <button
                   v-if="cert.status === 'pending'"
-                  class="text-btn text-btn--primary"
+                  class="text-btn text-btn-primary"
                   @click="issueCert(cert)"
                 >发放</button>
                 <button
                   v-if="cert.status === 'issued'"
-                  class="text-btn text-btn--warn"
+                  class="text-btn text-btn-warn"
                   @click="revokeCert(cert)"
                 >撤销</button>
                 <button class="icon-btn" title="编辑" @click="openEdit(cert)">
                   <EditPen />
                 </button>
-                <button class="icon-btn icon-btn--danger" title="删除" @click="removeCert(cert)">
+                <button class="icon-btn icon-btn-danger" title="删除" @click="removeCert(cert)">
                   <Delete />
                 </button>
               </div>
@@ -230,8 +230,8 @@
             <p v-else class="form-hint">证书防伪编号由服务端在发放时自动生成</p>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '提交中…' : (editingId ? '保存修改' : '确认发放') }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '提交中…' : (editingId ? '保存修改' : '确认发放') }}</button>
             </div>
           </form>
         </div>
@@ -553,8 +553,8 @@ button, input, select { font-family: inherit; }
 }
 
 
-.overview-value--gold { color: var(--app-amber-fg); }
-.overview-value--red  { color: var(--app-rose-fg); }
+.overview-value-gold { color: var(--app-amber-fg); }
+.overview-value-red  { color: var(--app-rose-fg); }
 
 
 .filter-toolbar {
@@ -636,12 +636,12 @@ button, input, select { font-family: inherit; }
   font-size: 11px;
   color: var(--app-text-5);
   white-space: nowrap;
-}.status-pill--issued  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--pending { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.status-pill--revoked { color: var(--app-text-4); background: var(--app-chip); }.text-btn--primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.text-btn--primary:hover { background: var(--app-accent-hover); }
-.text-btn--warn { color: var(--app-brand-ink); background: var(--app-brand-tint); }
-.text-btn--warn:hover { background: var(--app-brand-tint-line); }
+}.status-pill-issued  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-pending { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.status-pill-revoked { color: var(--app-text-4); background: var(--app-chip); }.text-btn-primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.text-btn-primary:hover { background: var(--app-accent-hover); }
+.text-btn-warn { color: var(--app-brand-ink); background: var(--app-brand-tint); }
+.text-btn-warn:hover { background: var(--app-brand-tint-line); }
 
 
 

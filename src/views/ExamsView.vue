@@ -4,40 +4,40 @@
     <div class="exm-metrics" v-reveal-rows>
 
       <div class="exm-metric">
-        <div class="exm-metric__body">
-          <div class="exm-metric__label">待参加考核</div>
-          <div class="exm-metric__value">
-            <span v-count-up="metrics.pendingCount"></span> <span class="exm-metric__note exm-metric__note--blue"><span v-count-up="metrics.inProgressCount"></span>场正在进行</span>
+        <div class="exm-metric-body">
+          <div class="exm-metric-label">待参加考核</div>
+          <div class="exm-metric-value">
+            <span v-count-up="metrics.pendingCount"></span> <span class="exm-metric-note exm-metric-note-blue"><span v-count-up="metrics.inProgressCount"></span>场正在进行</span>
           </div>
-          <div class="exm-metric__foot">本季度必考安排</div>
+          <div class="exm-metric-foot">本季度必考安排</div>
         </div>
-        <div class="exm-metric__icon">
+        <div class="exm-metric-icon">
           <FileCheck2 class="exm-icon" />
         </div>
       </div>
 
       <div class="exm-metric">
-        <div class="exm-metric__body">
-          <div class="exm-metric__label">已通过认证科目</div>
-          <div class="exm-metric__value">
-            <span v-count-up="certificateCount"></span> <span class="exm-metric__note exm-metric__note--green">获<span v-count-up="certificateCount"></span>份电子徽章</span>
+        <div class="exm-metric-body">
+          <div class="exm-metric-label">已通过认证科目</div>
+          <div class="exm-metric-value">
+            <span v-count-up="certificateCount"></span> <span class="exm-metric-note exm-metric-note-green">获<span v-count-up="certificateCount"></span>份电子徽章</span>
           </div>
-          <div class="exm-metric__foot">认证率 {{ metrics.passRate }}% 达标</div>
+          <div class="exm-metric-foot">认证率 {{ metrics.passRate }}% 达标</div>
         </div>
-        <div class="exm-metric__icon">
+        <div class="exm-metric-icon">
           <Award class="exm-icon" />
         </div>
       </div>
 
       <div class="exm-metric">
-        <div class="exm-metric__body">
-          <div class="exm-metric__label">综合考核平均分</div>
-          <div class="exm-metric__value exm-metric__value--purple">
-            <span v-count-up="metrics.avgPastScore"></span> <span class="exm-metric__note">通过率 <span v-count-up="metrics.passRate"></span>%</span>
+        <div class="exm-metric-body">
+          <div class="exm-metric-label">综合考核平均分</div>
+          <div class="exm-metric-value exm-metric-value-purple">
+            <span v-count-up="metrics.avgPastScore"></span> <span class="exm-metric-note">通过率 <span v-count-up="metrics.passRate"></span>%</span>
           </div>
-          <div class="exm-metric__foot">本季度综合考核</div>
+          <div class="exm-metric-foot">本季度综合考核</div>
         </div>
-        <div class="exm-metric__icon exm-metric__icon--purple">
+        <div class="exm-metric-icon exm-metric-icon-purple">
           <Layers class="exm-icon" />
         </div>
       </div>
@@ -45,15 +45,14 @@
 
     <section class="exm-section">
 
-      <div class="exm-section__head">
-        <div class="exm-section__title">
-          <span class="exm-section__bar" />
+      <div class="exm-section-head">
+        <div class="exm-section-title">
           <h2>待参加考试安排</h2>
-          <span class="exm-section__hint">点击对应卡片可查看考核详情与作答入口</span>
+          <span class="exm-section-hint">点击对应卡片可查看考核详情与作答入口</span>
         </div>
 
         <div class="exm-tabs">
-          <span class="exm-tabs__label">筛选状态:</span>
+          <span class="exm-tabs-label">筛选状态:</span>
           <button
             type="button"
             class="exm-tab"
@@ -83,7 +82,7 @@
 
       <div v-if="loadFailed" class="exm-error" role="alert">
         <span>考试安排加载失败，请检查网络后重试。</span>
-        <button type="button" class="exm-error__retry" @click="loadData">重新加载</button>
+        <button type="button" class="exm-error-retry" @click="loadData">重新加载</button>
       </div>
 
       <div class="exm-cards" v-reveal-rows>
@@ -92,49 +91,49 @@
           :id="`exam-${exam.id}`"
           :key="exam.id"
           class="exm-card"
-          :class="{ 'exm-card--search-target': searchTargetId === `exam-${exam.id}` }"
+          :class="{ 'exm-card-search-target': searchTargetId === `exam-${exam.id}` }"
           role="button"
           tabindex="0"
           @click="handleCardClick(exam)"
           @keydown.enter.prevent="handleCardClick(exam)"
         >
 
-          <div class="exm-card__info">
-            <div class="exm-card__tags">
-              <span v-if="exam.status === 'in_progress'" class="exm-badge exm-badge--live">
+          <div class="exm-card-info">
+            <div class="exm-card-tags">
+              <span v-if="exam.status === 'in_progress'" class="exm-badge exm-badge-live">
                 {{ exam.attemptsUsed > 0 ? '可重新作答' : '考试进行中 · 可进入作答' }}
               </span>
-              <span v-else-if="exam.status === 'available'" class="exm-badge exm-badge--live">
+              <span v-else-if="exam.status === 'available'" class="exm-badge exm-badge-live">
                 考试进行中 · 可开始作答
               </span>
-              <span v-else-if="exam.status === 'not_started'" class="exm-badge exm-badge--wait">
+              <span v-else-if="exam.status === 'not_started'" class="exm-badge exm-badge-wait">
                 未开始 · 请稍后
               </span>
-              <span v-else-if="exam.status === 'completed'" class="exm-badge exm-badge--wait">
+              <span v-else-if="exam.status === 'completed'" class="exm-badge exm-badge-wait">
                 本场考核已完成
               </span>
-              <span v-else class="exm-badge exm-badge--wait">
+              <span v-else class="exm-badge exm-badge-wait">
                 考试状态待确认
               </span>
             </div>
 
-            <h3 class="exm-card__title">{{ exam.title }}</h3>
+            <h3 class="exm-card-title">{{ exam.title }}</h3>
 
-            <div class="exm-card__meta">
+            <div class="exm-card-meta">
               <span>时间: <strong>{{ exam.timeWindow }}</strong></span>
               <span>时长: <strong>{{ exam.durationMinutes }} 分钟 · 满分 {{ exam.totalScore }}</strong></span>
             </div>
           </div>
 
-          <div class="exm-card__actions">
+          <div class="exm-card-actions">
 
             <button
               v-if="exam.status === 'in_progress' || exam.status === 'available'"
               type="button"
-              class="exm-btn exm-btn--primary"
+              class="exm-btn exm-btn-primary"
               @click.stop="$emit('start-exam', exam)"
             >
-              <FileCheck2 class="exm-icon exm-icon--sm" />
+              <FileCheck2 class="exm-icon exm-icon-sm" />
               <span>
                 {{ exam.inProgressAttemptId
                   ? '继续作答'
@@ -145,40 +144,40 @@
             <button
               v-else-if="latestAttemptOf(exam.examId)"
               type="button"
-              class="exm-btn exm-btn--primary"
+              class="exm-btn exm-btn-primary"
               @click.stop="openResult(latestAttemptOf(exam.examId))"
             >
-              <Eye class="exm-icon exm-icon--sm" />
+              <Eye class="exm-icon exm-icon-sm" />
               <span>查看成绩</span>
             </button>
 
             <button
               v-else-if="exam.status === 'not_started'"
               type="button"
-              class="exm-btn exm-btn--disabled"
+              class="exm-btn exm-btn-disabled"
               disabled
             >
-              <Clock class="exm-icon exm-icon--sm" />
+              <Clock class="exm-icon exm-icon-sm" />
               <span>暂未开放</span>
             </button>
 
             <button
               v-else-if="exam.status === 'completed'"
               type="button"
-              class="exm-btn exm-btn--disabled"
+              class="exm-btn exm-btn-disabled"
               disabled
             >
-              <Award class="exm-icon exm-icon--sm" />
+              <Award class="exm-icon exm-icon-sm" />
               <span>已完成</span>
             </button>
 
             <button
               v-else
               type="button"
-              class="exm-btn exm-btn--disabled"
+              class="exm-btn exm-btn-disabled"
               disabled
             >
-              <Clock class="exm-icon exm-icon--sm" />
+              <Clock class="exm-icon exm-icon-sm" />
               <span>暂不可考</span>
             </button>
           </div>
@@ -187,43 +186,42 @@
     </section>
 
     <section class="exm-section exm-history">
-      <div class="exm-section__head">
-        <div class="exm-section__title">
-          <span class="exm-section__bar" />
+      <div class="exm-section-head">
+        <div class="exm-section-title">
           <h2>历史成绩</h2>
-          <span class="exm-section__hint">含待人工评分记录；主观题评分后显示最终成绩</span>
+          <span class="exm-section-hint">含待人工评分记录；主观题评分后显示最终成绩</span>
         </div>
       </div>
 
-      <div v-if="pastExams.length" class="exm-history__list" v-reveal-rows>
+      <div v-if="pastExams.length" class="exm-history-list" v-reveal-rows>
         <article
           v-for="record in pastExams"
           :id="`past-exam-${record.attemptId}`"
           :key="record.attemptId"
-          class="exm-history__row"
-          :class="{ 'exm-history__row--search-target': searchTargetId === `past-exam-${record.attemptId}` }"
+          class="exm-history-row"
+          :class="{ 'exm-history-row-search-target': searchTargetId === `past-exam-${record.attemptId}` }"
         >
-          <div class="exm-history__main">
-            <div class="exm-history__title">{{ record.title }}</div>
-            <div class="exm-history__meta">
+          <div class="exm-history-main">
+            <div class="exm-history-title">{{ record.title }}</div>
+            <div class="exm-history-meta">
               第 {{ record.attemptNo || 1 }} 次 · {{ record.completionDate }}
               <template v-if="record.questionCount"> · 已答 {{ record.answeredCount }}/{{ record.questionCount }} 题</template>
             </div>
           </div>
-          <span class="exm-history__status" :class="`exm-history__status--${record.status}`">
+          <span class="exm-history-status" :class="`exm-history-status-${record.status}`">
             {{ record.statusLabel }}
           </span>
-          <div class="exm-history__score">
+          <div class="exm-history-score">
             <strong>{{ record.pendingReview ? '待评分' : record.score }}</strong>
             <span>/ {{ record.totalScore }} 分</span>
           </div>
-          <button type="button" class="exm-btn exm-btn--ghost" @click="openResult(record)">
-            <Eye class="exm-icon exm-icon--sm" />
+          <button type="button" class="exm-btn exm-btn-ghost" @click="openResult(record)">
+            <Eye class="exm-icon exm-icon-sm" />
             <span>查看详情</span>
           </button>
         </article>
       </div>
-      <div v-else class="exm-history__empty">暂无考试记录</div>
+      <div v-else class="exm-history-empty">暂无考试记录</div>
     </section>
   </div>
 </template>
@@ -370,9 +368,9 @@ watch(
   height: 20px;
   flex-shrink: 0;
 }
-.exm-icon--sm { width: 16px; height: 16px; }
-.exm-icon--xs { width: 14px; height: 14px; }
-.exm-icon--fill { fill: currentColor; }
+.exm-icon-sm { width: 16px; height: 16px; }
+.exm-icon-xs { width: 14px; height: 14px; }
+.exm-icon-fill { fill: currentColor; }
 
 .exm-metrics {
   display: grid;
@@ -396,31 +394,31 @@ watch(
   background: var(--app-surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.exm-metric__label {
+.exm-metric-label {
   font-size: 12px;
   color: var(--c-muted);
 }
-.exm-metric__value {
+.exm-metric-value {
   margin: 4px 0;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 24px;
   font-weight: 700;
   color: var(--c-text);
 }
-.exm-metric__value--purple { color: var(--c-purple); }
-.exm-metric__note {
+.exm-metric-value-purple { color: var(--c-purple); }
+.exm-metric-note {
   font-family: inherit;
   font-size: 12px;
   font-weight: 400;
   color: var(--c-muted);
 }
-.exm-metric__note--blue { color: var(--c-blue); }
-.exm-metric__note--green { color: var(--c-green); }
-.exm-metric__foot {
+.exm-metric-note-blue { color: var(--c-blue); }
+.exm-metric-note-green { color: var(--c-green); }
+.exm-metric-foot {
   font-size: 10px;
   color: var(--c-faint);
 }
-.exm-metric__icon {
+.exm-metric-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -431,44 +429,38 @@ watch(
   background: var(--c-blue-bg);
   color: var(--c-blue);
 }
-.exm-metric__icon--purple { color: var(--c-purple); }
+.exm-metric-icon-purple { color: var(--c-purple); }
 
 .exm-section {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.exm-section__head {
+.exm-section-head {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 @media (min-width: 640px) {
-  .exm-section__head {
+  .exm-section-head {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
 }
-.exm-section__title {
+.exm-section-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
-.exm-section__bar {
-  width: 6px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--c-sky);
-}
-.exm-section__title h2 {
+.exm-section-title h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-16);
+  font-weight: 600;
   color: var(--c-text);
 }
-.exm-section__hint {
+.exm-section-hint {
   font-size: 12px;
   color: var(--c-muted);
 }
@@ -483,7 +475,7 @@ watch(
   background: var(--app-surface);
   font-size: 12px;
 }
-.exm-tabs__label {
+.exm-tabs-label {
   padding: 0 8px;
   color: var(--c-muted);
 }
@@ -521,7 +513,7 @@ watch(
   color: #b23b3b;
   font-size: 13px;
 }
-.exm-error__retry {
+.exm-error-retry {
   flex: none;
   padding: 6px 14px;
   border-radius: 8px;
@@ -532,7 +524,7 @@ watch(
   font-weight: 600;
   cursor: pointer;
 }
-.exm-error__retry:hover {
+.exm-error-retry:hover {
   background: rgba(226, 88, 88, 0.12);
 }
 .exm-card {
@@ -562,18 +554,18 @@ watch(
   border-color: var(--c-sky);
   background: var(--c-blue-bg);
 }
-.exm-card--search-target {
+.exm-card-search-target {
   border-color: var(--c-sky);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
 
-.exm-card__info {
+.exm-card-info {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 672px;
 }
-.exm-card__tags {
+.exm-card-tags {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -585,12 +577,12 @@ watch(
   font-size: 10px;
   font-weight: 600;
 }
-.exm-badge--live {
+.exm-badge-live {
   background: var(--c-blue-bg);
   color: var(--c-blue);
   font-weight: 700;
 }
-.exm-badge--wait {
+.exm-badge-wait {
   background: var(--c-border-soft);
   color: var(--c-muted);
 }
@@ -599,33 +591,33 @@ watch(
   50% { opacity: 0.55; }
 }
 
-.exm-card__title {
+.exm-card-title {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
   color: var(--c-text);
 }
-.exm-card__meta {
+.exm-card-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
   font-size: 12px;
   color: var(--c-muted);
 }
-.exm-card__meta strong {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+.exm-card-meta strong {
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--c-text-sub);
 }
 
-.exm-card__actions {
+.exm-card-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
 }
 @media (min-width: 640px) {
-  .exm-card__actions { align-items: flex-end; }
+  .exm-card-actions { align-items: flex-end; }
 }
 
 .exm-btn {
@@ -641,24 +633,24 @@ watch(
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
-.exm-btn--primary {
+.exm-btn-primary {
   background: var(--c-sky);
   color: var(--app-on-fill);
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
 }
-.exm-btn--primary:hover {
+.exm-btn-primary:hover {
   background: var(--c-sky-hover);
   transform: scale(1.02);
 }
-.exm-btn--soft {
+.exm-btn-soft {
   padding: 10px 20px;
   background: var(--c-sky);
   color: var(--app-on-fill);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
-.exm-btn--soft:hover { background: var(--c-sky-hover); }
-.exm-btn--disabled {
+.exm-btn-soft:hover { background: var(--c-sky-hover); }
+.exm-btn-disabled {
   padding: 10px 20px;
   border: 1px solid var(--c-border);
   background: var(--c-border-soft);
@@ -666,7 +658,7 @@ watch(
   font-weight: 600;
   cursor: not-allowed;
 }
-.exm-btn--close {
+.exm-btn-close {
   width: 100%;
   margin-top: 20px;
   padding: 8px 0;
@@ -674,25 +666,25 @@ watch(
   color: var(--app-on-accent-solid);
   font-weight: 600;
 }
-.exm-btn--close:hover { background: var(--c-sky-hover); }
-.exm-btn--ghost {
+.exm-btn-close:hover { background: var(--c-sky-hover); }
+.exm-btn-ghost {
   padding: 8px 16px;
   border: 1px solid var(--c-border);
   background: var(--app-surface);
   color: var(--c-blue);
   font-weight: 600;
 }
-.exm-btn--ghost:hover {
+.exm-btn-ghost:hover {
   border-color: var(--c-sky);
   background: var(--c-blue-bg);
 }
 
-.exm-history__list {
+.exm-history-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.exm-history__row {
+.exm-history-row {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -701,22 +693,22 @@ watch(
   border-radius: 12px;
   background: var(--app-surface);
 }
-.exm-history__row--search-target {
+.exm-history-row-search-target {
   border-color: var(--c-sky);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
 @media (min-width: 768px) {
-  .exm-history__row {
+  .exm-history-row {
     flex-direction: row;
     align-items: center;
     gap: 16px;
   }
 }
-.exm-history__main {
+.exm-history-main {
   flex: 1;
   min-width: 0;
 }
-.exm-history__title {
+.exm-history-title {
   font-size: 14px;
   font-weight: 700;
   color: var(--c-text);
@@ -724,12 +716,12 @@ watch(
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.exm-history__meta {
+.exm-history-meta {
   margin-top: 4px;
   font-size: 11px;
   color: var(--c-muted);
 }
-.exm-history__status {
+.exm-history-status {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 11px;
@@ -738,36 +730,36 @@ watch(
   background: var(--c-border-soft);
   color: var(--c-muted);
 }
-.exm-history__status--passed_perfect,
-.exm-history__status--passed_excellent,
-.exm-history__status--passed_qualified {
+.exm-history-status-passed_perfect,
+.exm-history-status-passed_excellent,
+.exm-history-status-passed_qualified {
   background: var(--app-emerald-soft);
   color: var(--app-emerald-fg);
 }
-.exm-history__status--pending_review {
+.exm-history-status-pending_review {
   background: var(--app-amber-50, var(--c-border-soft));
   color: var(--app-amber-strong, var(--c-muted));
 }
-.exm-history__status--failed {
+.exm-history-status-failed {
   background: var(--app-amber-50, var(--c-border-soft));
   color: var(--app-amber-fg, var(--c-muted));
 }
-.exm-history__score {
+.exm-history-score {
   display: flex;
   align-items: baseline;
   gap: 4px;
   min-width: 92px;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
-.exm-history__score strong {
+.exm-history-score strong {
   font-size: 20px;
   color: var(--c-text);
 }
-.exm-history__score span {
+.exm-history-score span {
   font-size: 11px;
   color: var(--c-muted);
 }
-.exm-history__empty {
+.exm-history-empty {
   padding: 32px;
   border: 1px dashed var(--c-border);
   border-radius: 12px;

@@ -1,72 +1,41 @@
 <template>
   <div class="home-page">
 
-    <section class="welcome-banner" v-reveal>
-      <div class="welcome-content">
-        <div class="welcome-tag">
-          <span class="welcome-tag-dot"></span>
-          <span>持续学习 · 稳步成长</span>
-        </div>
-        <h1 class="welcome-title">欢迎来到云舒艺境，{{ user?.name || '学员' }}</h1>
-        <p class="welcome-desc">
-          今天是 {{ todayLabel }}，永远相信美好的事情即将发生！
-        </p>
+    <section class="greeting">
+      <div class="greeting-main">
+        <h1 class="greeting-title">欢迎回来，{{ user?.name || '学员' }}</h1>
+        <p class="greeting-line">{{ greetingLine }}</p>
       </div>
     </section>
 
-    <section class="quick-actions" v-reveal-rows>
+    <nav class="quick-bar" aria-label="常用入口">
 
-      <button class="quick-card" @click="currentCourse ? $emit('open-course', currentCourse) : $emit('navigate', 'courses')">
-        <div class="quick-card-icon icon-blue">
-          <Play class="quick-icon" />
-        </div>
-        <div class="quick-card-text">
-          <div class="quick-card-title">{{ courseTitle }}</div>
-          <div class="quick-card-sub">{{ courseSub }}</div>
-        </div>
+      <button class="quick-item" @click="currentCourse ? $emit('open-course', currentCourse) : $emit('navigate', 'courses')">
+        <span class="quick-item-title">{{ courseTitle }}</span>
+        <span class="quick-item-sub">{{ courseSub }}</span>
       </button>
 
-      <button class="quick-card" @click="retryExamLoad(), $emit('navigate', 'exams')">
-        <div class="quick-card-icon icon-blue">
-          <FileCheck2 class="quick-icon" />
-        </div>
-        <div class="quick-card-text">
-          <div class="quick-card-title">在线考核测评</div>
-          <div class="quick-card-sub" :class="{ 'quick-card-sub--error': examLoadError }">{{ examSub }}</div>
-        </div>
+      <button class="quick-item" @click="retryExamLoad(), $emit('navigate', 'exams')">
+        <span class="quick-item-title">在线考核</span>
+        <span class="quick-item-sub" :class="{ 'quick-item-sub-error': examLoadError }">{{ examSub }}</span>
       </button>
 
-      <button class="quick-card" @click="$emit('navigate', 'attendance')">
-        <div class="quick-card-icon icon-green">
-          <CalendarClock class="quick-icon" />
-        </div>
-        <div class="quick-card-text">
-          <div class="quick-card-title">考勤与培训假</div>
-          <div class="quick-card-sub">{{ attendanceSub }}</div>
-        </div>
+      <button class="quick-item" @click="$emit('navigate', 'attendance')">
+        <span class="quick-item-title">考勤与培训假</span>
+        <span class="quick-item-sub">{{ attendanceSub }}</span>
       </button>
 
-      <button class="quick-card" @click="retryCertificateLoad(), $emit('navigate', 'certificates')">
-        <div class="quick-card-icon icon-purple">
-          <Award class="quick-icon" />
-        </div>
-        <div class="quick-card-text">
-          <div class="quick-card-title">荣誉资质证书</div>
-          <div class="quick-card-sub" :class="{ 'quick-card-sub--error': certificateLoadError }">{{ certificateSub }}</div>
-        </div>
+      <button class="quick-item" @click="retryCertificateLoad(), $emit('navigate', 'certificates')">
+        <span class="quick-item-title">证书</span>
+        <span class="quick-item-sub" :class="{ 'quick-item-sub-error': certificateLoadError }">{{ certificateSub }}</span>
       </button>
 
-      <button class="quick-card quick-card-last" @click="$emit('navigate', 'messages')">
-        <div class="quick-card-icon icon-red">
-          <Bell class="quick-icon" />
-        </div>
-        <div class="quick-card-text">
-          <div class="quick-card-title">通知与待办</div>
-          <div class="quick-card-sub">{{ messageSub }}</div>
-        </div>
+      <button class="quick-item" @click="$emit('navigate', 'messages')">
+        <span class="quick-item-title">通知</span>
+        <span class="quick-item-sub">{{ messageSub }}</span>
       </button>
 
-    </section>
+    </nav>
 
     <div class="main-grid">
 
@@ -75,7 +44,6 @@
         <section class="section-block" v-reveal>
           <div class="section-header">
             <div class="section-header-left">
-              <span class="section-bar"></span>
               <h2 class="section-title">正在学习的课程</h2>
             </div>
             <button class="section-link" @click="$emit('navigate', 'courses')">全部学习档案 &gt;</button>
@@ -133,7 +101,6 @@
         <section class="section-block" v-reveal>
           <div class="section-header section-header-wrap">
             <div class="section-header-left">
-              <span class="section-bar"></span>
               <h2 class="section-title">新员工入职手册</h2>
             </div>
             <p class="guide-subtitle">从熟悉平台开始，轻松开启新旅程</p>
@@ -268,13 +235,6 @@
 
         <section class="focus-corner" v-reveal="{ delay: 140 }" aria-label="学习陪伴角">
 
-          <span class="float-deco float-deco--1">✦</span>
-          <span class="float-deco float-deco--2">✧</span>
-
-          <transition name="badge-pop">
-            <span v-if="orbTaps > 0" :key="orbTaps" class="tap-badge">已互动 {{ orbTaps }} 次</span>
-          </transition>
-
           <div
             class="mascot-stage"
             @mouseenter="handleCatEnter($event)"
@@ -282,18 +242,11 @@
             @mouseleave="handleCatTiltReset($event)"
           >
 
-            <span
-              v-for="p in particles"
-              :key="p.id"
-              class="spark-particle"
-              :style="{ '--px': p.x + 'px', '--py': p.y + 'px', '--dx': p.dx + 'px', '--dy': p.dy + 'px', '--pc': p.color }"
-            >{{ p.icon }}</span>
-
             <button
               class="mascot-btn"
               :class="{ 'is-pulse': orbPulse, 'is-happy': mascotHappy }"
               type="button"
-              :aria-label="`点击和守护兽互动，当前第 ${quoteIndex + 1} 句励志语`"
+              :aria-label="`换一句，当前第 ${quoteIndex + 1} 句`"
               @click="changeQuote"
             >
 
@@ -318,7 +271,7 @@
                 </div>
                 <div class="bubble-body">
                   <span class="bubble-name">狐小d</span>
-                  <p class="bubble-text">{{ typedText }}<span v-if="isTyping" class="typing-caret"></span></p>
+                  <p class="bubble-text">{{ quotes[quoteIndex] }}</p>
                 </div>
               </div>
             </transition>
@@ -536,18 +489,10 @@ const quotes = [
 const quoteIndex = ref(0);
 const orbPulse = ref(false);
 const mascotHappy = ref(false);
-const orbTaps = ref(0);
 const blinking = ref(false);
-const typedText = ref('');
-const isTyping = ref(false);
-const particles = ref([]);
-const PARTICLE_ICONS = ['✦', '✧'];
-const PARTICLE_COLORS = ['#f5b642', '#7ec8f2'];
 let orbPulseTimer = null;
 let happyTimer = null;
 let blinkTimer = null;
-let typeTimer = null;
-let particleId = 0;
 
 const scheduleBlink = () => {
   const delay = 2600 + Math.random() * 3200;
@@ -558,47 +503,6 @@ const scheduleBlink = () => {
   }, delay);
 };
 
-const burstParticles = () => {
-  const created = Array.from({ length: 10 }, () => {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 60 + Math.random() * 90;
-    return {
-      id: ++particleId,
-      x: 90 + (Math.random() - 0.5) * 60,
-      y: 120 + (Math.random() - 0.5) * 60,
-      dx: Math.cos(angle) * dist,
-      dy: Math.sin(angle) * dist - 40,
-      icon: PARTICLE_ICONS[Math.floor(Math.random() * PARTICLE_ICONS.length)],
-      color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-    };
-  });
-  particles.value.push(...created);
-  setTimeout(() => {
-    const ids = new Set(created.map((p) => p.id));
-    particles.value = particles.value.filter((p) => !ids.has(p.id));
-  }, 900);
-};
-
-const typeQuote = (text) => {
-  if (typeTimer) clearInterval(typeTimer);
-
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    typedText.value = text;
-    isTyping.value = false;
-    return;
-  }
-  typedText.value = '';
-  isTyping.value = true;
-  let i = 0;
-  typeTimer = setInterval(() => {
-    typedText.value = text.slice(0, ++i);
-    if (i >= text.length) {
-      clearInterval(typeTimer);
-      isTyping.value = false;
-    }
-  }, 70);
-};
-
 const changeQuote = () => {
 
   let next = quoteIndex.value;
@@ -606,8 +510,6 @@ const changeQuote = () => {
     next = Math.floor(Math.random() * quotes.length);
   }
   quoteIndex.value = next;
-  orbTaps.value += 1;
-  typeQuote(quotes[next]);
 
   orbPulse.value = false;
   requestAnimationFrame(() => {
@@ -622,14 +524,12 @@ const changeQuote = () => {
     if (happyTimer) clearTimeout(happyTimer);
     happyTimer = setTimeout(() => { mascotHappy.value = false; }, 700);
   });
-  burstParticles();
 };
 
 onUnmounted(() => {
   clearTimeout(orbPulseTimer);
   clearTimeout(happyTimer);
   clearTimeout(blinkTimer);
-  clearInterval(typeTimer);
 });
 
 const personalCourses = computed(() => learnerStore.courses
@@ -718,13 +618,22 @@ const retryCertificateLoad = () => {
 
 onMounted(async () => {
   scheduleBlink();
-  typeQuote(quotes[0]);
   await Promise.all([loadExamAssignments(), loadCertificates()]);
 });
 
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead).length);
 const messageSub = computed(() =>
   unreadCount.value ? `${unreadCount.value} 条未读消息` : '暂无未读消息');
+
+const learningCount = computed(() => learnerStore.courses
+  .filter((course) => Number(course.progress) > 0 || course.status === 'studying').length);
+
+const greetingLine = computed(() => {
+  const parts = [`今天是${todayLabel}`];
+  if (learningCount.value) parts.push(`在学 ${learningCount.value} 门课`);
+  if (unreadCount.value) parts.push(`${unreadCount.value} 条通知未读`);
+  return `${parts.join('，')}。`;
+});
 
 const announcementDate = (item) => {
   const value = item?.publishAt || item?.createdAt;
@@ -793,216 +702,80 @@ watch(
   padding-bottom: 3rem;
 }
 
-.welcome-banner {
-  border-radius: 1rem;
-  border: 1px solid var(--app-accent-soft);
-  background: linear-gradient(135deg, var(--app-accent-soft) 0%, var(--app-page-bg) 50%, var(--app-surface) 100%);
-  padding: 2rem 1.25rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-@media (min-width: 768px) {
-  .welcome-banner { padding: 2.5rem 2.5rem; }
-}
-.welcome-content {
-  max-width: 48rem;
-  margin-left: auto;
-  margin-right: auto;
+.greeting {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  text-align: center;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--app-border);
 }
-
-.welcome-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: var(--app-wash-strong);
-  border: 1px solid rgba(131, 201, 244, 0.4);
-  color: var(--app-accent-deep);
-  font-size: 0.75rem;
+.greeting-main { min-width: 0; }
+.greeting-title {
+  font-size: var(--fs-24);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  align-self: center;
-  animation: welcome-text-in 360ms ease-out both;
+  line-height: 1.3;
+  color: var(--app-heading);
 }
-.welcome-tag-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--app-accent);
-  flex-shrink: 0;
-}
-.welcome-title {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--app-text);
-  letter-spacing: -0.025em;
-  line-height: 1.25;
-  animation: welcome-text-in 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@media (min-width: 640px) {
-  .welcome-title { font-size: 1.875rem; }
-}
-@media (min-width: 768px) {
-  .welcome-title { font-size: 2.25rem; }
-}
-.welcome-desc {
-  max-width: 42rem;
-  margin-left: auto;
-  margin-right: auto;
-  font-size: 0.75rem;
+.greeting-line {
+  margin-top: .4rem;
+  font-size: var(--fs-13);
   color: var(--app-text-4);
-  line-height: 1.625;
-  animation: welcome-text-in 380ms ease-out both;
-}
-@media (min-width: 640px) {
-  .welcome-desc { font-size: 0.875rem; }
 }
 
-.quick-actions {
+/* 一行入口，靠竖线分栏，不做五张同款卡片 */
+.quick-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-@media (min-width: 640px) {
-  .quick-actions { grid-template-columns: repeat(5, 1fr); }
-}
-.quick-card {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem;
-  background: var(--app-surface);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--app-border);
-  border-radius: 0.75rem;
-  cursor: pointer;
-  text-align: left;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s, box-shadow 0.25s;
+  border-radius: var(--r-md);
+  background: var(--app-surface);
+  overflow: hidden;
 }
-.quick-card:hover {
-  transform: translateY(-6px);
-  border-color: var(--app-accent);
-  box-shadow: 0 12px 24px rgba(0, 82, 118, 0.16), 0 4px 8px rgba(0, 0, 0, 0.06);
-}
-.quick-card:active {
-  transform: translateY(-2px);
-  transition-duration: 0.1s;
-}
-.quick-card-last {
-  grid-column: span 2;
-}
-@media (min-width: 640px) {
-  .quick-card-last { grid-column: span 1; }
+@media (min-width: 768px) {
+  .quick-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
-  .quick-actions { grid-template-columns: minmax(0, 1fr); }
-  .quick-card-last { grid-column: auto; }
+  .quick-bar { grid-template-columns: minmax(0, 1fr); }
 }
 
-.quick-card-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
+.quick-item {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.2s;
+  flex-direction: column;
+  gap: .2rem;
+  padding: .85rem 1rem;
+  border: 0;
+  border-left: 1px solid var(--app-border-soft);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s;
 }
-.quick-card:hover .quick-card-icon {
-  transform: scale(1.12) translateY(-1px);
+.quick-item:nth-child(odd) { border-left: 0; }
+@media (min-width: 768px) {
+  .quick-item,
+  .quick-item:nth-child(odd) { border-left: 1px solid var(--app-border-soft); }
+  .quick-item:first-child { border-left: 0; }
 }
-.quick-icon {
-  width: 1.25rem;
-  height: 1.25rem;
+.quick-item:hover { background: var(--app-surface-2); }
+.quick-item:focus-visible {
+  outline: 2px solid var(--app-accent-strong);
+  outline-offset: -2px;
 }
-.icon-blue   { background: var(--app-accent-soft); color: var(--app-accent-deep); }
-.icon-green  { background: var(--app-green-50); color: var(--app-green-600); }
-.icon-purple { background: var(--app-accent-soft); color: var(--app-violet-fg); }
-.icon-red    { background: var(--app-rose-100); color: var(--app-rose-600); }
-
-.quick-card-text { min-width: 0; }
-.quick-card-title {
-  font-size: 0.75rem;
-  font-weight: 700;
+.quick-item-title {
+  font-size: var(--fs-13);
+  font-weight: 600;
   color: var(--app-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.2s;
 }
-.quick-card:hover .quick-card-title {
-  color: var(--app-accent-deep);
-}
-.quick-card-sub {
-  font-size: 0.625rem;
+.quick-item-sub {
+  font-size: var(--fs-12);
   color: var(--app-text-4);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* 加载失败时用警示色提示"点一下能重试"，别让卡片一直停在"加载中…" */
-.quick-card-sub--error {
-  color: var(--app-danger, #d9534f);
-}
+.quick-item-sub-error { color: var(--app-rose-fg); }
 
-.main-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-}
-@media (min-width: 1024px) {
-  .main-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-  .main-left  { grid-column: span 8; }
-  .main-right { grid-column: span 4; }
-}
-.main-left {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-.main-right {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.section-block {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.section-header-wrap {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-@media (min-width: 640px) {
-  .section-header-wrap { flex-wrap: nowrap; }
-}
-.section-header-left {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.section-bar {
-  width: 0.25rem;
-  height: 1rem;
-  border-radius: 999px;
-  background: var(--app-accent);
-  flex-shrink: 0;
-}
 .section-title {
   font-size: 1rem;
   font-weight: 700;
@@ -1624,40 +1397,6 @@ watch(
     linear-gradient(145deg, var(--app-surface), var(--app-surface-2));
 }
 
-.float-deco {
-  position: absolute;
-  color: var(--app-accent);
-  opacity: 0.45;
-  pointer-events: none;
-  font-size: 1rem;
-  animation: float-deco 5s ease-in-out infinite;
-}
-.float-deco--1 { top: 18%; left: 14%; font-size: 1.1rem; animation-delay: 0s; }
-.float-deco--2 { top: 32%; right: 16%; color: #f5b642; animation-delay: 1.4s; }
-@keyframes float-deco {
-  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.3; }
-  50% { transform: translateY(-14px) rotate(45deg); opacity: 0.7; }
-}
-
-.tap-badge {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.85rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  background: var(--app-accent);
-  color: var(--app-on-accent-fill);
-  font-size: 0.68rem;
-  font-weight: 600;
-  box-shadow: 0 2px 8px var(--app-accent-a20);
-}
-.badge-pop-enter-active { animation: badge-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
-@keyframes badge-pop {
-  0% { transform: scale(0.4); opacity: 0; }
-  60% { transform: scale(1.12); }
-  100% { transform: scale(1); opacity: 1; }
-}
-
 .mascot-stage {
   position: relative;
   perspective: 620px;
@@ -1747,21 +1486,6 @@ watch(
 .mascot-blink::before { left: 14px; }
 .mascot-blink::after { right: 14px; }
 
-.spark-particle {
-  position: absolute;
-  left: var(--px);
-  top: var(--py);
-  z-index: 3;
-  font-size: 1rem;
-  color: var(--pc);
-  pointer-events: none;
-  animation: spark-fly 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes spark-fly {
-  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(180deg); opacity: 0; }
-}
-
 .chat-bubble-wrap {
   width: 100%;
   display: flex;
@@ -1832,17 +1556,6 @@ watch(
   min-width: 13.5em;
   letter-spacing: 0.01em;
 }
-.typing-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  border-radius: 2px;
-  background: var(--app-accent);
-  animation: caret-blink 0.7s steps(1) infinite;
-}
-@keyframes caret-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
 .bubble-pop-enter-active { animation: bubble-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .bubble-pop-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
 .bubble-pop-enter-from { opacity: 0; transform: translateY(12px) scale(0.92); }
@@ -1859,10 +1572,8 @@ watch(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mascot-btn, .mascot-img, .mascot-halo, .float-deco { animation: none !important; transition: none !important; }
+  .mascot-btn, .mascot-img, .mascot-halo { animation: none !important; transition: none !important; }
   .mascot-btn.is-pulse, .mascot-btn.is-happy .mascot-img { animation: none !important; }
-  .spark-particle { display: none; }
-  .typing-caret { display: none; }
 }
 .side-panel-header {
   display: flex;
@@ -1891,7 +1602,7 @@ watch(
   border-radius: 999px;
   background: var(--app-surface-3);
   color: var(--app-text-4);
-  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .announcement-list {
@@ -1964,16 +1675,6 @@ watch(
   color: var(--app-text-5);
 }
 
-@keyframes welcome-text-in {
-  from {
-    opacity: 0.65;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @keyframes card-reveal {
   from {
     opacity: 0.65;

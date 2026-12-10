@@ -73,13 +73,13 @@
             <td class="cell-muted eval-col-time">{{ row.createdAt }}</td>
             <td class="ops eval-col-ops">
               <div class="row-actions">
-                <button class="icon-btn icon-btn--danger" title="删除评价" type="button" @click.stop="askRemove(row)">
+                <button class="icon-btn icon-btn-danger" title="删除评价" type="button" @click.stop="askRemove(row)">
                   <Trash2 class="btn-icon" />
                 </button>
               </div>
             </td>
           </tr>
-          <tr v-for="n in fillerRows" :key="`filler-${n}`" class="eval-row--filler" aria-hidden="true">
+          <tr v-for="n in fillerRows" :key="`filler-${n}`" class="eval-row-filler" aria-hidden="true">
             <td colspan="6" class="eval-filler"></td>
           </tr>
           <tr v-if="!pagedRows.length">
@@ -154,7 +154,7 @@
                   v-for="n in 5"
                   :key="n"
                   class="detail-star"
-                  :class="{ 'detail-star--on': n <= detail.rating }"
+                  :class="{ 'detail-star-on': n <= detail.rating }"
                 />
               </span>
             </div>
@@ -179,11 +179,11 @@
             <div class="detail-block">
               <span class="detail-label">改进建议</span>
               <p v-if="detail.suggestion" class="detail-text">{{ detail.suggestion }}</p>
-              <p v-else class="detail-text detail-text--empty">学员未填写改进建议</p>
+              <p v-else class="detail-text detail-text-empty">学员未填写改进建议</p>
             </div>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost eval-detail-delete" @click="removeFromDetail">删除评价</button>
-              <button type="button" class="btn btn--primary" @click="closeDetail">关闭</button>
+              <button type="button" class="btn btn-ghost eval-detail-delete" @click="removeFromDetail">删除评价</button>
+              <button type="button" class="btn btn-primary" @click="closeDetail">关闭</button>
             </div>
           </div>
         </div>
@@ -471,8 +471,8 @@ onMounted(() => {
 .eval-table { table-layout: fixed; width: 100%; flex: 0 0 auto; }
 .eval-table tbody td { height: 84px; vertical-align: middle; }
 .eval-table tbody .empty-cell { height: 336px; }
-#app .eval-table tbody .eval-row--filler { cursor: default; }
-.eval-table tbody .eval-row--filler:hover td { background: transparent; }
+#app .eval-table tbody .eval-row-filler { cursor: default; }
+.eval-table tbody .eval-row-filler:hover td { background: transparent; }
 .eval-filler { padding: 0; }
 .eval-col-user { width: 208px; }
 .eval-col-course { width: 296px; }
@@ -675,8 +675,8 @@ onMounted(() => {
 .detail-name { font-size: 14px; font-weight: 700; color: var(--app-heading); }
 .detail-stars { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
 .detail-star { width: 17px; height: 17px; color: var(--app-border); }
-.detail-star--on { color: var(--app-brand); }
-.detail-star--on svg { fill: currentColor; }
+.detail-star-on { color: var(--app-brand); }
+.detail-star-on svg { fill: currentColor; }
 .detail-grid {
   display: grid;
   gap: 8px;
@@ -707,7 +707,7 @@ onMounted(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.detail-text--empty { color: var(--app-text-5); }
+.detail-text-empty { color: var(--app-text-5); }
 .eval-detail-delete { color: var(--app-rose-fg); border-color: var(--app-rose-line); }
 .eval-detail-delete:hover { background: var(--app-rose-bg); color: var(--app-rose-fg); }
 

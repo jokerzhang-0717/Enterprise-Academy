@@ -13,11 +13,11 @@
 
     <div class="overview-strip">
       <div class="overview-item">
-        <span class="overview-value overview-value--green">{{ normalCount }}</span>
+        <span class="overview-value overview-value-green">{{ normalCount }}</span>
         <span class="overview-label">正常签到</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--red">{{ missingCount }}</span>
+        <span class="overview-value overview-value-red">{{ missingCount }}</span>
         <span class="overview-label">未签到</span>
       </div>
       <div class="overview-item">
@@ -73,7 +73,7 @@
       </label>
       <button
         type="button"
-        class="btn btn--primary btn--small export-btn"
+        class="btn btn-primary btn-small export-btn"
         :disabled="exporting"
         @click="exportMonth"
       >
@@ -119,7 +119,7 @@
             <td class="mono-cell">{{ record.checkInTime }}</td>
             <td class="mono-cell">{{ record.checkOutTime }}</td>
             <td>
-              <span class="status-pill" :class="`status-pill--${record.status}`">
+              <span class="status-pill" :class="`status-pill-${record.status}`">
                 {{ statusLabel(record.status) }}
               </span>
             </td>
@@ -175,14 +175,14 @@
           aria-modal="true"
           aria-labelledby="edit-checkin-title"
         >
-          <header class="edit-modal__head">
+          <header class="edit-modal-head">
             <div>
-              <h2 id="edit-checkin-title" class="edit-modal__title">修改签到记录</h2>
-              <p class="edit-modal__subtitle">{{ editingRecord.name }} · {{ editingRecord.employeeId }}</p>
+              <h2 id="edit-checkin-title" class="edit-modal-title">修改签到记录</h2>
+              <p class="edit-modal-subtitle">{{ editingRecord.name }} · {{ editingRecord.employeeId }}</p>
             </div>
             <button
               type="button"
-              class="edit-modal__close"
+              class="edit-modal-close"
               aria-label="关闭"
               :disabled="savingRecord"
               @click="closeEdit"
@@ -213,12 +213,12 @@
               <span>签退时间</span>
               <input v-model="editForm.checkOutTime" type="time" step="1" />
             </label>
-            <p class="edit-form__hint">签到或签退时间留空时，将清除对应时间。</p>
-            <footer class="edit-modal__actions">
-              <button type="button" class="edit-btn edit-btn--secondary" :disabled="savingRecord" @click="closeEdit">
+            <p class="edit-form-hint">签到或签退时间留空时，将清除对应时间。</p>
+            <footer class="edit-modal-actions">
+              <button type="button" class="edit-btn edit-btn-secondary" :disabled="savingRecord" @click="closeEdit">
                 取消
               </button>
-              <button type="submit" class="edit-btn edit-btn--primary" :disabled="savingRecord">
+              <button type="submit" class="edit-btn edit-btn-primary" :disabled="savingRecord">
                 {{ savingRecord ? '正在保存…' : '保存修改' }}
               </button>
             </footer>
@@ -531,9 +531,9 @@ const saveRecord = async () => {
 }
 
 
-.overview-value--green { color: var(--app-emerald-fg); }
-.overview-value--gold  { color: var(--app-amber-fg); }
-.overview-value--red   { color: var(--app-rose-fg); }
+.overview-value-green { color: var(--app-emerald-fg); }
+.overview-value-gold  { color: var(--app-amber-fg); }
+.overview-value-red   { color: var(--app-rose-fg); }
 
 
 .filter-toolbar {
@@ -626,10 +626,10 @@ const saveRecord = async () => {
   font-size: 11px;
   color: var(--app-text-5);
   white-space: nowrap;
-}.status-pill--normal  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--late    { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.status-pill--early   { color: var(--app-amber-fg); background: var(--app-amber-bg); }
-.status-pill--missing { color: var(--app-rose-fg); background: var(--app-rose-bg); }
+}.status-pill-normal  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-late    { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.status-pill-early   { color: var(--app-amber-fg); background: var(--app-amber-bg); }
+.status-pill-missing { color: var(--app-rose-fg); background: var(--app-rose-bg); }
 
 .row-action-cell { white-space: nowrap; }
 .edit-record-btn {
@@ -671,7 +671,7 @@ const saveRecord = async () => {
   background: var(--app-surface);
   box-shadow: 0 24px 60px rgb(15 30 51 / 24%);
 }
-.edit-modal__head {
+.edit-modal-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -679,18 +679,18 @@ const saveRecord = async () => {
   padding: 18px 20px;
   border-bottom: 1px solid var(--app-border-soft);
 }
-.edit-modal__title {
+.edit-modal-title {
   margin: 0;
   color: var(--app-heading);
   font-size: 16px;
   font-weight: 700;
 }
-.edit-modal__subtitle {
+.edit-modal-subtitle {
   margin: 5px 0 0;
   color: var(--app-text-4);
   font-size: 12px;
 }
-.edit-modal__close {
+.edit-modal-close {
   display: grid;
   width: 30px;
   height: 30px;
@@ -701,9 +701,9 @@ const saveRecord = async () => {
   background: transparent;
   cursor: pointer;
 }
-.edit-modal__close:hover { color: var(--app-heading); background: var(--app-surface-2); }
-.edit-modal__close:disabled { cursor: wait; opacity: 0.6; }
-.edit-modal__close svg { width: 16px; height: 16px; }
+.edit-modal-close:hover { color: var(--app-heading); background: var(--app-surface-2); }
+.edit-modal-close:disabled { cursor: wait; opacity: 0.6; }
+.edit-modal-close svg { width: 16px; height: 16px; }
 .edit-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -739,14 +739,14 @@ const saveRecord = async () => {
   border-color: var(--app-accent-strong);
   box-shadow: 0 0 0 3px var(--app-accent-a12);
 }
-.edit-form__hint,
-.edit-modal__actions { grid-column: 1 / -1; }
-.edit-form__hint {
+.edit-form-hint,
+.edit-modal-actions { grid-column: 1 / -1; }
+.edit-form-hint {
   margin: -4px 0 0;
   color: var(--app-text-5);
   font-size: 11px;
 }
-.edit-modal__actions {
+.edit-modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -764,18 +764,18 @@ const saveRecord = async () => {
   cursor: pointer;
 }
 .edit-btn:disabled { cursor: wait; opacity: 0.6; }
-.edit-btn--secondary {
+.edit-btn-secondary {
   border-color: var(--app-border);
   color: var(--app-text-3);
   background: var(--app-surface);
 }
-.edit-btn--primary { color: var(--app-on-accent-solid); background: var(--app-accent); }
-.edit-btn--primary:hover { background: var(--app-btn-primary-hover); }
+.edit-btn-primary { color: var(--app-on-accent-solid); background: var(--app-accent); }
+.edit-btn-primary:hover { background: var(--app-btn-primary-hover); }
 
 @media (max-width: 640px) {
   .overview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .edit-form { grid-template-columns: 1fr; }
-  .edit-form__hint, .edit-modal__actions { grid-column: 1; }
+  .edit-form-hint, .edit-modal-actions { grid-column: 1; }
 }
 
 @media (max-width: 900px) {

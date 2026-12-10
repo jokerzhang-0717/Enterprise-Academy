@@ -1,17 +1,17 @@
 <template>
-  <div class="profile-page" :class="user?.role === 'admin' ? 'profile-page--admin' : 'profile-page--user'">
+  <div class="profile-page" :class="user?.role === 'admin' ? 'profile-page-admin' : 'profile-page-user'">
 
     <header class="profile-crumb">
-      <span class="profile-crumb__item">{{ user?.role === 'admin' ? '管理控制台' : '企业赋能平台' }}</span>
-      <span class="profile-crumb__sep">/</span>
-      <span class="profile-crumb__item is-current">{{ user?.role === 'admin' ? '管理员个人信息' : '个人中心' }}</span>
+      <span class="profile-crumb-item">{{ user?.role === 'admin' ? '管理控制台' : '企业赋能平台' }}</span>
+      <span class="profile-crumb-sep">/</span>
+      <span class="profile-crumb-item is-current">{{ user?.role === 'admin' ? '管理员个人信息' : '个人中心' }}</span>
     </header>
 
     <section class="profile-hero">
       <div class="profile-orb profile-orb-one" />
       <div class="profile-orb profile-orb-two" />
 
-      <div class="profile-hero__inner">
+      <div class="profile-hero-inner">
 
         <button
           type="button"
@@ -20,34 +20,33 @@
           :disabled="uploadingAvatar || savingProfile"
           @click="avatarInput?.click()"
         >
-          <img v-if="form.avatarUrl" :src="form.avatarUrl" alt="个人头像" class="profile-avatar__img" />
-          <span v-else class="profile-avatar__letter">{{ user.name?.charAt(0) || '用' }}</span>
+          <img :src="form.avatarUrl || defaultAvatar" alt="个人头像" class="profile-avatar-img" />
         </button>
 
-        <div class="profile-hero__info">
-          <p class="profile-hero__label">{{ user?.role === 'admin' ? '管理员资料' : '个人档案' }}</p>
-          <h2 class="profile-hero__name">{{ user.name }}</h2>
-          <p class="profile-hero__dept">{{ user.department }}</p>
-          <div class="profile-hero__tags">
-            <span v-if="user.employeeId" class="profile-hero__tag">工号 {{ user.employeeId }}</span>
-            <span v-if="user.title" class="profile-hero__tag">职位名称：{{ user.title }}</span>
+        <div class="profile-hero-info">
+          <p class="profile-hero-label">{{ user?.role === 'admin' ? '管理员资料' : '个人档案' }}</p>
+          <h2 class="profile-hero-name">{{ user.name }}</h2>
+          <p class="profile-hero-dept">{{ user.department }}</p>
+          <div class="profile-hero-tags">
+            <span v-if="user.employeeId" class="profile-hero-tag">工号 {{ user.employeeId }}</span>
+            <span v-if="user.title" class="profile-hero-tag">职位名称：{{ user.title }}</span>
           </div>
         </div>
 
-        <div class="profile-hero__stats" v-if="user?.role === 'admin'">
+        <div class="profile-hero-stats" v-if="user?.role === 'admin'">
           <div class="profile-stat">
-            <p class="profile-stat__label">管理权限</p>
-            <p class="profile-stat__value">超级管理</p>
+            <p class="profile-stat-label">管理权限</p>
+            <p class="profile-stat-value">超级管理</p>
           </div>
           <div class="profile-stat">
-            <p class="profile-stat__label">系统权限</p>
-            <p class="profile-stat__value">全量可用</p>
+            <p class="profile-stat-label">系统权限</p>
+            <p class="profile-stat-value">全量可用</p>
           </div>
         </div>
-        <div class="profile-hero__stats profile-hero__stats--single" v-else>
+        <div class="profile-hero-stats profile-hero-stats-single" v-else>
           <div class="profile-stat">
-            <p class="profile-stat__label">累计学时</p>
-            <p class="profile-stat__value"><span v-count-up="user.learningHours ?? 0"></span><span class="profile-stat__unit">小时</span></p>
+            <p class="profile-stat-label">累计学时</p>
+            <p class="profile-stat-value"><span v-count-up="user.learningHours ?? 0"></span><span class="profile-stat-unit">小时</span></p>
           </div>
         </div>
       </div>
@@ -56,33 +55,33 @@
     <form class="profile-card" @submit.prevent="saveProfile">
 
       <input ref="avatarInput" type="file" accept="image/*" class="profile-hidden" @change="handleAvatarChange" />
-      <p v-if="avatarError" role="alert" class="profile-alert profile-alert--error">{{ avatarError }}</p>
+      <p v-if="avatarError" role="alert" class="profile-alert profile-alert-error">{{ avatarError }}</p>
 
-      <div class="profile-card__head">
-        <div class="profile-card__title">
-          <span class="profile-card__icon profile-card__icon--sky">
+      <div class="profile-card-head">
+        <div class="profile-card-title">
+          <span class="profile-card-icon profile-card-icon-sky">
             <UserRound class="profile-icon" />
           </span>
           <div>
-            <h3 class="profile-card__name">基本资料</h3>
-            <p class="profile-card__desc">修改后保存，即可同步到工作台个人信息</p>
+            <h3 class="profile-card-name">基本资料</h3>
+            <p class="profile-card-desc">修改后保存，即可同步到工作台个人信息</p>
           </div>
         </div>
 
-        <div class="profile-card__aside">
+        <div class="profile-card-aside">
 
           <section class="profile-tip">
-            <span class="profile-tip__icon">
+            <span class="profile-tip-icon">
               <ShieldCheck class="profile-icon" />
             </span>
             <div>
-              <h4 class="profile-tip__title">资料安全提示</h4>
-              <p class="profile-tip__text">工号由企业统一维护，请确保资料准确。</p>
+              <h4 class="profile-tip-title">资料安全提示</h4>
+              <p class="profile-tip-text">工号由企业统一维护，请确保资料准确。</p>
             </div>
           </section>
 
           <span v-if="saved" role="status" class="profile-saved">
-            <Check class="profile-icon profile-icon--xs" /> 已保存
+            <Check class="profile-icon profile-icon-xs" /> 已保存
           </span>
         </div>
       </div>
@@ -109,10 +108,10 @@
       </div>
 
       <div class="profile-block">
-        <h4 class="profile-block__title">联系与个人信息</h4>
-        <p class="profile-block__desc">可选填写，用于完善个人档案</p>
+        <h4 class="profile-block-title">联系与个人信息</h4>
+        <p class="profile-block-desc">可选填写，用于完善个人档案</p>
 
-        <div class="profile-grid profile-grid--spaced">
+        <div class="profile-grid profile-grid-spaced">
           <label class="profile-field">
             <span>性别</span>
             <select v-model="form.gender" autocomplete="sex">
@@ -140,7 +139,7 @@
               :aria-invalid="Boolean(phoneError)"
               @blur="validatePhone"
             />
-            <small v-if="phoneError" role="alert" class="profile-field__error">{{ phoneError }}</small>
+            <small v-if="phoneError" role="alert" class="profile-field-error">{{ phoneError }}</small>
           </label>
           <label class="profile-field">
             <span>邮箱</span>
@@ -155,37 +154,37 @@
               :aria-invalid="Boolean(emailError)"
               @blur="validateEmail"
             />
-            <small v-if="emailError" role="alert" class="profile-field__error">{{ emailError }}</small>
+            <small v-if="emailError" role="alert" class="profile-field-error">{{ emailError }}</small>
           </label>
         </div>
       </div>
 
-      <div class="profile-card__foot">
-        <p class="profile-note">带 <b class="profile-note__star">*</b> 的项目为必填信息</p>
-        <button type="submit" class="profile-btn profile-btn--primary" :disabled="savingProfile || uploadingAvatar">
+      <div class="profile-card-foot">
+        <p class="profile-note">带 <b class="profile-note-star">*</b> 的项目为必填信息</p>
+        <button type="submit" class="profile-btn profile-btn-primary" :disabled="savingProfile || uploadingAvatar">
           <Save class="profile-icon" />
           {{ savingProfile ? '正在保存…' : '保存设置' }}
         </button>
       </div>
     </form>
 
-    <section class="profile-card profile-card--password">
+    <section class="profile-card profile-card-password">
 
-      <div class="profile-card__head">
-        <div class="profile-card__title">
-          <span class="profile-card__icon profile-card__icon--violet">
+      <div class="profile-card-head">
+        <div class="profile-card-title">
+          <span class="profile-card-icon profile-card-icon-violet">
             <LockKeyhole class="profile-icon" />
           </span>
           <div>
-            <h3 class="profile-card__name">修改密码</h3>
-            <p class="profile-card__desc">定期更新密码有助于保护账户安全</p>
+            <h3 class="profile-card-name">修改密码</h3>
+            <p class="profile-card-desc">定期更新密码有助于保护账户安全</p>
           </div>
         </div>
         <span class="profile-badge-amber">需验证当前密码</span>
       </div>
 
-      <form class="profile-grid profile-grid--spaced profile-grid--password" @submit.prevent="submitPasswordChange">
-        <label class="profile-field profile-field--full">
+      <form class="profile-grid profile-grid-spaced profile-grid-password" @submit.prevent="submitPasswordChange">
+        <label class="profile-field profile-field-full">
           <span>当前密码</span>
           <input v-model="passwordForm.current" type="password" autocomplete="current-password" required maxlength="128" :disabled="changingPassword" @input="clearPasswordFeedback" placeholder="请输入当前密码" />
         </label>
@@ -198,15 +197,15 @@
           <input v-model="passwordForm.confirm" type="password" autocomplete="new-password" required minlength="6" maxlength="128" :disabled="changingPassword" @input="clearPasswordFeedback" placeholder="再次输入新密码" />
         </label>
 
-        <div class="profile-password__foot">
-          <p class="profile-note profile-note--wrap">修改时会验证当前密码；新密码至少 6 位。</p>
-          <button type="submit" class="profile-btn profile-btn--violet" :disabled="changingPassword">
+        <div class="profile-password-foot">
+          <p class="profile-note profile-note-wrap">修改时会验证当前密码；新密码至少 6 位。</p>
+          <button type="submit" class="profile-btn profile-btn-violet" :disabled="changingPassword">
             <KeyRound class="profile-icon" />
             {{ changingPassword ? '正在修改…' : '提交修改' }}
           </button>
         </div>
 
-        <p v-if="passwordError" role="alert" class="profile-field__error profile-field__error--block">{{ passwordError }}</p>
+        <p v-if="passwordError" role="alert" class="profile-field-error profile-field-error-block">{{ passwordError }}</p>
       </form>
     </section>
   </div>
@@ -216,6 +215,7 @@
 import { onMounted, reactive, ref, watch } from 'vue';
 import { Check, KeyRound, LockKeyhole, Save, ShieldCheck, UserRound } from 'lucide-vue-next';
 import { changePassword, fetchProfile, normalizeFileUrl, updateProfile, uploadFile } from '../api/index.js';
+import defaultAvatar from '../assets/avatar-default.svg';
 import { useToast } from '../composables/useToast.js';
 
 const props = defineProps({
@@ -428,7 +428,7 @@ const submitPasswordChange = async () => {
 }
 
 @media (min-width: 1100px) {
-  :fullscreen #app .profile-page--user {
+  :fullscreen #app .profile-page-user {
     max-width: 96rem;
     gap: 1.25rem;
   }
@@ -436,41 +436,41 @@ const submitPasswordChange = async () => {
 
 /* 管理端超宽屏：放开单列上限，基本资料与修改密码并排，避免输入框被拉成超长条 */
 @media (min-width: 1280px) {
-  .profile-page--admin {
+  .profile-page-admin {
     max-width: none;
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
     column-gap: 1.5rem;
     align-items: start;
   }
-  .profile-page--admin > .profile-crumb,
-  .profile-page--admin > .profile-hero {
+  .profile-page-admin > .profile-crumb,
+  .profile-page-admin > .profile-hero {
     grid-column: 1 / -1;
   }
-  .profile-page--admin > form.profile-card {
+  .profile-page-admin > form.profile-card {
     grid-column: 1;
   }
-  .profile-page--admin > section.profile-card--password {
+  .profile-page-admin > section.profile-card-password {
     grid-column: 2;
     align-self: start;
   }
 
   /* 学员端同样两栏，但保留一个可读上限，避免 1920 屏幕上单列被拉太长 */
-  .profile-page--user {
+  .profile-page-user {
     max-width: 96rem;
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
     column-gap: 1.5rem;
     align-items: start;
   }
-  .profile-page--user > .profile-crumb,
-  .profile-page--user > .profile-hero {
+  .profile-page-user > .profile-crumb,
+  .profile-page-user > .profile-hero {
     grid-column: 1 / -1;
   }
-  .profile-page--user > form.profile-card {
+  .profile-page-user > form.profile-card {
     grid-column: 1;
   }
-  .profile-page--user > section.profile-card--password {
+  .profile-page-user > section.profile-card-password {
     grid-column: 2;
     align-self: start;
   }
@@ -481,7 +481,7 @@ const submitPasswordChange = async () => {
   height: 1rem;
   flex-shrink: 0;
 }
-.profile-icon--xs {
+.profile-icon-xs {
   width: 0.875rem;
   height: 0.875rem;
 }
@@ -494,11 +494,11 @@ const submitPasswordChange = async () => {
   font-size: 0.875rem;
   color: var(--app-text-4);
 }
-.profile-crumb__item.is-current {
+.profile-crumb-item.is-current {
   font-weight: 600;
   color: var(--app-accent-deep);
 }
-.profile-crumb__sep {
+.profile-crumb-sep {
   color: var(--app-text-6);
 }
 
@@ -538,14 +538,14 @@ const submitPasswordChange = async () => {
   background: var(--app-hero-violet-wash);
 }
 
-.profile-hero__inner {
+.profile-hero-inner {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 @media (min-width: 640px) {
-  .profile-hero__inner {
+  .profile-hero-inner {
     flex-direction: row;
     align-items: center;
   }
@@ -572,23 +572,23 @@ const submitPasswordChange = async () => {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);
   backdrop-filter: blur(4px);
 }
-.profile-avatar__img {
+.profile-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.profile-hero__info {
+.profile-hero-info {
   min-width: 0;
   flex: 1;
 }
-.profile-hero__label {
+.profile-hero-label {
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.025em;
   color: var(--app-hero-ink-75);
 }
-.profile-hero__name {
+.profile-hero-name {
   margin: 0.25rem 0 0;
   font-size: 1.5rem;
   font-weight: 700;
@@ -596,18 +596,18 @@ const submitPasswordChange = async () => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.profile-hero__dept {
+.profile-hero-dept {
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
   color: var(--app-hero-ink-85);
 }
-.profile-hero__tags {
+.profile-hero-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
-.profile-hero__tag {
+.profile-hero-tag {
   padding: 0.25rem 0.625rem;
   border: 1px solid var(--app-hero-glass-line);
   border-radius: 0.375rem;
@@ -616,7 +616,7 @@ const submitPasswordChange = async () => {
   color: var(--app-hero-ink);
 }
 
-.profile-hero__stats {
+.profile-hero-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 0.25rem 0;
@@ -626,10 +626,10 @@ const submitPasswordChange = async () => {
   backdrop-filter: blur(4px);
 }
 @media (min-width: 640px) {
-  .profile-hero__stats { min-width: 250px; }
+  .profile-hero-stats { min-width: 250px; }
 }
 
-.profile-hero__stats.profile-hero__stats--single {
+.profile-hero-stats.profile-hero-stats-single {
   grid-template-columns: 1fr;
   min-width: 0;
 }
@@ -639,17 +639,17 @@ const submitPasswordChange = async () => {
 .profile-stat + .profile-stat {
   border-left: 1px solid var(--app-hero-stat-div);
 }
-.profile-stat__label {
+.profile-stat-label {
   font-size: 0.75rem;
   color: var(--app-hero-ink-75);
 }
-.profile-stat__value {
+.profile-stat-value {
   margin-top: 0.25rem;
   font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.profile-stat__unit {
+.profile-stat-unit {
   margin-left: 0.25rem;
   font-size: 0.75rem;
   font-weight: 500;
@@ -666,11 +666,11 @@ const submitPasswordChange = async () => {
 @media (min-width: 640px) {
   .profile-card { padding: 1.75rem; }
 }
-.profile-card--password {
+.profile-card-password {
   margin-top: 1.25rem;
 }
 
-.profile-card__foot {
+.profile-card-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -680,14 +680,14 @@ const submitPasswordChange = async () => {
   padding-top: 1rem;
   border-top: 1px solid var(--app-border-soft);
 }
-.profile-card__foot .profile-note {
+.profile-card-foot .profile-note {
   margin: 0;
 }
-.profile-card__foot .profile-btn {
+.profile-card-foot .profile-btn {
   margin-left: auto;
 }
 
-.profile-card__head {
+.profile-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -696,13 +696,13 @@ const submitPasswordChange = async () => {
   padding-bottom: 1.25rem;
   border-bottom: 1px solid var(--app-border-soft);
 }
-.profile-card__title {
+.profile-card-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 220px;
 }
-.profile-card__icon {
+.profile-card-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -710,27 +710,27 @@ const submitPasswordChange = async () => {
   height: 2rem;
   border-radius: 0.5rem;
 }
-.profile-card__icon--sky {
+.profile-card-icon-sky {
   background: var(--app-blue-50);
   color: var(--app-accent-ink);
 }
-.profile-card__icon--violet {
+.profile-card-icon-violet {
   background: var(--app-violet-50);
   color: var(--app-violet-deep);
 }
-.profile-card__name {
+.profile-card-name {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 700;
   color: var(--app-ink-800);
 }
-.profile-card__desc {
+.profile-card-desc {
   margin: 0.5rem 0 0;
   font-size: 0.75rem;
   color: var(--app-slate-400);
 }
 
-.profile-card__aside {
+.profile-card-aside {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -747,7 +747,7 @@ const submitPasswordChange = async () => {
   border-radius: 0.75rem;
   background: var(--app-note-wash);
 }
-.profile-tip__icon {
+.profile-tip-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -759,13 +759,13 @@ const submitPasswordChange = async () => {
   color: var(--app-accent-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
-.profile-tip__title {
+.profile-tip-title {
   margin: 0;
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--app-ink-700);
 }
-.profile-tip__text {
+.profile-tip-text {
   margin: 0.25rem 0 0;
   font-size: 0.6875rem;
   line-height: 1rem;
@@ -790,11 +790,11 @@ const submitPasswordChange = async () => {
 @media (min-width: 640px) {
   .profile-grid { grid-template-columns: 1fr 1fr; }
 }
-.profile-grid--spaced {
+.profile-grid-spaced {
   padding-top: 0;
   margin-top: 1rem;
 }
-.profile-grid--password {
+.profile-grid-password {
   padding-top: 1.25rem;
 }
 
@@ -803,13 +803,13 @@ const submitPasswordChange = async () => {
   padding-top: 1.25rem;
   border-top: 1px solid var(--app-border-soft);
 }
-.profile-block__title {
+.profile-block-title {
   margin: 0;
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--app-text-2);
 }
-.profile-block__desc {
+.profile-block-desc {
   margin: 0.25rem 0 0;
   font-size: 0.75rem;
   color: var(--app-slate-400);
@@ -821,7 +821,7 @@ const submitPasswordChange = async () => {
   flex-direction: column;
   gap: 0.4rem;
 }
-.profile-field--full {
+.profile-field-full {
   grid-column: 1 / -1;
 }
 .profile-field > span {
@@ -836,12 +836,12 @@ const submitPasswordChange = async () => {
   font-size: 0.6875rem;
   color: var(--app-text-5);
 }
-.profile-field small.profile-field__error {
+.profile-field small.profile-field-error {
   color: var(--app-rose-600);
   font-size: 0.75rem;
   font-weight: 500;
 }
-.profile-field__error--block {
+.profile-field-error-block {
   grid-column: 1 / -1;
   margin: 0;
 }
@@ -883,14 +883,14 @@ const submitPasswordChange = async () => {
   font-weight: 500;
   color: var(--app-amber-fg);
 }
-.profile-password__foot {
+.profile-password-foot {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 @media (min-width: 640px) {
-  .profile-password__foot {
+  .profile-password-foot {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -911,29 +911,29 @@ const submitPasswordChange = async () => {
   cursor: pointer;
   transition: background-color 0.2s, box-shadow 0.2s;
 }
-.profile-btn--primary {
+.profile-btn-primary {
   background: var(--app-accent);
   color: var(--app-on-accent-solid);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
-.profile-btn--primary:hover {
+.profile-btn-primary:hover {
   background: var(--app-btn-primary-hover);
 }
-.profile-btn--primary:focus-visible {
+.profile-btn-primary:focus-visible {
   outline: none;
   box-shadow: 0 0 0 4px rgb(131 201 244 / 30%);
 }
-.profile-btn--violet {
+.profile-btn-violet {
   flex-shrink: 0;
   padding: 0.625rem 1rem;
   border: 1px solid var(--app-violet-line-100);
   background: var(--app-surface);
   color: var(--app-violet-fg);
 }
-.profile-btn--violet:hover {
+.profile-btn-violet:hover {
   background: var(--app-violet-50);
 }
-.profile-btn--violet:focus-visible {
+.profile-btn-violet:focus-visible {
   outline: none;
   box-shadow: 0 0 0 4px var(--app-violet-bg);
 }
@@ -942,11 +942,11 @@ const submitPasswordChange = async () => {
   font-size: 0.6875rem;
   color: var(--app-text-5);
 }
-.profile-note--wrap {
+.profile-note-wrap {
   line-height: 1.25rem;
   margin: 0;
 }
-.profile-note__star {
+.profile-note-star {
   color: var(--app-rose-500);
 }
 
@@ -957,17 +957,17 @@ const submitPasswordChange = async () => {
   font-size: 0.75rem;
   line-height: 1.25rem;
 }
-.profile-alert--error {
+.profile-alert-error {
   background: var(--app-rose-100);
   color: var(--app-rose-fg);
 }
-.profile-alert--warn {
+.profile-alert-warn {
   grid-column: 1 / -1;
   margin: 0;
   background: var(--app-amber-50);
   color: var(--app-amber-deep);
 }
-.profile-btn--violet:disabled {
+.profile-btn-violet:disabled {
   cursor: wait;
   opacity: 0.65;
 }
@@ -976,86 +976,86 @@ const submitPasswordChange = async () => {
   display: none;
 }
 
-.profile-page--admin .profile-hero__label,
-.profile-page--admin .profile-stat__label {
+.profile-page-admin .profile-hero-label,
+.profile-page-admin .profile-stat-label {
   color: var(--app-on-hero-soft);
 }
-.profile-page--admin .profile-hero__dept,
-.profile-page--admin .profile-stat__unit {
+.profile-page-admin .profile-hero-dept,
+.profile-page-admin .profile-stat-unit {
   color: var(--app-on-hero);
 }
-.profile-page--admin .profile-avatar {
+.profile-page-admin .profile-avatar {
   border-color: var(--app-glass-line);
   background: var(--app-glass-bg-strong);
 }
-.profile-page--admin .profile-hero__tag,
-.profile-page--admin .profile-hero__stats {
+.profile-page-admin .profile-hero-tag,
+.profile-page-admin .profile-hero-stats {
   border-color: var(--app-glass-line);
   background: var(--app-glass-bg);
 }
-.profile-page--admin .profile-stat + .profile-stat {
+.profile-page-admin .profile-stat + .profile-stat {
   border-left-color: var(--app-hero-divide);
 }
-.profile-page--admin .profile-card__name {
+.profile-page-admin .profile-card-name {
   color: var(--app-heading);
 }
-.profile-page--admin .profile-card__desc,
-.profile-page--admin .profile-block__desc {
+.profile-page-admin .profile-card-desc,
+.profile-page-admin .profile-block-desc {
   color: var(--app-text-4);
 }
-.profile-page--admin .profile-card__icon--sky {
+.profile-page-admin .profile-card-icon-sky {
   background: var(--app-blue-bg);
   color: var(--app-blue-fg);
 }
-.profile-page--admin .profile-card__icon--violet {
+.profile-page-admin .profile-card-icon-violet {
   background: var(--app-violet-bg);
   color: var(--app-violet-fg);
 }
-.profile-page--admin .profile-tip {
+.profile-page-admin .profile-tip {
   border-color: var(--app-blue-line);
   background: var(--app-blue-bg);
 }
-.profile-page--admin .profile-tip__icon {
+.profile-page-admin .profile-tip-icon {
   color: var(--app-blue-fg);
 }
-.profile-page--admin .profile-tip__title {
+.profile-page-admin .profile-tip-title {
   color: var(--app-blue-fg);
 }
-.profile-page--admin .profile-tip__text {
+.profile-page-admin .profile-tip-text {
   color: var(--app-text-3);
 }
-.profile-page--admin .profile-saved {
+.profile-page-admin .profile-saved {
   color: var(--app-emerald-fg);
 }
-.profile-page--admin .profile-field input,
-.profile-page--admin .profile-field select {
+.profile-page-admin .profile-field input,
+.profile-page-admin .profile-field select {
   color: var(--app-text);
 }
-.profile-page--admin .profile-badge-amber {
+.profile-page-admin .profile-badge-amber {
   background: var(--app-amber-bg);
   color: var(--app-amber-fg);
 }
-.profile-page--admin .profile-btn--primary {
+.profile-page-admin .profile-btn-primary {
   color: var(--app-on-accent-fill);
 }
-.profile-page--admin .profile-btn--primary:hover {
+.profile-page-admin .profile-btn-primary:hover {
   background: var(--app-accent-fill-hi);
 }
-.profile-page--admin .profile-btn--violet {
+.profile-page-admin .profile-btn-violet {
   border-color: var(--app-violet-line);
   color: var(--app-violet-fg);
 }
-.profile-page--admin .profile-btn--violet:hover {
+.profile-page-admin .profile-btn-violet:hover {
   background: var(--app-violet-bg);
 }
-.profile-page--admin .profile-btn--violet:focus-visible {
+.profile-page-admin .profile-btn-violet:focus-visible {
   box-shadow: 0 0 0 4px var(--app-violet-bg);
 }
-.profile-page--admin .profile-alert--error {
+.profile-page-admin .profile-alert-error {
   background: var(--app-rose-bg);
   color: var(--app-rose-fg);
 }
-.profile-page--admin .profile-alert--warn {
+.profile-page-admin .profile-alert-warn {
   background: var(--app-amber-bg);
   color: var(--app-amber-fg);
 }

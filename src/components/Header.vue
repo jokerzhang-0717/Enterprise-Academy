@@ -1,5 +1,5 @@
 <template>
-  <header class="app-header" :class="{ 'app-header--admin': isAdmin }">
+  <header class="app-header" :class="{ 'app-header-admin': isAdmin }">
 
     <div v-if="!isAdmin" class="search-zone">
 
@@ -55,11 +55,11 @@
       <button
         v-if="!isAdmin"
         type="button"
-        :class="['checkin-btn', isCheckedIn ? 'checkin-btn--done' : 'checkin-btn--active']"
+        :class="['checkin-btn', isCheckedIn ? 'checkin-btn-done' : 'checkin-btn-active']"
         @click="$emit('navigate', 'attendance')"
       >
 
-        <span :class="['icon-check', isCheckedIn ? 'icon-check--blue' : 'icon-check--white']">✓</span>
+        <span :class="['icon-check', isCheckedIn ? 'icon-check-blue' : 'icon-check-white']">✓</span>
         <span class="checkin-label">{{ isCheckedIn ? '今日培训已签到' : '去考勤页签到' }}</span>
       </button>
 
@@ -109,8 +109,7 @@
         <button class="user-btn" @click="showUserDropdown = !showUserDropdown">
 
           <div class="avatar">
-            <img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" class="avatar-img" />
-            <span v-else>{{ (user.name || '?').charAt(0) }}</span>
+            <img :src="user.avatarUrl || defaultAvatar" alt="" class="avatar-img" />
           </div>
 
           <div class="user-info">
@@ -140,7 +139,7 @@
             </button>
             <div class="dropdown-divider"></div>
             <button
-              class="dropdown-action dropdown-action--logout"
+              class="dropdown-action dropdown-action-logout"
               @click="$emit('logout'); showUserDropdown = false"
             >
               <span class="icon-switch">↩</span>
@@ -157,6 +156,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { Maximize, Minimize, Palette, MessageSquareText } from 'lucide-vue-next';
+import defaultAvatar from '../assets/avatar-default.svg';
 import { useToast } from '../composables/useToast.js';
 
 const props = defineProps({
@@ -245,11 +245,11 @@ input {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
-.app-header--admin {
+.app-header-admin {
   justify-content: flex-end;
 }
 
-.app-header--admin::after {
+.app-header-admin::after {
   content: "";
   position: absolute;
   left: 0;
@@ -450,13 +450,13 @@ input {
   transition: background 0.15s, border-color 0.15s;
 }
 
-.checkin-btn--done {
+.checkin-btn-done {
   color: var(--app-accent-deep);
   background: var(--app-accent-soft);
   border-color: rgba(131, 201, 244, 0.5);
 }
 
-.checkin-btn--done:hover {
+.checkin-btn-done:hover {
   background: var(--app-accent-soft);
 }
 
@@ -464,13 +464,13 @@ input {
   cursor: default;
 }
 
-.checkin-btn--active {
+.checkin-btn-active {
   color: var(--app-on-accent-solid);
   background: var(--app-accent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.checkin-btn--active:hover {
+.checkin-btn-active:hover {
   background: var(--app-accent-hover-strong);
 }
 
@@ -480,11 +480,11 @@ input {
   line-height: 1;
 }
 
-.icon-check--blue {
+.icon-check-blue {
   color: var(--app-accent-deep);
 }
 
-.icon-check--white {
+.icon-check-white {
   color: var(--app-on-fill);
 }
 
@@ -515,7 +515,7 @@ input {
   height: 16px;
 }
 
-.app-header--admin .avatar {
+.app-header-admin .avatar {
   background: var(--app-brand);
   color: var(--app-brand-on);
 }
@@ -682,49 +682,49 @@ input {
   color: var(--app-text-5);
 }
 
-.dropdown-action--logout {
+.dropdown-action-logout {
   color: var(--app-red-600);
 }
 
-.dropdown-action--logout:hover {
+.dropdown-action-logout:hover {
   background: var(--app-red-50);
   color: var(--app-red-700);
 }
 
-.dropdown-action--logout .icon-switch {
+.dropdown-action-logout .icon-switch {
   color: var(--app-red-300);
 }
 
-.dropdown-action--logout:hover .icon-switch {
+.dropdown-action-logout:hover .icon-switch {
   color: var(--app-red-600);
 }
 
-.app-header--admin .dropdown-user-name {
+.app-header-admin .dropdown-user-name {
   color: var(--app-heading);
 }
 
-.app-header--admin .dropdown-action:hover {
+.app-header-admin .dropdown-action:hover {
   color: var(--app-heading);
 }
 
-.app-header--admin .dropdown-action:focus-visible {
+.app-header-admin .dropdown-action:focus-visible {
   outline-color: var(--app-accent-focus);
 }
 
-.app-header--admin .dropdown-action--logout {
+.app-header-admin .dropdown-action-logout {
   color: var(--app-rose-fg);
 }
 
-.app-header--admin .dropdown-action--logout:hover {
+.app-header-admin .dropdown-action-logout:hover {
   background: var(--app-rose-bg);
   color: var(--app-rose-fg);
 }
 
-.app-header--admin .dropdown-action--logout .icon-switch {
+.app-header-admin .dropdown-action-logout .icon-switch {
   color: var(--app-rose-line);
 }
 
-.app-header--admin .dropdown-action--logout:hover .icon-switch {
+.app-header-admin .dropdown-action-logout:hover .icon-switch {
   color: var(--app-rose-fg);
 }
 
@@ -782,9 +782,9 @@ input {
   }
 }
 
-/* 管理端顶栏内边距与内容列（App.vue: #app .app-viewport--admin-wide 的 1560px）对齐，
+/* 管理端顶栏内边距与内容列（App.vue: #app .app-viewport-admin-wide 的 1560px）对齐，
    窗口再宽，右上角的时钟/头像也不会飘到内容列外面去 */
-.app-header--admin {
+.app-header-admin {
   padding-left: max(16px, calc((100% - 1560px) / 2));
   padding-right: max(16px, calc((100% - 1560px) / 2));
 }

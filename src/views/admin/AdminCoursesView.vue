@@ -6,7 +6,7 @@
         <h1 class="page-title">课程管理</h1>
         <p class="page-sub">共 {{ courses.length }} 门课程 · {{ onlineCount }} 门在架</p>
       </div>
-      <button class="btn btn--primary" @click="openCreate">
+      <button class="btn btn-primary" @click="openCreate">
         <Plus class="btn-icon" /> 新增课程
       </button>
     </div>
@@ -59,7 +59,7 @@
             <td>
               <div class="cell-course">
                 <img v-if="course.thumbnail" :src="course.thumbnail" alt="" class="cell-thumb" />
-                <span v-else class="cell-thumb cell-thumb--empty">无</span>
+                <span v-else class="cell-thumb cell-thumb-empty">无</span>
                 <div class="cell-course-text">
                   <div class="cell-course-title">{{ course.title }}</div>
                   <div class="cell-course-meta">
@@ -72,14 +72,14 @@
               <span class="cat-chip">{{ course.categoryLabel }}</span>
             </td>
             <td>
-              <span class="status-pill" :class="course.published ? 'status-pill--on' : 'status-pill--off'">
+              <span class="status-pill" :class="course.published ? 'status-pill-on' : 'status-pill-off'">
                 {{ course.published ? '在架' : '已下架' }}
               </span>
             </td>
             <td>
               <button
                 class="switch"
-                :class="course.published ? 'switch--on' : ''"
+                :class="course.published ? 'switch-on' : ''"
                 role="switch"
                 :aria-checked="course.published"
                 @click.stop="togglePublish(course)"
@@ -92,7 +92,7 @@
                 <button class="icon-btn" title="编辑" @click="openEdit(course)">
                   <EditPen />
                 </button>
-                <button class="icon-btn icon-btn--danger" title="删除" @click="removeCourse(course)">
+                <button class="icon-btn icon-btn-danger" title="删除" @click="removeCourse(course)">
                   <Delete />
                 </button>
               </div>
@@ -162,13 +162,13 @@
 
             <div class="section-block">
               <div class="section-header">
-                <span class="section-dot section-dot--blue"></span>
+                <span class="section-dot section-dot-blue"></span>
                 <span class="section-title">课程封面</span>
               </div>
               <div class="cover-section">
                 <label
                   class="cover-hero"
-                  :class="{ 'cover-hero--empty': !form.thumbnail }"
+                  :class="{ 'cover-hero-is-empty': !form.thumbnail }"
                   :title="form.thumbnail ? '点击更换封面' : '点击上传封面'"
                 >
                   <input type="file" accept="image/*" class="file-input-hidden" @change="handleCoverUpload" />
@@ -192,7 +192,7 @@
               @drop.prevent="handleDrop"
             >
               <div class="section-header">
-                <span class="section-dot section-dot--green"></span>
+                <span class="section-dot section-dot-green"></span>
                 <span class="section-title">分集列表</span>
                 <span class="section-badge">{{ lessonCount }} 集</span>
                 <label v-if="flatLessons.length" class="syl-select-all">
@@ -207,7 +207,7 @@
                 <button
                   v-if="selectedLessonIds.length"
                   type="button"
-                  class="btn btn--small syl-batch-del"
+                  class="btn btn-small syl-batch-del"
                   @click="removeSelectedLessons"
                 >
                   <Delete class="del-lesson-icon" /> 删除所选（{{ selectedLessonIds.length }}）
@@ -231,7 +231,7 @@
                     placeholder="分集标题，如：第1章-入门篇-01-初始Java"
                   />
                   <span v-if="item.lesson.duration" class="syl-episode-dur">{{ item.lesson.duration }}</span>
-                  <label class="upload-btn upload-btn--video upload-btn--sm">
+                  <label class="upload-btn upload-btn-video upload-btn-sm">
                     <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleLessonFile(item.lesson, $event)" />
                     <span>↑</span> {{ isLessonUploading(item.lesson) ? '上传中…' : (item.lesson.url ? '替换视频' : '上传视频') }}
                   </label>
@@ -243,11 +243,11 @@
               <p v-else class="video-empty">还没有分集，点「批量上传视频」多选文件，或直接把视频拖到这里。</p>
 
               <div class="syl-actions">
-                <label class="btn btn--primary btn--small batch-upload-btn" :class="{ 'is-busy': batchUploading }">
+                <label class="btn btn-primary btn-small batch-upload-btn" :class="{ 'is-busy': batchUploading }">
                   <input type="file" accept="video/*" multiple class="file-input-hidden" @change="handleBatchFiles" />
                   <span>⇪</span> {{ batchUploading ? '批量上传中…' : '批量上传视频（可多选）' }}
                 </label>
-                <button type="button" class="btn btn--ghost btn--small" @click="addEpisode">＋ 添加分集</button>
+                <button type="button" class="btn btn-ghost btn-small" @click="addEpisode">＋ 添加分集</button>
                 <span class="syl-hint">也可把多个视频直接拖进此区域；按文件名排序生成 P1 / P2 / P3…</span>
               </div>
               <div v-if="dragOver" class="syl-drop-hint">松开即可添加并上传多个视频</div>
@@ -260,8 +260,8 @@
             <p v-else class="form-hint">上架与下架请用列表中的开关切换，保存不会改动课程状态。</p>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="saving || loadingDetail">{{ loadingDetail ? '目录加载中…' : (saving ? '保存中…' : (editingId ? '保存修改' : '创建课程')) }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving || loadingDetail">{{ loadingDetail ? '目录加载中…' : (saving ? '保存中…' : (editingId ? '保存修改' : '创建课程')) }}</button>
             </div>
           </form>
         </div>
@@ -946,7 +946,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 8px;
   flex-shrink: 0;
 }
-.cell-thumb--empty {
+.cell-thumb-empty {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -983,8 +983,8 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--app-accent-deep);
   background: var(--app-accent-soft);
   border-radius: 9999px;
-}.status-pill--on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--off { color: var(--app-text-4); background: var(--app-chip); }
+}.status-pill-on  { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-off { color: var(--app-text-4); background: var(--app-chip); }
 
 .switch {
   position: relative;
@@ -995,7 +995,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 9999px;
   transition: background 0.2s;
 }
-.switch--on { background: #2FBF8F; }
+.switch-on { background: #2FBF8F; }
 
 .switch-knob {
   position: absolute;
@@ -1008,7 +1008,7 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: left 0.2s;
 }
-.switch--on .switch-knob { left: 21px; }
+.switch-on .switch-knob { left: 21px; }
 
 .row-actions {
   display: inline-flex;
@@ -1175,8 +1175,8 @@ button, input, select, textarea { font-family: inherit; }
   background: var(--app-brand);
   flex-shrink: 0;
 }
-.section-dot--blue  { background: #2E8BD6; }
-.section-dot--green { background: #10B981; }
+.section-dot-blue  { background: #2E8BD6; }
+.section-dot-green { background: #10B981; }
 
 .section-title {
   font-size: 13px;
@@ -1275,10 +1275,10 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 2px 10px rgb(15 30 51 / 5%);
 }
 
-.cover-hero--empty {
+.cover-hero-is-empty {
   border: 1.5px dashed var(--app-border-strong);
 }
-.cover-hero--empty:hover {
+.cover-hero-is-empty:hover {
   border-color: var(--app-accent);
   background: var(--app-surface-2);
 }
@@ -1349,7 +1349,7 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 2px 6px var(--app-accent-a20);
 }
 
-.upload-btn--video {
+.upload-btn-video {
   padding: 6px 11px;
   font-size: 11px;
   border-radius: 8px;
@@ -1410,7 +1410,7 @@ button, input, select, textarea { font-family: inherit; }
   flex-shrink: 0;
 }
 
-.upload-btn--sm {
+.upload-btn-sm {
   padding: 5px 9px;
   font-size: 11px;
   border-radius: 7px;
@@ -1473,7 +1473,7 @@ button, input, select, textarea { font-family: inherit; }
   margin-bottom: 10px;
 }
 
-.btn--small {
+.btn-small {
   padding: 7px 13px;
   font-size: 12px;
 }

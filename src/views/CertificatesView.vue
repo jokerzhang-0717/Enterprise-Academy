@@ -20,42 +20,42 @@
             <div class="metric-value">
               <span v-count-up="certificates.length"></span> <span class="metric-unit">张证书</span>
             </div>
-            <div class="metric-note metric-note--blue">
+            <div class="metric-note metric-note-blue">
               <span>{{ loading ? '正在同步' : loadError ? '暂不可用' : '个人证书记录' }}</span>
             </div>
           </div>
-          <div class="metric-icon metric-icon--blue">
-            <ShieldCheck class="icon icon--large" aria-hidden="true" />
+          <div class="metric-icon metric-icon-blue">
+            <ShieldCheck class="icon icon-large" aria-hidden="true" />
           </div>
         </article>
 
         <article class="metric-card">
           <div class="metric-copy">
             <div class="metric-label">证书类别</div>
-            <div class="metric-value metric-value--purple">
+            <div class="metric-value metric-value-purple">
               {{ categoryCount }} <span class="metric-unit">类</span>
             </div>
-            <div class="metric-note metric-note--purple">
+            <div class="metric-note metric-note-purple">
               <span>按已发放证书统计</span>
             </div>
           </div>
-          <div class="metric-icon metric-icon--blue metric-icon--purple">
-            <Award class="icon icon--large" aria-hidden="true" />
+          <div class="metric-icon metric-icon-blue metric-icon-purple">
+            <Award class="icon icon-large" aria-hidden="true" />
           </div>
         </article>
 
         <article class="metric-card">
           <div class="metric-copy">
             <div class="metric-label">最近发放</div>
-            <div class="metric-value metric-value--green">
+            <div class="metric-value metric-value-green">
               {{ latestIssueDate || '—' }}
             </div>
-            <div class="metric-note metric-note--green">
+            <div class="metric-note metric-note-green">
               <span>{{ certificates.length ? '最近一张证书的发放日期' : '暂无发放记录' }}</span>
             </div>
           </div>
-          <div class="metric-icon metric-icon--green">
-            <ShieldCheck class="icon icon--large" aria-hidden="true" />
+          <div class="metric-icon metric-icon-green">
+            <ShieldCheck class="icon icon-large" aria-hidden="true" />
           </div>
         </article>
       </section>
@@ -67,7 +67,7 @@
             type="button"
             @click="selectedFilter = filter.key"
             class="filter-button"
-            :class="{ 'filter-button--active': selectedFilter === filter.key }"
+            :class="{ 'filter-button-active': selectedFilter === filter.key }"
             :aria-pressed="selectedFilter === filter.key"
           >
             {{ filter.label }} ({{ countOf(filter.key) }})
@@ -76,7 +76,7 @@
 
       <section class="certificate-grid" v-reveal-rows aria-label="证书列表">
         <p v-if="loading" class="certificate-empty">正在加载证书记录…</p>
-        <p v-else-if="loadError" class="certificate-empty certificate-empty--error">{{ loadError }}</p>
+        <p v-else-if="loadError" class="certificate-empty certificate-empty-error">{{ loadError }}</p>
         <p v-else-if="!filteredCerts.length" class="certificate-empty">
           {{ selectedFilter === 'all' ? '目前还没有已发放的证书。' : '该分类下暂无证书。' }}
         </p>
@@ -86,7 +86,7 @@
           :key="cert.id"
           :id="`certificate-${cert.id}`"
           class="certificate-card"
-          :class="{ 'certificate-card--search-target': searchTargetId === `certificate-${cert.id}` }"
+          :class="{ 'certificate-card-search-target': searchTargetId === `certificate-${cert.id}` }"
         >
 
           <div class="certificate-watermark" aria-hidden="true">
@@ -98,7 +98,7 @@
             <div class="certificate-top">
               <div class="certificate-level">
                 <div class="award-icon">
-                  <Award class="icon icon--small" aria-hidden="true" />
+                  <Award class="icon icon-small" aria-hidden="true" />
                 </div>
                 <span class="level-name">{{ cert.level }}</span>
               </div>
@@ -117,7 +117,7 @@
             <div class="certificate-details">
               <div class="detail-item">
                 <span class="detail-label">{{ cert.blockchainHash ? '区块链存证摘要' : '证书编号' }}</span>
-                <span class="detail-value detail-value--mono">{{ cert.blockchainHash || cert.serialNumber || '—' }}</span>
+                <span class="detail-value detail-value-mono">{{ cert.blockchainHash || cert.serialNumber || '—' }}</span>
               </div>
               <div class="detail-item">
                 <span class="detail-label">颁发机构</span>
@@ -125,18 +125,18 @@
               </div>
               <div class="detail-item">
                 <span class="detail-label">发放日期</span>
-                <span class="detail-value detail-value--mono">{{ cert.issueDate || '—' }}</span>
+                <span class="detail-value detail-value-mono">{{ cert.issueDate || '—' }}</span>
               </div>
               <div class="detail-item">
                 <span class="detail-label">考核评级</span>
-                <span class="detail-value detail-value--purple">{{ cert.level || '合格' }}</span>
+                <span class="detail-value detail-value-purple">{{ cert.level || '合格' }}</span>
               </div>
             </div>
           </div>
 
           <div class="certificate-footer">
             <div class="certificate-privilege">
-              <ShieldCheck class="icon icon--tiny" aria-hidden="true" />
+              <ShieldCheck class="icon icon-tiny" aria-hidden="true" />
               <span>{{ cert.privilege || '未设置证书权益' }}</span>
             </div>
 
@@ -145,7 +145,7 @@
               @click="emit('open-certificate-modal', cert.id)"
               class="preview-button"
             >
-              <Eye class="icon icon--tiny" aria-hidden="true" />
+              <Eye class="icon icon-tiny" aria-hidden="true" />
               <span>在线预览</span>
             </button>
           </div>
@@ -253,7 +253,7 @@ onMounted(loadCertificates);
   color: var(--app-text-4);
   text-align: center;
 }
-.certificate-empty--error { color: var(--app-rose-fg); }
+.certificate-empty-error { color: var(--app-rose-fg); }
 
 .page-header {
   display: flex;
@@ -280,7 +280,7 @@ onMounted(loadCertificates);
 }
 
 .update-time {
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
@@ -328,19 +328,19 @@ onMounted(loadCertificates);
 .metric-value {
   margin: 4px 0;
   color: var(--app-text);
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 30px;
   font-weight: 800;
   line-height: 1.2;
 }
 
-.metric-value--purple,
-.metric-note--purple {
+.metric-value-purple,
+.metric-note-purple {
   color: var(--app-violet-fg);
 }
 
-.metric-value--green,
-.metric-note--green {
+.metric-value-green,
+.metric-note-green {
   color: var(--app-emerald-strong);
 }
 
@@ -359,7 +359,7 @@ onMounted(loadCertificates);
   font-weight: 600;
 }
 
-.metric-note--blue {
+.metric-note-blue {
   color: var(--app-accent-deep);
 }
 
@@ -385,16 +385,16 @@ onMounted(loadCertificates);
   border-radius: 16px;
 }
 
-.metric-icon--blue,
+.metric-icon-blue,
 .award-icon {
   background: var(--app-accent-soft);
 }
 
-.metric-icon--purple {
+.metric-icon-purple {
   color: var(--app-violet-fg);
 }
 
-.metric-icon--green {
+.metric-icon-green {
   background: var(--app-emerald-soft);
   color: var(--app-emerald-strong);
 }
@@ -404,17 +404,17 @@ onMounted(loadCertificates);
   flex: 0 0 auto;
 }
 
-.icon--large {
+.icon-large {
   width: 24px;
   height: 24px;
 }
 
-.icon--small {
+.icon-small {
   width: 16px;
   height: 16px;
 }
 
-.icon--tiny {
+.icon-tiny {
   width: 14px;
   height: 14px;
 }
@@ -441,14 +441,14 @@ onMounted(loadCertificates);
   background: var(--app-surface-3);
 }
 
-.filter-button--active {
+.filter-button-active {
   border-color: var(--app-accent);
   background: var(--app-accent);
   color: var(--app-on-accent-solid);
   box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 }
 
-.filter-button--active:hover {
+.filter-button-active:hover {
   background: var(--app-accent);
 }
 
@@ -483,7 +483,7 @@ onMounted(loadCertificates);
 .certificate-card:hover {
   border-color: var(--app-accent);
 }
-.certificate-card--search-target {
+.certificate-card-search-target {
   border-color: var(--app-accent);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
@@ -590,12 +590,12 @@ onMounted(loadCertificates);
   white-space: nowrap;
 }
 
-.detail-value--mono {
+.detail-value-mono {
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-weight: 500;
 }
 
-.detail-value--purple {
+.detail-value-purple {
   color: var(--app-violet-fg);
   font-weight: 700;
 }

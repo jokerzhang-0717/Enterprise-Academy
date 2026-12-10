@@ -2,13 +2,13 @@
   <div class="crs-page">
 
     <section class="crs-toolbar" v-reveal aria-label="课程筛选">
-      <div class="crs-toolbar__top">
-        <div class="crs-toolbar__heading">
-          <h1 class="crs-toolbar__title">课程中心</h1>
-          <span class="crs-toolbar__result"><span v-count-up="filteredCourses.length"></span> 门课程</span>
+      <div class="crs-toolbar-top">
+        <div class="crs-toolbar-heading">
+          <h1 class="crs-toolbar-title">课程中心</h1>
+          <span class="crs-toolbar-result"><span v-count-up="filteredCourses.length"></span> 门课程</span>
         </div>
         <label class="crs-search">
-          <Search class="crs-search__icon" aria-hidden="true" />
+          <Search class="crs-search-icon" aria-hidden="true" />
           <input
             v-model.trim="keyword"
             type="text"
@@ -18,12 +18,12 @@
           <button
             v-if="keyword"
             type="button"
-            class="crs-search__clear"
+            class="crs-search-clear"
             aria-label="清除搜索内容"
             title="清除搜索内容"
             @click="keyword = ''"
           >
-            <X class="crs-search__clear-icon" aria-hidden="true" />
+            <X class="crs-search-clear-icon" aria-hidden="true" />
           </button>
         </label>
       </div>
@@ -34,12 +34,12 @@
             :key="tab.key"
             type="button"
             class="crs-category-pill"
-            :class="{ 'crs-category-pill--active': activeCategory === tab.key }"
+            :class="{ 'crs-category-pill-active': activeCategory === tab.key }"
             :title="'分类：' + tab.label + '，共 ' + tab.count + ' 门课程'"
             :aria-label="'分类：' + tab.label + '，共 ' + tab.count + ' 门课程'"
             @click="selectCategory(tab.key, $event)"
           >
-            <span class="crs-category-pill__label">{{ tab.label }}</span>
+            <span class="crs-category-pill-label">{{ tab.label }}</span>
             <span class="crs-category-count">{{ tab.count }}</span>
           </button>
         </nav>
@@ -52,26 +52,26 @@
         :id="`course-card-${course.id}`"
         :key="course.id"
         class="crs-card"
-        :class="{ 'crs-card--search-target': searchTargetId === `course-card-${course.id}` }"
+        :class="{ 'crs-card-search-target': searchTargetId === `course-card-${course.id}` }"
       >
 
-        <div class="crs-card__thumb" @click="$emit('open-course', course)">
-          <img :src="course.thumbnail" :alt="course.title" class="crs-card__img" loading="lazy" />
+        <div class="crs-card-thumb" @click="$emit('open-course', course)">
+          <img :src="course.thumbnail" :alt="course.title" class="crs-card-img" loading="lazy" />
         </div>
 
-        <div class="crs-card__body" @click="$emit('open-course', course)">
-          <h3 class="crs-card__title">{{ course.title }}</h3>
+        <div class="crs-card-body" @click="$emit('open-course', course)">
+          <h3 class="crs-card-title">{{ course.title }}</h3>
 
-          <div class="crs-card__meta">
-            <span class="crs-card__up">
-              <span class="crs-card__avatar">{{ (course.instructor.name || '云').charAt(0) }}</span>
-              <span class="crs-card__up-name">{{ course.instructor.name || '云舒艺境' }}</span>
+          <div class="crs-card-meta">
+            <span class="crs-card-up">
+              <span class="crs-card-avatar">{{ (course.instructor.name || '云').charAt(0) }}</span>
+              <span class="crs-card-up-name">{{ course.instructor.name || '云舒艺境' }}</span>
             </span>
 
           </div>
 
-          <div class="crs-card__tags">
-            <span class="crs-card__tag">{{ course.categoryLabel || '视频课程' }}</span>
+          <div class="crs-card-tags">
+            <span class="crs-card-tag">{{ course.categoryLabel || '视频课程' }}</span>
           </div>
         </div>
       </article>
@@ -221,21 +221,21 @@ watch(
   padding: 4px 0 0;
 }
 
-.crs-toolbar__top {
+.crs-toolbar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
 }
 
-.crs-toolbar__heading {
+.crs-toolbar-heading {
   display: flex;
   align-items: baseline;
   gap: 10px;
   min-width: 0;
 }
 
-.crs-toolbar__title {
+.crs-toolbar-title {
   margin: 0;
   color: var(--c-text);
   font-size: 22px;
@@ -243,7 +243,7 @@ watch(
   letter-spacing: -0.02em;
 }
 
-.crs-toolbar__result {
+.crs-toolbar-result {
   flex-shrink: 0;
   color: var(--c-muted);
   font-size: 12px;
@@ -295,7 +295,7 @@ watch(
   box-shadow: 0 0 0 3px rgba(131, 201, 244, 0.18);
 }
 
-.crs-search__icon {
+.crs-search-icon {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
@@ -316,7 +316,7 @@ watch(
   color: var(--app-text-5);
 }
 
-.crs-search__clear {
+.crs-search-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -330,62 +330,62 @@ watch(
   cursor: pointer;
 }
 
-.crs-search__clear:hover {
+.crs-search-clear:hover {
   background: var(--app-surface-3);
   color: var(--app-text);
 }
 
-.crs-search__clear-icon {
+.crs-search-clear-icon {
   width: 14px;
   height: 14px;
 }
 
 .crs-category-pill {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 2px 6px;
   flex-shrink: 0;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--app-surface-3);
-  color: var(--c-text-soft);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.2;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--app-text-4);
+  font-size: var(--fs-13);
+  line-height: 1.4;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: color 0.16s ease, border-color 0.16s ease;
 }
 
 .crs-category-pill:hover {
-  background: var(--c-blue-bg);
-  color: var(--c-blue);
+  color: var(--app-text-2);
+  border-bottom-color: var(--app-border-strong);
 }
 
-.crs-category-pill--active {
-  background: var(--c-blue-bg);
-  border-color: var(--app-blue-line-100);
-  color: var(--c-blue);
+.crs-category-pill:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.crs-category-pill-active {
+  color: var(--app-text);
+  border-bottom-color: var(--app-accent-deep);
   font-weight: 600;
 }
 
-.crs-category-pill__label {
+.crs-category-pill-label {
   white-space: nowrap;
 }
 
 .crs-category-count {
   color: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.62;
-}
-
-.crs-category-pill--active .crs-category-count {
-  opacity: 0.82;
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
 }
 
 @media (max-width: 720px) {
-  .crs-toolbar__top {
+  .crs-toolbar-top {
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
@@ -402,7 +402,7 @@ watch(
   }
 }
 
-.crs-card__category-tag {
+.crs-card-category-tag {
   position: absolute;
   top: 10px;
   left: 10px;
@@ -428,11 +428,11 @@ watch(
   height: 18px;
   flex-shrink: 0;
 }
-.crs-icon--sm {
+.crs-icon-sm {
   width: 14px;
   height: 14px;
 }
-.crs-icon--fill {
+.crs-icon-fill {
   fill: currentColor;
 }
 
@@ -459,12 +459,12 @@ watch(
   background: transparent;
   cursor: pointer;
 }
-.crs-card--search-target .crs-card__thumb {
+.crs-card-search-target .crs-card-thumb {
   box-shadow: 0 0 0 3px var(--c-sky);
 }
 
 /* 封面：16:9，圆角，仅轻微上浮，不做整卡高亮 */
-.crs-card__thumb {
+.crs-card-thumb {
   position: relative;
   width: 100%;
   /* B 站封面为 16:9，图片本身裁剪成 16:9 后完整铺满、不裁边 */
@@ -474,10 +474,10 @@ watch(
   background: var(--app-ink-900);
   transition: box-shadow 0.22s ease;
 }
-.crs-card:hover .crs-card__thumb {
+.crs-card:hover .crs-card-thumb {
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16);
 }
-.crs-card__img {
+.crs-card-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -485,13 +485,13 @@ watch(
   transition: transform 0.35s ease, filter 0.35s ease;
 }
 /* hover：封面轻微放大 */
-.crs-card:hover .crs-card__img {
+.crs-card:hover .crs-card-img {
   transform: scale(1.04);
 }
 
 
 
-.crs-card__body {
+.crs-card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -499,7 +499,7 @@ watch(
   padding: 9px 2px 0;
 }
 
-.crs-card__title {
+.crs-card-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
@@ -513,14 +513,14 @@ watch(
   transition: color 0.2s ease, text-shadow 0.2s ease;
 }
 /* 只高亮文字：悬停时标题变成明亮主色并加粗发光 */
-.crs-card:hover .crs-card__title {
+.crs-card:hover .crs-card-title {
   color: var(--app-accent-strong);
   font-weight: 700;
   text-shadow: 0 0 12px rgba(46, 139, 214, 0.35);
 }
 
 /* UP 主一行：头像 + 名称 + 时间 */
-.crs-card__meta {
+.crs-card-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -528,18 +528,18 @@ watch(
   font-size: 12px;
   color: var(--c-muted);
 }
-.crs-card__up {
+.crs-card-up {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.crs-card__up-name {
+.crs-card-up-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.crs-card__avatar {
+.crs-card-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -553,23 +553,23 @@ watch(
   font-weight: 700;
 }
 
-.crs-card__tags {
+.crs-card-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
 }
-.crs-card__tag {
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--c-blue-bg);
-  color: var(--c-blue);
-  font-size: 11px;
-  line-height: 1.5;
+.crs-card-tag {
+  padding: 0 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  color: var(--app-text-4);
+  font-size: var(--fs-11);
+  line-height: 1.6;
 }
-.crs-card__tag--plain {
-  background: var(--app-surface-3);
-  color: var(--c-text-sub);
+.crs-card-tag-plain {
+  border-color: var(--app-border);
+  color: var(--app-text-5);
 }
 
 .crs-footer {

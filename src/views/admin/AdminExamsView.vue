@@ -6,7 +6,7 @@
         <h1 class="page-title">考试管理</h1>
         <p class="page-sub">共 {{ exams.length }} 场考试 · {{ runningCount }} 场进行中 · {{ draftCount }} 场待发布</p>
       </div>
-      <button class="btn btn--primary" @click="openCreate">
+      <button class="btn btn-primary" @click="openCreate">
         <Plus class="btn-icon" /> 新建考试
       </button>
     </div>
@@ -25,7 +25,7 @@
         <span class="overview-label">已结束</span>
       </div>
       <div class="overview-item">
-        <span class="overview-value overview-value--gold">{{ draftCount }}</span>
+        <span class="overview-value overview-value-gold">{{ draftCount }}</span>
         <span class="overview-label">待发布</span>
       </div>
     </div>
@@ -72,7 +72,7 @@
           <tr v-for="exam in pagedExams" :key="exam.id" @click="openDetail(exam)">
             <td>
               <div class="cell-exam">
-                <span class="exam-dot" :class="`exam-dot--${exam.state}`"></span>
+                <span class="exam-dot" :class="`exam-dot-${exam.state}`"></span>
                 <div>
                   <div class="cell-exam-title">{{ exam.title }}</div>
                   <div class="cell-exam-meta">{{ exam.organizer }}</div>
@@ -83,7 +83,7 @@
             <td class="num">{{ exam.durationMinutes }}分</td>
             <td class="num">{{ questionCount(exam.id) }}</td>
             <td>
-              <span class="status-pill" :class="`status-pill--${exam.state}`">
+              <span class="status-pill" :class="`status-pill-${exam.state}`">
                 {{ stateLabel(exam.state) }}
               </span>
             </td>
@@ -91,15 +91,15 @@
               <div class="row-actions" @click.stop>
                 <button
                   v-if="exam.state === 'draft'"
-                  class="text-btn text-btn--primary"
+                  class="text-btn text-btn-primary"
                   @click="publishExam(exam)"
                 >发布</button>
                 <button
                   v-else-if="exam.state === 'scheduled'"
-                  class="text-btn text-btn--warn"
+                  class="text-btn text-btn-warn"
                   @click="revokeExam(exam)"
                 >撤回</button>
-                <button class="text-btn text-btn--primary" @click="openGrading(exam)">
+                <button class="text-btn text-btn-primary" @click="openGrading(exam)">
                   阅卷
                 </button>
                 <button class="icon-btn" title="调整状态" @click="openQuickStatus(exam)">
@@ -108,7 +108,7 @@
                 <button class="icon-btn" title="编辑" @click="openEdit(exam)">
                   <EditPen />
                 </button>
-                <button class="icon-btn icon-btn--danger" title="删除" @click="removeExam(exam)">
+                <button class="icon-btn icon-btn-danger" title="删除" @click="removeExam(exam)">
                   <Delete />
                 </button>
               </div>
@@ -131,7 +131,7 @@
 
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="quickStatusExam" class="modal-backdrop" @click.self="closeQuickStatus">
-        <div class="modal modal--quick-status">
+        <div class="modal modal-quick-status">
           <div class="modal-head">
             <h2 class="modal-title">调整考试状态</h2>
             <button type="button" class="modal-close" @click="closeQuickStatus"><Close /></button>
@@ -148,8 +148,8 @@
             </label>
             <p v-if="quickStatusError" class="form-error">{{ quickStatusError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeQuickStatus">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="quickStatusSaving">
+              <button type="button" class="btn btn-ghost" @click="closeQuickStatus">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="quickStatusSaving">
                 {{ quickStatusSaving ? '保存中…' : '保存状态' }}
               </button>
             </div>
@@ -178,7 +178,7 @@
 
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="modalOpen" class="modal-backdrop" @click.self="closeModal">
-        <div class="modal modal--exam-editor">
+        <div class="modal modal-exam-editor">
           <div class="modal-head">
             <h2 class="modal-title">{{ editingId ? '编辑考试' : '新建考试' }}</h2>
             <button type="button" class="modal-close" @click="closeModal"><Close /></button>
@@ -230,14 +230,14 @@
               <button
                 v-if="editingId"
                 type="button"
-                class="btn btn--secondary btn--sm"
+                class="btn btn-secondary btn-sm"
                 @click="goPaperById(editingId)"
               >进入组卷</button>
             </div>
             <p v-if="formError" class="form-error">{{ formError }}</p>
             <div class="modal-actions">
-              <button type="button" class="btn btn--ghost" @click="closeModal">取消</button>
-              <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建考试') }}</button>
+              <button type="button" class="btn btn-ghost" @click="closeModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : (editingId ? '保存修改' : '创建考试') }}</button>
             </div>
           </form>
         </div>
@@ -610,7 +610,7 @@ button, input { font-family: inherit; }
 }
 
 
-.overview-value--gold { color: var(--app-amber-fg); }
+.overview-value-gold { color: var(--app-amber-fg); }
 
 
 .exam-filter-bar {
@@ -729,11 +729,11 @@ button, input { font-family: inherit; }
   border-radius: 50%;
   flex-shrink: 0;
 }
-.exam-dot--running   { background: #2FBF8F; }
-.exam-dot--scheduled { background: #2E8BD6; }
-.exam-dot--open      { background: #9381FF; }
-.exam-dot--ended     { background: var(--app-text-5); }
-.exam-dot--draft     { background: #E9B949; }
+.exam-dot-running   { background: #2FBF8F; }
+.exam-dot-scheduled { background: #2E8BD6; }
+.exam-dot-open      { background: #9381FF; }
+.exam-dot-ended     { background: var(--app-text-5); }
+.exam-dot-draft     { background: #E9B949; }
 
 .cell-exam-title {
   font-weight: 600;
@@ -747,16 +747,16 @@ button, input { font-family: inherit; }
   margin-top: 2px;
   font-size: 11px;
   color: var(--app-text-5);
-}.status-pill--running   { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
-.status-pill--scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.status-pill--open      { color: var(--app-violet-fg); background: var(--app-violet-bg); }
-.status-pill--ended     { color: var(--app-text-4); background: var(--app-chip); }
-.status-pill--draft     { color: var(--app-amber-fg); background: var(--app-amber-bg); }.text-btn--primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
-.text-btn--primary:hover { background: var(--app-accent-hover); }
-.text-btn--warn { color: var(--app-brand-ink); background: var(--app-brand-tint); }
-.text-btn--warn:hover { background: var(--app-brand-tint-line); }
-.text-btn--bank { color: var(--app-violet-fg); background: var(--app-violet-bg); }
-.text-btn--bank:hover { background: var(--app-violet-line); }
+}.status-pill-running   { color: var(--app-emerald-fg); background: var(--app-emerald-bg); }
+.status-pill-scheduled { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.status-pill-open      { color: var(--app-violet-fg); background: var(--app-violet-bg); }
+.status-pill-ended     { color: var(--app-text-4); background: var(--app-chip); }
+.status-pill-draft     { color: var(--app-amber-fg); background: var(--app-amber-bg); }.text-btn-primary { color: var(--app-accent-deep); background: var(--app-accent-soft); }
+.text-btn-primary:hover { background: var(--app-accent-hover); }
+.text-btn-warn { color: var(--app-brand-ink); background: var(--app-brand-tint); }
+.text-btn-warn:hover { background: var(--app-brand-tint-line); }
+.text-btn-bank { color: var(--app-violet-fg); background: var(--app-violet-bg); }
+.text-btn-bank:hover { background: var(--app-violet-line); }
 
 
 
@@ -770,14 +770,14 @@ button, input { font-family: inherit; }
   animation: modal-in 0.22s ease-out;
 }
 
-.modal--exam-editor {
+.modal-exam-editor {
   max-width: 860px;
   max-height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;
 }
 
-.modal--exam-editor .modal-body {
+.modal-exam-editor .modal-body {
   overflow-y: auto;
 }
 
@@ -798,7 +798,7 @@ button, input { font-family: inherit; }
 .paper-entry-info { display: flex; flex-direction: column; gap: 4px; }
 .paper-entry-info strong { color: var(--app-heading); font-size: 14px; }
 .paper-entry-info span { color: var(--app-text-4); font-size: 12px; }
-.btn--sm { padding: 7px 12px; font-size: 12px; }
+.btn-sm { padding: 7px 12px; font-size: 12px; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 

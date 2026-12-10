@@ -1,14 +1,14 @@
 <template>
-  <aside :class="['admin-sidebar', { 'admin-sidebar--collapsed': collapsed }]">
+  <aside :class="['admin-sidebar', { 'admin-sidebar-collapsed': collapsed }]">
 
-    <div class="brand-header" :title="collapsed ? '云舒艺境 · ADMIN CONSOLE 管理端' : undefined" @click="$emit('select-view', 'admin-dashboard')">
+    <div class="brand-header" :title="collapsed ? '云舒艺境 · 培训管理后台' : undefined" @click="$emit('select-view', 'admin-dashboard')">
       <div class="brand-logo">
         <School class="sidebar-icon sidebar-brand-icon" />
         <span class="brand-logo-shield"></span>
       </div>
       <div class="brand-text">
         <div class="brand-name">云舒艺境</div>
-        <div class="brand-sub">ADMIN CONSOLE · 管理端</div>
+        <div class="brand-sub">培训管理后台</div>
       </div>
     </div>
 
@@ -18,7 +18,7 @@
       <button
         v-for="item in navItems"
         :key="item.id"
-        :class="['nav-item', isItemActive(item.id) ? 'nav-item--active' : '']"
+        :class="['nav-item', isItemActive(item.id) ? 'nav-item-active' : '']"
         :title="item.label"
         :aria-current="isItemActive(item.id) ? 'page' : undefined"
         @click="$emit('select-view', item.id)"
@@ -37,8 +37,7 @@
         @click="$emit('select-view', 'admin-profile')"
       >
         <div class="admin-card-avatar">
-          <img v-if="user?.avatarUrl" :src="user.avatarUrl" alt="" class="admin-card-img" />
-          <User v-else class="sidebar-icon sidebar-user-icon" />
+          <img :src="user?.avatarUrl || defaultAvatar" alt="" class="admin-card-img" />
           <span class="admin-card-dot"></span>
         </div>
         <div class="admin-card-text">
@@ -78,6 +77,7 @@ import {
   User
 } from '@element-plus/icons-vue';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next';
+import defaultAvatar from '../assets/avatar-default.svg';
 
 const props = defineProps({
   currentView:    { type: String, default: 'admin-dashboard' },
@@ -230,19 +230,15 @@ button {
 }
 
 .brand-name {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-16);
+  font-weight: 600;
   color: #F4F7FB;
-  letter-spacing: -0.025em;
-  line-height: 1.375;
+  line-height: 1.35;
 }
 
 .brand-sub {
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--app-brand);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: var(--fs-12);
+  color: var(--app-brand-soft);
   white-space: nowrap;
 }
 
@@ -258,11 +254,8 @@ button {
 
 .nav-section-label {
   padding: 0 14px 8px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-size: var(--fs-12);
   color: var(--app-nav-muted);
-  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   max-width: 200px;
@@ -299,14 +292,14 @@ button {
   color: var(--app-nav-text-hi);
 }
 
-.nav-item--active {
+.nav-item-active {
   background: var(--app-brand-a12);
   border-left-color: var(--app-brand);
   color: var(--app-nav-text-active);
   font-weight: 600;
 }
 
-.nav-item--active:hover {
+.nav-item-active:hover {
   background: var(--app-brand-a14);
   color: var(--app-nav-text-active);
 }
@@ -474,20 +467,20 @@ button {
 }
 
 /* 折叠态：只留 76px 图标列。内外边距一路都是过渡值，点下去不会瞬移 */
-.admin-sidebar--collapsed {
+.admin-sidebar-collapsed {
   width: 76px;
 }
 
 /* 不切 justify-content：靠 padding-left 从 20 收到 12，logo 始终停在离栏左 20px 的位置 */
-.admin-sidebar--collapsed .brand-header {
+.admin-sidebar-collapsed .brand-header {
   padding: 16px 8px 16px 12px;
   gap: 0;
 }
 
 /* 不 display:none，跟着栏宽淡出，避免点击时跳一下 */
-.admin-sidebar--collapsed .brand-text,
-.admin-sidebar--collapsed .nav-label,
-.admin-sidebar--collapsed .admin-card-text {
+.admin-sidebar-collapsed .brand-text,
+.admin-sidebar-collapsed .nav-label,
+.admin-sidebar-collapsed .admin-card-text {
   opacity: 0;
   max-width: 0;
   pointer-events: none;
@@ -495,44 +488,44 @@ button {
 
 /* 竖排时这行字虽然看不见（opacity 0 / max-width 0）但仍占两行高度，会把折叠按钮顶下去，
    所以折叠态连高度一起收到 0，卡片里只剩头像 + 折叠按钮 */
-.admin-sidebar--collapsed .admin-card-text {
+.admin-sidebar-collapsed .admin-card-text {
   max-height: 0;
   margin-left: 0;
 }
 
-.admin-sidebar--collapsed .nav-section-label {
+.admin-sidebar-collapsed .nav-section-label {
   opacity: 0;
   max-width: 0;
   padding: 0;
   pointer-events: none;
 }
 
-.admin-sidebar--collapsed .nav-menu {
+.admin-sidebar-collapsed .nav-menu {
   padding: 12px 8px;
 }
 
 /* 图标靠 padding-left 22（8 + 22 + 8 = 居中）而不是 justify-content:center，位置连续不跳 */
-.admin-sidebar--collapsed .nav-item {
+.admin-sidebar-collapsed .nav-item {
   padding: 11px 0 11px 22px;
   border-left-width: 0;
 }
 
-.admin-sidebar--collapsed .nav-item-left {
+.admin-sidebar-collapsed .nav-item-left {
   gap: 0;
 }
 
-.admin-sidebar--collapsed .sidebar-footer {
+.admin-sidebar-collapsed .sidebar-footer {
   padding: 8px;
 }
 
 /* 折叠态顶部：40px 的 logo 放进 76px 栏里会顶满，收一档留呼吸 */
-.admin-sidebar--collapsed .brand-logo {
+.admin-sidebar-collapsed .brand-logo {
   width: 36px;
   height: 36px;
   border-radius: 11px;
 }
 
-.admin-sidebar--collapsed .brand-logo-shield {
+.admin-sidebar-collapsed .brand-logo-shield {
   top: -1px;
   right: -1px;
   width: 10px;
@@ -541,7 +534,7 @@ button {
 }
 
 /* 折叠态底部：卡片竖排，头像与折叠按钮都居中，别被 flex 拉伸成椭圆 */
-.admin-sidebar--collapsed .admin-card {
+.admin-sidebar-collapsed .admin-card {
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -549,19 +542,19 @@ button {
   padding: 8px 0;
 }
 
-.admin-sidebar--collapsed .admin-card-avatar {
+.admin-sidebar-collapsed .admin-card-avatar {
   width: 32px;
   height: 32px;
 }
 
-.admin-sidebar--collapsed .admin-card-dot {
+.admin-sidebar-collapsed .admin-card-dot {
   width: 8px;
   height: 8px;
   bottom: 0;
   right: 0;
 }
 
-.admin-sidebar--collapsed .logout-btn {
+.admin-sidebar-collapsed .logout-btn {
   margin-left: 0;
 }
 </style>

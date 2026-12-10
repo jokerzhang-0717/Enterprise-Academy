@@ -8,8 +8,8 @@
       <button
         v-for="p in pageNumbers"
         :key="p"
-        class="pager-btn pager-btn--num"
-        :class="{ 'pager-btn--active': p === currentPage }"
+        class="pager-btn pager-btn-num"
+        :class="{ 'pager-btn-active': p === currentPage }"
         @click="go(p)"
       >
         {{ p }}
@@ -124,7 +124,7 @@ const applyJump = () => {
   cursor: not-allowed;
 }
 
-.pager-btn--num { padding: 0; }
+.pager-btn-num { padding: 0; }
 
 .pager-jump {
   display: inline-flex;
@@ -161,8 +161,8 @@ const applyJump = () => {
   appearance: none;
 }
 
-.pager-btn--active,
-.pager-btn--active:hover:not(:disabled) {
+.pager-btn-active,
+.pager-btn-active:hover:not(:disabled) {
   color: #fff;
   background: linear-gradient(135deg, var(--app-brand), var(--app-brand-deep));
   border-color: var(--app-brand-deep);
