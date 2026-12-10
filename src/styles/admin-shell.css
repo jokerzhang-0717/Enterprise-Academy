@@ -2,9 +2,6 @@
    合并到这里统一定义。作用域用 #app .app-viewport--admin-wide 兜住，
    保证只在管理端工作区内生效（学员端同名类不受影响）。 */
 
-/* 作用域刻意只用 .app-viewport--admin-wide（不加 #app），特异性 0,1,0：
-   既压得住 UA 默认的 margin/padding，又压不过页面里带 scoped 属性的具体规则
-   （.data-table tbody td[data-v-x] 是 0,2,2）。加了 #app 会把所有组件规则覆盖掉。 */
 .app-viewport--admin-wide * { margin: 0; padding: 0; }
 #app .app-viewport--admin-wide .page-sub {
   margin-top: 4px;

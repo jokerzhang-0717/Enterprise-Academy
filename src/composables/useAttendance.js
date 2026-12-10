@@ -11,8 +11,7 @@ const checkedInAt = ref('');
 const checkedOutAt = ref('');
 const attendanceDate = ref('');
 const attendanceLoading = ref(false);
-// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就丢弃，
-// 否则上一个人的签到状态会显示在下一个人头上。
+
 let generation = 0;
 
 const formatTime = (time) => {

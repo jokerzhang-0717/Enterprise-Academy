@@ -488,7 +488,6 @@ input {
   color: var(--app-on-fill);
 }
 
-/* 消息按钮复用 tool-btn 外观，只额外承载未读红点。 */
 .bell-btn {
   position: relative;
 }
