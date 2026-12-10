@@ -19,7 +19,7 @@
 
       <div v-else class="result-card">
 
-        <!-- 有本地快照就先渲染，但刷新失败要明确告诉用户「看到的可能不是最新成绩」 -->
+<!-- 刷新失败提示：看到的可能不是最新成绩 -->
         <div v-if="refreshError" class="result-stale-tip">
           {{ refreshError }}（当前显示的是交卷时的本地快照）
         </div>
@@ -111,7 +111,7 @@ const router = useRouter();
 const attemptId = String(route.params.attemptId || '');
 const loading = ref(true);
 const loadError = ref('');
-// 有本地快照时刷新失败的提示：不挡住页面，但要说明数据可能过期
+// 有本地快照时刷新失败的提示
 const refreshError = ref('');
 
 const remainingAttempts = ref(null);
@@ -198,12 +198,12 @@ onMounted(async () => {
       answers,
     };
 
-    // 满分优先取接口返回值（考试总分可能不是 100），最后才用题目分值合计兜底
+// 满分优先取接口返回值，最后用题目分值合计
     merged.totalScore = Number(detail?.examTotalScore || detail?.totalScoreFull || 0)
       || Number(stored?.totalScore || 0)
       || answers.reduce((sum, a) => sum + Number(a.questionScore || a.score || 0), 0)
       || 0;
-    // 总题数优先取服务端卷面题数，避免冷启动时把"已答题数"当成"总题数"
+// 总题数优先取服务端卷面题数
     merged.totalQuestions = Number(detail?.questionCount || 0)
       || Number(stored?.totalQuestions || 0)
       || answers.length;
@@ -245,8 +245,7 @@ onMounted(async () => {
         examRetryAllowed.value = false;
       }
     } catch {
-      // 取不到指派信息时保持"未知"（examRetryAllowed 仍为 null），
-      // 由按钮兜底放行，真不能考时后端会给出明确原因，比直接藏掉按钮更利于排查。
+// 取不到指派信息按未知处理，由按钮放行，后端会给原因
     }
   }
 });

@@ -17,9 +17,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtService {
 
-  /** 访问令牌：随 Authorization: Bearer 头发给前端，有效期 15 分钟。 */
+/** 访问令牌，15 分钟 */
   private static final String TOKEN_TYPE = "access";
-  /** 媒体令牌：只用于 <img>/<video> 这类无法带自定义头的 GET 请求，走 HttpOnly Cookie。 */
+/** 媒体令牌，走 HttpOnly Cookie，给 img、video 用 */
   private static final String MEDIA_TOKEN_TYPE = "media";
 
   private final JwtProperties properties;
@@ -32,7 +32,7 @@ public class JwtService {
     String secret = properties.getSecret();
     boolean production = isProductionLike(environment);
     if (secret == null || secret.isBlank()) {
-      // 显式把 EMP_JWT_SECRET 设成空串的情况：开发环境回落到内置密钥，生产环境直接拒绝。
+// 密钥显式设成空串时，开发环境退回内置密钥，生产拒绝启动
       if (production) {
         throw new IllegalStateException(
             "未配置 emp.jwt.secret：生产环境必须通过环境变量 EMP_JWT_SECRET 提供至少 32 字节的随机密钥"
@@ -59,11 +59,11 @@ public class JwtService {
     this.key = Keys.hmacShaKeyFor(bytes);
   }
 
-  /** 新签发的访问令牌。 */
+/** 新签发的访问令牌 */
   public record IssuedAccessToken(String token, String jti, long expiresInSeconds) {
   }
 
-  /** 生产（prod）profile 下必须显式提供独立密钥，不允许沿用内置开发密钥。 */
+/** 生产 profile 下必须自带密钥 */
   private static boolean isProductionLike(Environment environment) {
     for (String profile : environment.getActiveProfiles()) {
       if ("prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile)) {
@@ -74,7 +74,7 @@ public class JwtService {
     return active.toLowerCase().contains("prod");
   }
 
-  /** 解析后的访问令牌；凭证指纹用于在每次请求时校验账号状态。 */
+/** 解析后的令牌，凭证指纹用来校验账号状态 */
   public record ParsedAccessToken(AuthUser user, String jti, String credentialFingerprint,
                                   Instant expiresAt) {
   }
@@ -101,11 +101,7 @@ public class JwtService {
     return new IssuedAccessToken(token, jti, getExpireSeconds());
   }
 
-  /**
-   * 媒体令牌：只用于 /files/view/** 的图片、视频、附件读取。
-   * 有效期长于访问令牌，因为 &lt;img&gt;/&lt;video&gt; 无法携带 Authorization 头，
-   * 只能依赖登录时下发的 HttpOnly Cookie。
-   */
+/** 媒体令牌只给 /files/view/** 用，比访问令牌活得久 */
   public IssuedAccessToken createMediaToken(AuthUser user, String credentialFingerprint) {
     Instant now = Instant.now();
     Instant expiresAt = now.plusSeconds(mediaTokenSeconds);
@@ -127,20 +123,17 @@ public class JwtService {
     return new IssuedAccessToken(token, jti, mediaTokenSeconds);
   }
 
-  /**
-   * 仅接受带 jti / typ=access / 凭证指纹的访问令牌。
-   * 旧版本 12 小时令牌缺少这些声明，会直接失效并要求重新登录。
-   */
+/** 只认 typ=access 的令牌，老版本没有 jti 的会失效 */
   public ParsedAccessToken parseAccessToken(String token) {
     return parse(token, TOKEN_TYPE);
   }
 
-  /** 仅接受 typ=media 的媒体令牌，防止把访问令牌与媒体令牌混用。 */
+/** 只认 typ=media，防止两种令牌混用 */
   public ParsedAccessToken parseMediaToken(String token) {
     return parse(token, MEDIA_TOKEN_TYPE);
   }
 
-  /** 登出时用：不关心令牌类型，只要能解出 jti 就能把它拉黑。 */
+/** 登出用，只要能解出 jti 就行 */
   public ParsedAccessToken parseAnyToken(String token) {
     try {
       return parse(token, TOKEN_TYPE);

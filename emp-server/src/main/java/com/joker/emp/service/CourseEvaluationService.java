@@ -18,11 +18,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 培训评价：学员提交对课程内容与培训效果的评价，管理端统一管理与统计分析。
- *
- * <p>一人一课一条记录：再次提交视为修改，避免同一学员反复刷分。
- */
+/** 培训评价：学员一课一条，再提交算修改 */
 @Service
 public class CourseEvaluationService {
 
@@ -42,7 +38,7 @@ public class CourseEvaluationService {
     this.logService = logService;
   }
 
-  /** 学员端：课程平均分、评价条数、最近评价，以及「我的评价」回填。 */
+/** 课程平均分、条数、最近评价，以及我的评价 */
   public Map<String, Object> courseSummary(Long courseId) {
     Course course = requireCourse(courseId);
     Map<String, Object> stats = evaluationMapper.selectCourseSummary(courseId);
@@ -67,7 +63,7 @@ public class CourseEvaluationService {
     return result;
   }
 
-  /** 学员提交/修改评价，返回最新的课程评价汇总。 */
+/** 提交或修改评价，返回最新汇总 */
   @Transactional
   public Map<String, Object> save(Long courseId, Integer rating, String content, String suggestion) {
     Course course = requireCourse(courseId);
@@ -119,7 +115,7 @@ public class CourseEvaluationService {
         result.getRecords());
   }
 
-  /** 管理端：总量指标 + 评分分布（补齐 5→1 全部档位）+ 高分课程榜。 */
+/** 管理端总量、评分分布、高分课程榜 */
   public Map<String, Object> overview() {
     Map<String, Object> stats = evaluationMapper.selectOverview();
     Map<String, Object> result = new LinkedHashMap<>();
@@ -159,7 +155,7 @@ public class CourseEvaluationService {
     logService.record("course", "删除课程评价 #" + id, "course_evaluation", id);
   }
 
-  /** 学员删除自己发布的评价。 */
+/** 学员删自己的评价 */
   @Transactional
   public void deleteMine(Long courseId) {
     CourseEvaluation mine = findMine(courseId, AuthContext.userId());
@@ -185,7 +181,7 @@ public class CourseEvaluationService {
     return course;
   }
 
-  /** 评价列表只露姓：张*，避免学员端互相看到完整姓名。 */
+/** 列表只露姓，张* */
   private String maskName(Object name) {
     String text = name == null ? "" : String.valueOf(name).trim();
     if (text.isEmpty()) {

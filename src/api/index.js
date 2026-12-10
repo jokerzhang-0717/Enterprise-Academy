@@ -21,20 +21,10 @@ import {
   adaptUser,
 } from './adapters.js';
 
-/**
- * 管理端列表"一次拿够"的分页尺寸。
- * 后端 `MybatisPlusConfig` 的 maxLimit 是 200，超过会被静默截断，
- * 所以这里统一用 200，不要在各处散写 100/200（多了会被砍、少了会漏数据）。
- */
+/** 管理端列表一次拿够的分页尺寸，后端 maxLimit 是 200 */
 const ADMIN_LIST_SIZE = 200;
 
-/**
- * 管理端列表统一入口：先取第 1 页，后端 total 大于本页条数就把剩余页补齐。
- *
- * <p>管理端各页面的筛选、统计和分页器都基于"本地完整数组"计算，如果只取前 200 条，
- * 第 201 条之后的数据会静默消失（比如某个学员在管理端完全看不见）。
- * 这里把补齐逻辑收敛到一处，页面代码不用改。
- */
+/** 管理端列表统一入口：先取第一页，total 更大就补齐剩余页 */
 const fetchAdminList = async (path, params, adapt) => {
   const request = (page) =>
     http.get(path, { page, size: ADMIN_LIST_SIZE, ...params }).then((data) => ({
@@ -65,7 +55,7 @@ export const register = (payload) =>
 
 export const fetchMe = () => http.get('/auth/me').then(adaptUser);
 
-// 后端改密成功会换发一整套令牌（旧令牌立即失效），返回 {token, refreshToken, user}。
+// 改密后端会换一整套令牌，旧令牌立即失效
 export const changePassword = (oldPassword, newPassword) =>
   http.put('/auth/password', { oldPassword, newPassword }).then((data) => ({
     ...data,
@@ -159,8 +149,7 @@ export const deleteAdminUser = (id) => http.delete(`/admin/users/${id}`);
 export const updateAdminUserStatus = (id, accountStatus) =>
   http.put(`/admin/users/${id}/status`, { accountStatus });
 
-// 不传密码时后端生成一次性随机口令，并在响应里回一次 data.tempPassword；
-// 对方拿它登录后会被强制改密（must_change_password）。
+// 不传密码时后端生成一次性口令，响应里回一次 tempPassword
 export const resetAdminUserPassword = (id) =>
   http.post(`/admin/users/${id}/reset-password`, {});
 
@@ -222,7 +211,7 @@ export const deleteAdminExam = (id) => http.delete(`/admin/exams/${id}`);
 export const updateAdminExamStatus = (id, status) =>
   http.put(`/admin/exams/${id}/status`, { status });
 
-/** 自动抽题：按题型数量从公共题库随机组卷，后端会补满 100 分并替换当前卷面 */
+/** 自动抽题：按题型数量随机组卷，后端补满 100 分 */
 export const autoAssembleAdminExam = (id, payload) =>
   http.post(`/admin/exams/${id}/auto-assemble`, payload);
 
@@ -234,11 +223,7 @@ export const fetchAdminExamAttempt = (id) => http.get(`/admin/exam-attempts/${id
 export const gradeAdminExamAttempt = (id, payload) =>
   http.post(`/admin/exam-attempts/${id}/grade`, payload);
 
-/**
- * 题库查询参数归一化。
- * 直接把路由参数（字符串 id）传进来时，不能让它退化成 http.get 的 query，
- * 否则过滤条件会被丢掉、返回整个题库（组卷页会因此"进来就全选"）。
- */
+/** 题库查询参数归一化，别让字符串 id 退化成 query */
 const questionsQuery = (params) => {
   if (params === undefined || params === null) return {};
   if (typeof params === 'number') return { examId: params };
@@ -258,11 +243,11 @@ export const fetchAdminQuestions = (params = {}) => {
   });
 };
 
-/** 题库各题型数量统计。 */
+/** 题库各题型数量 */
 export const fetchAdminQuestionStats = (params = {}) =>
   http.get('/admin/questions/stats', params);
 
-/** 题库分页查询：返回 { total, page, size, records }，records 已适配。 */
+/** 题库分页查询，返回 total、page、size、records */
 export const fetchAdminQuestionsPage = (params = {}) => {
   const query = questionsQuery(params);
   return http.get('/admin/questions', query).then((data) => {
@@ -287,11 +272,11 @@ export const fetchAdminQuestion = (id) => http.get(`/admin/questions/${id}`);
 
 export const deleteAdminQuestion = (id) => http.delete(`/admin/questions/${id}`);
 
-/** 该题库题被哪些考试卷面引用（返回 [{ copyId, examId, examTitle, examStatusLabel, attemptCount, syncable, questionNo, score }]）。 */
+/** 这道题被哪些卷面引用 */
 export const fetchAdminQuestionReferences = (id) =>
   http.get(`/admin/questions/${id}/references`);
 
-/** 把题库题的改动同步到引用它的未发布卷面副本，返回 { updated, skipped: [{ examId, examTitle, reason }] }。 */
+/** 把题库题的改动同步到未发布的卷面副本 */
 export const syncAdminQuestion = (id) => http.post(`/admin/questions/${id}/sync`, {});
 
 export const fetchAdminLeaves = (params = {}) =>
@@ -308,7 +293,7 @@ export const approveAdminLeave = (id, status, remark = '') =>
 export const fetchAdminCheckins = (params = {}) =>
   fetchAdminList('/admin/checkins', params, adaptAdminCheckin);
 
-// 区间导出：一次取回整月签到明细，前端拼 CSV 下载（不依赖分页）。
+// 区间导出，一次取整月签到明细
 export const fetchAdminCheckinRange = (params = {}) =>
   http.get('/admin/checkins/range', params)
     .then((data) => (Array.isArray(data) ? data : (data?.records || [])).map(adaptAdminCheckin));
@@ -355,7 +340,7 @@ export const updateAdminAnnouncementStatus = (id, status) =>
 export const toggleAdminAnnouncementTop = (id, isTop) =>
   http.put(`/admin/announcements/${id}/top`, { isTop });
 
-/** 上传接口可能返回绝对地址；统一归一化为同源相对路径，避免把 127.0.0.1:8080 存进数据库。 */
+/** 绝对地址归一化成同源相对路径 */
 export const normalizeFileUrl = (url) => (url || '').replace(/^https?:\/\/[^/]+/, '');
 
 export const uploadFile = async (file, folder = 'common') => {
@@ -375,24 +360,24 @@ export const sha256Hex = async (file) => {
     byte.toString(16).padStart(2, '0')).join('');
 };
 
-/** 课程评价：某门课的汇总 + 我的评价 + 最近几条（脱敏）评价 */
+/** 某门课的评价汇总、我的评价和最近几条 */
 export const fetchCourseEvaluations = (courseId) => http.get(`/courses/${courseId}/evaluations`);
 
-/** 课程评价：提交（一人一课一条，重复提交视为修改） */
+/** 提交评价，一课一条，重复提交算修改 */
 export const submitCourseEvaluation = (courseId, payload) =>
   http.post(`/courses/${courseId}/evaluations`, payload);
 
-/** 管理端培训评价分页 */
+/** 管理端评价分页 */
 export const fetchAdminEvaluations = (params = {}) =>
   fetchAdminList('/admin/evaluations', params, adaptAdminEvaluation);
 
-/** 管理端培训评价统计概览 */
+/** 管理端评价统计 */
 export const fetchAdminEvaluationOverview = () => http.get('/admin/evaluations/overview');
 
-/** 管理端删除一条评价 */
+/** 管理端删评价 */
 export const deleteAdminEvaluation = (id) => http.delete(`/admin/evaluations/${id}`);
 
-/** 学员删除自己发布的课程评价 */
+/** 学员删自己的评价 */
 export const deleteCourseEvaluation = (courseId) => http.delete(`/courses/${courseId}/evaluations`);
 
 export const presignUploadFile = async (file, folder = 'common', courseCode = null, episode = null) => {

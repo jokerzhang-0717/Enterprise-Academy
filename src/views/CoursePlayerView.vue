@@ -88,7 +88,7 @@
           </div>
         </section>
 
-        <!-- 多视频时保留原详情卡里的「无视频完成」能力 -->
+<!-- 多视频时留一个手动完成入口 -->
         <section v-if="!isSingleLesson && currentLesson && !hasVideo && !currentLesson.completed" class="card detail-card">
           <div class="card-head">
             <h2 class="card-title"><FileText class="icon icon-blue" /> 课程详情</h2>
@@ -126,7 +126,6 @@
             </button>
           </div>
 
-          <!-- 发表区：头像 + 一行输入框 + 右侧发布按钮，星级显示在下面一行 -->
           <div v-else class="eval-editor">
             <span class="eval-avatar eval-avatar--me">
               <img v-if="user && user.avatarUrl" :src="user.avatarUrl" alt="" class="eval-avatar-img" />
@@ -281,9 +280,8 @@
         </section>
       </div>
 
-      <!-- 右栏：始终显示。多视频=选集；单视频=课程信息 + 更多课程 -->
+<!-- 右栏：选集 + 推荐 -->
       <aside class="col-side">
-        <!-- 多视频才显示选集面板；单视频时右栏只留推荐 -->
         <div v-if="!isSingleLesson" class="bili-panel">
           <div class="bili-panel-head">
             <h2 class="bili-head-title">视频选集</h2>
@@ -308,7 +306,6 @@
           </div>
         </div>
 
-        <!-- 单视频课程：课程信息放在推荐列表上方 -->
         <section v-if="isSingleLesson" class="video-info">
           <h2 class="vi-title">{{ courseTitle }}</h2>
           <p class="vi-desc">{{ courseSummary }}</p>
@@ -379,7 +376,6 @@ const elapsedSeconds = ref(0);
 const savingProgress = ref(false);
 const { show: showToast } = useToast();
 
-/* ---------------------------------------------------------------- 培训评价 */
 const EMPTY_EVALUATION = {
   evaluationCount: 0,
   canEvaluate: false,
@@ -397,7 +393,7 @@ const evalForm = ref({ rating: 5, content: '' });
 const EVAL_RATING_TEXT = ['', '很差', '一般', '还行', '满意', '非常满意'];
 const evalRatingText = computed(() => EVAL_RATING_TEXT[evalForm.value.rating] || '');
 
-/* 直接铺在视频下方，按哔哩哔哩那样分页展示，每页 10 条 */
+// 每页 10 条
 const EVAL_PAGE_SIZE = 10;
 const evalPage = ref(1);
 const expandedIds = ref([]);
@@ -428,7 +424,7 @@ const pageItems = computed(() => {
   const start = (evalPage.value - 1) * EVAL_PAGE_SIZE;
   return allCommentItems.value.slice(start, start + EVAL_PAGE_SIZE);
 });
-/* 页码：首尾页 + 当前页附近，中间用省略号，跟哔哩哔哩一致 */
+// 首尾页 + 当前页附近，中间省略号
 const pagerItems = computed(() => {
   const total = totalPages.value;
   const current = evalPage.value;
@@ -462,7 +458,7 @@ const initialOf = (name) => {
   const text = String(name || '').replace(/\*/g, '').trim();
   return text ? text.slice(0, 1) : '学';
 };
-/* 是否显示「展开」：按真实排版测量（文字被 4 行截断才显示），不靠字数猜 */
+// 按真实排版测有没有被截断，不靠字数猜
 const overflowIds = ref([]);
 const evalListRef = ref(null);
 const measureOverflow = () => {
@@ -472,13 +468,12 @@ const measureOverflow = () => {
   root.querySelectorAll('.eval-comment-text').forEach((el) => {
     const id = el.dataset.evalId;
     if (!id) return;
-    // 已展开的条目测不到溢出，沿用上一轮判定，避免「收起」按钮消失
+// 已展开的条目测不到溢出，沿用上一轮判定
     if (!el.classList.contains('eval-comment-text--clamp') && overflowIds.value.includes(id)) {
       found.push(id);
       return;
     }
-    // -webkit-line-clamp 下 scrollHeight 不可靠（有时等于可视高度），
-    // 直接摘掉截断类量一次真实高度，再戴回去，几行 DOM 的代价可以接受
+// 截断后 scrollHeight 不准，摘掉类再量一次
     el.classList.remove('eval-comment-text--clamp');
     const fullHeight = el.offsetHeight;
     el.classList.add('eval-comment-text--clamp');
@@ -510,7 +505,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('resize', onEvalResize);
 }
 
-/* 时间按哔哩哔哩评论区的写法展示：2026-12-05 10:20 */
+// 2026-12-05 10:20
 const formatEvalTime = (value) => {
   if (!value) return '';
   const text = String(value).replace('T', ' ');
@@ -540,11 +535,12 @@ const loadEvaluation = async (courseId) => {
   syncComposer();
 };
 
-/* 输入框随内容长高，默认就是一行高度，不主动撑开会话区 */
+// 输入框按内容长高
 const growInput = () => {
   const el = evalInput.value;
   if (!el) return;
-  const MAX = 88; // 再高就在框内滚动，不往外顶
+  // 再高就在框内滚动，不往外顶
+  const MAX = 88;
   el.style.height = 'auto';
   const next = Math.min(el.scrollHeight, MAX);
   el.style.height = next + 'px';
@@ -561,14 +557,14 @@ const syncComposer = (prefill = false, keepOpen = false) => {
     rating: evaluation.value.myRating || 5,
     content: prefill ? evaluation.value.myContent || '' : '',
   };
-  // 已经评过就默认收起，避免看着像「可以再评一次」；用户点「修改」时保持展开
+// 评过就收起，点修改时保持展开
   if (!keepOpen) {
     composerOpen.value = !evaluation.value.myRating;
   }
   nextTick(growInput);
 };
 
-/* 点自己那条评价的「修改」时，把光标送进输入框 */
+// 点修改时把光标送进输入框
 const focusComposer = () => {
   evalError.value = '';
   syncComposer(true, true);
@@ -632,11 +628,11 @@ const submitEvaluation = async () => {
     evalSubmitting.value = false;
   }
 };
-// 鼠标在播放器上移动时显示控制按钮，停止移动后自动隐藏
+// 鼠标动了才显示控制按钮
 const cursorActive = ref(false);
 let cursorIdleTimer = null;
 let lastProgressSavedAt = 0;
-// 观看位置落盘间隔（毫秒）
+// 落盘间隔（毫秒）
 const PROGRESS_SAVE_INTERVAL_MS = 5000;
 let heartbeatTimer = null;
 let heartbeatInFlight = false;
@@ -650,14 +646,13 @@ let completionInProgress = false;
 
 const listCourse = computed(() => {
   const list = learnerStore.courses || [];
-  // 找不到就直接留空：以前会回落到"第一门有课时的课"，
-  // 结果页面显示另一门课、进度却按 URL 里的课程提交，学员看到的是"保存失败"。
+// 找不到就留空，别回落到别的课，否则进度会提交到错的课程
   return list.find(c => c.id === props.courseId) || null;
 });
 
 const loadError = ref('');
 
-// 与后端 last_studied_at 保持同一种本地时间格式，避免 UTC 串和本地串混排导致排序错乱
+// 与后端 last_studied_at 用同一种本地时间格式
 const localNowString = () => {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -678,8 +673,7 @@ const detail = ref(null);
 const course = computed(() => {
   const base = listCourse.value;
   const fetched = detail.value;
-  // 缓存列表里没有这门课（下架、或超过列表条数）时，用详情接口返回的数据渲染，
-  // 但绝不换成列表里的其它课程。
+// 列表里没这门课用得详情接口的数据，但不换成别的课
   if (fetched && (!base || fetched.id === base.id)) return { ...(base || {}), ...fetched };
   return base;
 });
@@ -696,8 +690,7 @@ const currentGlobalIndex = computed(() => {
   return playing.value.li + 1;
 });
 
-// 是否真的播到结尾（留 5 秒容差）。后端 30 秒即可把一节标成 completed，
-// 不能用 completed 判断「已看完」，否则看几十秒的课会被当成从头再来。
+// 留 5 秒容差，后端 30 秒就标 completed，不能拿它判断
 const isFullyWatched = (lesson) => {
   const watched = Number(lesson?.watchedSeconds || 0);
   const duration = Number(lesson?.durationSeconds || 0);
@@ -722,30 +715,29 @@ const positionOfProgress = () => {
       done: isFullyWatched(lesson),
     });
   }
-  // 优先用更新时间排序（精确）；旧接口没有时间字段时退化为按观看秒数近似
+// 有时间戳按时间排，没有就按秒数近似
   const useTimestamp = watchedLessons.some((item) => item.stamp > 0);
   let latest = null;
   for (const item of watchedLessons) {
     const rank = useTimestamp ? item.stamp : item.watched;
-    // 排序键相同（如批量导入的时间戳一致）时，优先没真看完的课时
+// 时间戳撞了优先没真看完的
     const better = !latest || rank > latest.rank
       || (rank === latest.rank && latest.done && !item.done);
     if (better) latest = { ...item, rank };
   }
   if (latest) {
-    // 以实际播放位置为准：看过但没看到结尾，就应该回到这一节继续，
-    // 不能因为后端把「看满门槛」标成 completed 就跳到下一节从头播。
+// 没看到结尾就回到这一节，别因为标了 completed 就跳到下一节
     if (!latest.done) return { ci: 0, li: latest.li };
-    // 这一节确实看到结尾了，顺延到下一节
+// 看到结尾了，顺延到下一节
     if (latest.li + 1 < lessons.length) return { ci: 0, li: latest.li + 1 };
     return { ci: 0, li: latest.li };
   }
-  // 回退：按已完成课时数定位到下一节
+// 回退：按已完成课时数定位
   let completedCount = lessons.filter((lesson) => lesson.completed).length;
   if (completedCount > 0 && completedCount < totalLessons.value) {
     return { ci: 0, li: completedCount };
   }
-  // 最后回退：按课程总进度百分比
+// 再不行按总进度百分比
   const pct = Math.min(100, Math.max(0, Number(course.value?.progress) || 0));
   const remaining = Math.round((totalLessons.value * pct) / 100);
   const idx = Math.min(Math.max(0, remaining), Math.max(0, lessons.length - 1));
@@ -771,7 +763,7 @@ const syncPosition = () => {
   const spot = positionOfProgress();
   progress.value = spot;
   playing.value = { ...spot };
-  // 计时基准同步为当前课时已观看秒数，避免初次进入后从 0 覆盖已有进度
+// 计时基准取该课时已看秒数，别从 0 覆盖进度
   elapsedSeconds.value = Math.floor(Number(chapters.value[spot.li]?.watchedSeconds || 0));
 };
 
@@ -800,7 +792,7 @@ watch(
 
 const currentLesson = computed(() => chapters.value[playing.value.li] || null);
 const hasVideo = computed(() => !!currentLesson.value?.url);
-// 单视频课程：采用专属的宽屏沉浸布局，不再显示「1/1」的选集侧栏
+// 单视频课程不显示 1/1 选集
 const isSingleLesson = computed(() => totalLessons.value === 1);
 const courseTitle = computed(() => course.value?.title || '未命名课程');
 const courseSummary = computed(() => course.value?.summary || '管理端还没有填写课程简介。');
@@ -809,10 +801,10 @@ const courseCover = computed(
     || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1200&q=80'
 );
 
-// 相关课程推荐（排除当前课程，随机取 6 门）
+// 推荐课程随机取 6 门
 const relatedCourses = computed(() => {
   const list = learnerStore.courses.filter(c => c.published && c.id !== props.courseId);
-  // Fisher-Yates 洗牌后取前 6，保证每次进入都可能是不同课程
+// 洗牌后取前 6，每次进都可能不一样
   const shuffled = [...list];
   for (let i = shuffled.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -883,22 +875,21 @@ const saveCurrentProgress = async (completed = false, seconds = elapsedSeconds.v
   }
 };
 
-// 切换分集时旧 <video> 仍可能派发 timeupdate / pause 等事件。
-// 必须校验事件来源，否则旧视频的播放时间会被写成新分集的进度，导致新分集从旧时间续播。
+// 切集时旧 video 还会派发事件，不校验来源会写错进度
 const isActiveVideoEvent = (event) => {
   const video = event?.target;
   if (!video || video !== videoEl.value) return false;
   return video.getAttribute('src') === currentLesson.value?.url;
 };
 
-// 断点续学：仅从「继续上次学习」入口进来、且是首节课时跳到上次观看位置。
+// 续播到上次的位置
 const handleVideoLoaded = (event) => {
   const video = event.target;
   const lesson = currentLesson.value;
   if (!video || !lesson || !isActiveVideoEvent(event)) return;
   const watched = Math.floor(Number(lesson.watchedSeconds || 0));
   const duration = Number(video.duration || lesson.durationSeconds || 0);
-  // 看到接近结尾（留 5 秒容差）视为已看完，不回退；没看到结尾就续播
+// 接近结尾就算看完，不回退
   if (isFullyWatched(lesson) || watched <= 0) return;
   const resumeAt = Math.min(watched, Math.max(0, duration - 5));
   if (resumeAt <= 0) return;
@@ -906,7 +897,7 @@ const handleVideoLoaded = (event) => {
   try {
     video.currentTime = resumeAt;
   } catch {
-    // 某些浏览器在元数据阶段设置 currentTime 会失败，忽略即可
+// 元数据阶段设 currentTime 可能失败，忽略
   }
 };
 
@@ -914,8 +905,7 @@ const handleVideoTimeUpdate = async (event) => {
   if (!isActiveVideoEvent(event)) return;
   const seconds = Math.floor(event.target.currentTime || 0);
   elapsedSeconds.value = Math.max(elapsedSeconds.value, seconds);
-  // 每 5 秒落一次盘：后端允许的涨幅是「距上次上报的流逝时间 + 5 秒」，
-  // 5 秒节流既不会触发防刷，也不会像原来那样丢掉十几秒的观看位置。
+// 每 5 秒落一次盘，后端允许的涨幅是流逝时间 + 5 秒
   if (Date.now() - lastProgressSavedAt >= PROGRESS_SAVE_INTERVAL_MS) {
     await saveCurrentProgress(false, elapsedSeconds.value);
   }
@@ -1019,7 +1009,7 @@ const handleVideoPlay = (event) => {
 };
 
 const togglePlayback = async () => {
-  // 已看完的课时允许重播复习；重播不再累计学时、不再改写完成状态。
+// 已看完重播不累计学时
   if (!currentLesson.value || !hasVideo.value) return;
   const video = videoEl.value;
   if (!video) return;
@@ -1034,7 +1024,7 @@ const togglePlayback = async () => {
   }
 };
 
-// 鼠标移动时显示按钮，并重置隐藏定时器
+// 显示按钮并重置隐藏定时器
 const onScreenMouseMove = () => {
   cursorActive.value = true;
   if (cursorIdleTimer) {
@@ -1055,7 +1045,7 @@ const onScreenMouseLeave = () => {
 
 const handleVideoSeeked = (event) => {
   if (!isActiveVideoEvent(event)) return;
-  // 拖动进度条时立刻落盘，别等下一次 5 秒节流
+// 拖进度条立刻落盘
   const seconds = Math.floor(event.target.currentTime || 0);
   if (seconds <= 0) return;
   elapsedSeconds.value = Math.max(elapsedSeconds.value, seconds);
@@ -1154,7 +1144,7 @@ const openLesson = async (ci, li) => {
   }
   playing.value = { ci, li };
   videoErrorLessonId = '';
-  // 切换课时后，计时基准重置为该课时已观看的时长，避免沿用上一课时的秒数
+// 切换课时后计时基准也跟着换
   elapsedSeconds.value = Math.floor(Number(chapters.value[li]?.watchedSeconds || 0));
 
   await nextTick();
@@ -1215,8 +1205,7 @@ onBeforeUnmount(() => {
     cursorIdleTimer = null;
   }
   void stopStudySession();
-  // 退出时以播放器的真实位置为准落盘。已完成（看满 30 秒门槛）的课时同样要存，
-  // 否则断点会停在最后一次 15 秒节流的时刻，重进就退回十几秒。
+// 退出按播放器真实位置落盘，否则断点会退回上一次节流的时刻
   const liveSeconds = Math.max(
     elapsedSeconds.value,
     Math.floor(Number(videoEl.value?.currentTime) || 0),
@@ -1389,17 +1378,16 @@ onBeforeUnmount(() => {
   gap: 20px;
   align-items: start;
 }
-/* B 站式两栏：播放器 + 右侧信息/推荐。阈值放在内容区常见宽度，保证侧栏常驻 */
+/* 两栏：播放器 + 右侧 */
 @media (min-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.42fr); }
-  /* 右栏不做吸附：和视频框一起随页面滚走（跟哔哩哔哩一致） */
 .col-side {
   align-self: start;
   min-width: 0;
 }
 }
 
-/* 单视频课程：单列满宽，不留空列 */
+/* 单视频：单列满宽 */
 
 .col-main, .col-side {
   display: flex;
@@ -1448,7 +1436,6 @@ onBeforeUnmount(() => {
   background: #060b18;
 }
 
-/* 中央播放/暂停按钮 */
 .center-play {
   position: absolute;
   top: 50%;
@@ -1485,7 +1472,7 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%) scale(1.05);
 }
 
-/* 暂停时始终显示播放键；播放中仅鼠标移动时显示，停止移动自动隐藏 */
+/* 暂停时显示播放键 */
 .center-play:not(.center-play--playing),
 .screen--cursor-active .center-play {
   opacity: 1;
@@ -1608,7 +1595,6 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
-/* ===== B 站风格：播放器下方视频信息 ===== */
 .video-info {
   display: flex; flex-direction: column; gap: 14px;
   padding: 4px 2px;
@@ -1628,9 +1614,7 @@ onBeforeUnmount(() => {
   background: var(--app-surface-2); color: var(--app-text-3); font-size: 12px;
 }
 
-/* 侧栏：单视频课程信息卡 */
 
-/* 侧栏：更多课程推荐（B 站右栏视频卡片） */
 .rec-panel { margin-top: 16px; }
 .rec-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
 .rec-item { display: flex; gap: 10px; cursor: pointer; padding: 4px; border-radius: 8px; transition: background .16s ease; }
@@ -1718,7 +1702,6 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
 }
 
-/* ------------------------------------------------- 培训评价（哔哩哔哩评论区式） */
 .eval-panel { margin-top: 16px; padding-bottom: 6px; }
 
 .eval-head {
@@ -1743,7 +1726,6 @@ onBeforeUnmount(() => {
 .eval-tab:hover { color: var(--app-text-2); }
 .eval-tab--on { color: var(--app-text-1); font-weight: 600; }
 
-/* 头像 */
 .eval-avatar {
   flex: 0 0 auto;
   width: 48px;
@@ -1761,10 +1743,9 @@ onBeforeUnmount(() => {
 .eval-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .eval-avatar--me { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
 
-/* 发表入口 */
 .eval-editor { display: flex; align-items: flex-start; gap: 14px; padding: 2px 20px 20px; }
 
-/* 发表区：一整块浅底书写区，聚焦时整块高亮，输入框本身无边框、无滚动条 */
+/* 发表区：聚焦整块高亮 */
 .eval-composer {
   flex: 1 1 auto;
   min-width: 0;
@@ -1876,7 +1857,6 @@ onBeforeUnmount(() => {
 .eval-btn--ghost:hover:not(:disabled) { border-color: var(--app-accent-border); color: var(--app-accent-deep); }
 .eval-btn--ghost:disabled { opacity: 0.45; cursor: default; }
 
-/* 评论条目 */
 .eval-comments {
   list-style: none;
   margin: 0;
@@ -2082,7 +2062,7 @@ onBeforeUnmount(() => {
 
 .eval-dialog-btn--danger {
   border-color: transparent;
-  /* 破坏性操作固定用可读的深红：白字对比度 6.4，浅色/曜黑主题都成立 */
+/* 破坏性操作：白字对比度 6.4，两套主题都够 */
   background: #c62828;
   color: #fff;
 }
@@ -2114,7 +2094,6 @@ onBeforeUnmount(() => {
   color: var(--app-text-4);
 }
 
-/* 分页（哔哩哔哩式页码） */
 .eval-pager {
   display: flex;
   align-items: center;

@@ -5,10 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/**
- * 凭证指纹：把用户当前口令散列摘要写进访问 / 刷新令牌。
- * 修改或重置密码后指纹变化，旧令牌会在下一次请求时立即失效。
- */
+// 口令散列摘要写进令牌，改密后旧令牌立即失效
 public final class CredentialFingerprint {
 
   private CredentialFingerprint() {

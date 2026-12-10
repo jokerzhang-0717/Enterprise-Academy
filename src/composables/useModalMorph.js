@@ -1,10 +1,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-/**
- * 管理端弹窗与首页入职手册共用同一套形变语言：
- * 从触发元素（表格行、按钮、卡片）的位置与大小展开，关闭时收回原处。
- * 触发元素在 pointerdown 阶段记录一次、全局共享，业务代码不需要传参。
- */
+/** 管理端弹窗与首页手册共用一套：从触发元素的位置和大小展开，关闭时收回 */
 
 export const MODAL_MORPH_MS = 420
 export const MODAL_FADE_MS = 220

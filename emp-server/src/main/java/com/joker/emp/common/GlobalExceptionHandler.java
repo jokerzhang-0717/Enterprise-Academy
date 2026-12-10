@@ -91,11 +91,7 @@ public class GlobalExceptionHandler {
         .body(ApiResponse.fail(400, "数据约束校验失败，请检查关联数据或重复项"));
   }
 
-  /**
-   * 视频流 / 大文件下载时客户端主动断开（拖动进度、暂停、切换分集、关闭页面），
-   * 属于正常行为。此时响应已开始写字节，Content-Type 已锁定为文件类型，
-   * 不能再尝试序列化 JSON 错误响应，直接静默结束即可。
-   */
+/** 客户端主动断开（拖进度、切集、关页面）属于正常，不记日志 */
   @ExceptionHandler(ClientAbortException.class)
   public void handleClientAbort(ClientAbortException ex) {
     if (log.isDebugEnabled()) {

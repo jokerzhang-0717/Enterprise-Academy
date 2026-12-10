@@ -76,8 +76,7 @@ export const adaptUser = (user) => {
     ...user,
     id: toId(user.id),
     numericId: user.id,
-    // 姓名可能缺失（历史数据、接口裁剪）：Header / Sidebar 直接取首字母渲染，
-    // 留空会让 charAt 抛错并白屏，这里兜一个占位。
+// 姓名为空时兜个占位，否则 Header 取首字母会抛错白屏
     name: user.name || user.realName || '',
     employeeId: user.employeeNo || user.employeeId || '',
     employeeNo: user.employeeNo || user.employeeId || '',
@@ -110,7 +109,7 @@ export const adaptLesson = (lesson) => ({
   lastStudiedAt: lesson.lastStudiedAt || null,
 });
 
-// 分类只有一个来源：course_category.label（后端按 category_id 联表得出）
+// 分类名只认 course_category.label
 const categoryLabelOf = (course) =>
   (course?.categoryLabel || '').trim() || '视频课程';
 
@@ -136,7 +135,7 @@ export const adaptCourse = (course) => {
     progressPercent: Number(course.progressPercent ?? course.progress ?? 0),
 
     published: course.statusCode === 2,
-    // 后端返回平铺 lessons；兼容旧字段 chapters[].lessons
+// 平铺 lessons，兼容老的 chapters[].lessons
     syllabus: Array.isArray(course.lessons)
       ? course.lessons.map(adaptLesson)
       : (course.chapters || []).flatMap((ch) => (ch.lessons || []).map(adaptLesson)),
@@ -166,8 +165,7 @@ const assignmentStatusToUi = (assignment) => {
   if (examStatus === 2 || examStatus === 5) return 'not_started';
   if (examStatus === 4) return 'completed';
   if (examStatus === 3) {
-    // 已开考（存在进行中的答卷）→ in_progress；次数用完 → completed；
-    // 窗口已开放且还有次数但没开考 → available（可开始作答）
+// 有答卷在飞算进行中，次数用完算已完成
     if (assignment.inProgressAttemptId != null) return 'in_progress';
     if (remaining <= 0) return 'completed';
     return 'available';
@@ -468,8 +466,7 @@ export const adaptAttemptAnswer = (answer) => {
     referenceAnswer: answer.referenceAnswer || '',
     analysis: answer.analysis || '',
     selectedKeys: answer.selectedKeys || '',
-    // 注意不能写成 '...'.split('')：空串会得到 ['']，考场据此认为该题「已作答」，
-    // 断点续答后未答题全被涂成已答，考生会以为做完而提前交卷。
+// 别写成 split('')，空串会得到 ['']，考场会当成已作答
     selectedList: String(answer.selectedKeys || '').match(/[A-Za-z]/g) || [],
     answerText: answer.answerText || '',
     isFlagged: Boolean(answer.isFlagged),
@@ -483,8 +480,7 @@ export const adaptExamSession = (session) => {
     ...session,
     attemptId,
     numericAttemptId: attemptId,
-    // 缺失就是「服务端没给」，保持 null 让考场回落到试卷时长；
-    // 归一成 0 会让倒计时立刻走完、进考场就自动交卷。
+// null 就回落到试卷时长，归一成 0 会直接交卷
     remainingSeconds: session.remainingSeconds == null ? null : Number(session.remainingSeconds),
     questions: (session.questions || []).map(adaptExamQuestion),
     answers: (session.answers || []).map(adaptAttemptAnswer),

@@ -160,7 +160,7 @@ const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 
 const { page, totalPages, paged: pagedAnnouncements } = usePager(announcements, 5);
 
-// 列表本身是登录时的快照，别的管理员发/删了公告这里看不到，进页面先拉一次。
+// 列表是登录快照，进页面先拉一次
 onMounted(() => {
   loadAnnouncements().catch(() => {});
 });
@@ -215,7 +215,7 @@ const saveDraft = async (publishNow = false) => {
         title: form.value.title,
         content: form.value.content
       });
-      // 编辑接口只保存标题与正文，状态要单独更新，否则"立即发布"实际仍是草稿。
+// 状态要单独更新，否则立即发布还是草稿
       if (publishNow) await updateAdminAnnouncementStatus(editingId.value, 2);
     } else {
       await createAdminAnnouncement({

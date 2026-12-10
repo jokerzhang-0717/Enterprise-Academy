@@ -1,6 +1,4 @@
-// 题干 / 选项里的代码识别与高亮。
-// 目标：题面里出现代码时按代码块显示（等宽、缩进保留、语法着色），普通中文说明仍按段落显示。
-// 零依赖实现，所有文本先转义再着色，v-html 不存在注入风险。
+// 识别并高亮题干里的代码
 
 const CODE_LANG_RULES = [
   { lang: 'java', re: /\b(System\.out|public\s+static\s+void|String\[\]|extends\s+\w+|class\s+\w+\s*\{)/ },
@@ -19,7 +17,7 @@ export const guessLang = (code) => {
 
 const CJK_END = /[。？！，、；：]$/;
 
-// 单行是否是代码：有分号/大括号结尾、明显缩进、赋值与比较运算、方法调用等
+// 判断单行像不像代码：缩进、分号、赋值、方法调用
 const isCodeLine = (line) => {
   const text = line.trim();
   if (!text) return false;
@@ -66,8 +64,7 @@ export const highlight = (code) => {
 
 const inlineHtml = (text) => escapeHtml(text).replace(/`([^`]+)`/g, '<code class="code-inline">$1</code>');
 
-// 把「一整行塞满的代码」按语句边界（; { }）展开成多行并补缩进，
-// 这样不用横向拖动也能读，且换行永远落在语句边界而不是单词中间。
+// 一整行塞满的代码按语句边界拆成多行
 const reflowCode = (code) => {
   const source = String(code);
   let out = '';
@@ -94,7 +91,8 @@ const reflowCode = (code) => {
       atLineStart = false;
       continue;
     }
-    if (atLineStart && /\s/.test(ch)) continue; // 行首空白交给缩进处理
+    // 行首空白交给缩进处理
+    if (atLineStart && /\s/.test(ch)) continue;
     if (ch === '(') { parens += 1; out += ch; atLineStart = false; continue; }
     if (ch === ')') { parens = Math.max(0, parens - 1); out += ch; atLineStart = false; continue; }
     if (ch === '}') {
@@ -128,7 +126,7 @@ const reflowCode = (code) => {
     .trim();
 };
 
-// 单行超过这个长度才重排：短代码保持原样，避免打乱作者手写的排版
+// 超过这个长度才重排，短的保留原样
 const REFLOW_THRESHOLD = 96;
 
 const prepareCode = (code) => {
@@ -138,7 +136,7 @@ const prepareCode = (code) => {
   const longLines = lines.length > 1 && lines.every(line => line.length > 0);
   if (singleLine) return reflowCode(text);
   if (longLines && lines.some(line => line.length > REFLOW_THRESHOLD && line.includes(';'))) {
-    // 多行块里某一两行太长：只重排那条长行，其余行保持作者排版
+// 多行块里只有某行太长时，只重排那一行
     return lines
       .map(line => (line.length > REFLOW_THRESHOLD ? reflowCode(line) : line))
       .join('\n');
@@ -146,23 +144,22 @@ const prepareCode = (code) => {
   return text;
 };
 
-// 中文与中文标点（全角括号、问号、顿号等）都算“非代码”
+// 全角字符和中文都算非代码
 const HAS_CJK = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 const CODE_MARK = /[;{}()=<>[\]]/;
-// 片段够长且带代码符号，才算“真代码”，避免把单个英文单词当代码
+// 够长又带代码符号才算真代码
 const isCodeish = (str) => {
   const text = String(str).trim();
   return text.length >= 6 && CODE_MARK.test(text) && !HAS_CJK.test(text);
 };
 
-// 一行里既有中文说明又有代码时拆成两段，例如
-// “以下代码编译运行的结果是？ String s = null; try { … }” → [说明, 代码]
+// 一行里中英文混排就拆成说明和代码两段
 const splitMixedLine = (line) => {
   const text = line.trim();
   if (!text) return [];
   if (!HAS_CJK.test(text)) return [{ type: isCodeLine(text) ? 'code' : 'text', text }];
 
-  // 代码在前、说明在后
+// 代码在前
   const firstCjk = text.search(HAS_CJK);
   if (firstCjk > 0) {
     const head = text.slice(0, firstCjk).trim();
@@ -174,7 +171,7 @@ const splitMixedLine = (line) => {
     }
   }
 
-  // 说明在前、代码在后：找到第一个“后面再没有中文”的位置
+// 说明在前，找最后一个中文之后的位置
   let splitAt = -1;
   for (let i = 1; i < text.length; i += 1) {
     const tail = text.slice(i);
@@ -196,12 +193,12 @@ const splitMixedLine = (line) => {
   return [{ type: isCodeLine(text) ? 'code' : 'text', text }];
 };
 
-// 把一段题面拆成 [{ type: 'text' | 'code', text, html, lang }]
+// 把题面拆成 text 和 code 片段
 export const splitCodeSegments = (raw) => {
   const text = String(raw || '').replace(/\r\n?/g, '\n');
   if (!text.trim()) return [];
 
-  // 1) 显式代码围栏优先
+// 先认显式代码围栏
   if (text.includes('```')) {
     const segments = [];
     const parts = text.split(/```/);
@@ -221,7 +218,7 @@ export const splitCodeSegments = (raw) => {
     return segments;
   }
 
-  // 2) 按行自动分块：先把每行拆成「说明 / 代码」片段，再把相邻同类型片段合并
+// 再按行自动分块，相邻同类型合并
   const lines = text.split('\n');
   const segments = [];
   const parts = [];
@@ -244,7 +241,7 @@ export const splitCodeSegments = (raw) => {
     parts.push(...splitMixedLine(line));
   });
 
-  // 相邻同类型片段合并：多行代码合成一个块，多行说明合成一段
+// 相邻同类型合并：多行代码一段，多行说明一段
   parts.forEach((part) => {
     const isCode = part.type === 'code';
     if (buffer.length && isCode !== bufferIsCode) flush();

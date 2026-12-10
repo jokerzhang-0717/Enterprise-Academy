@@ -124,7 +124,7 @@ public class CertificateService {
     if (request.userId() != null) issue.setUserId(request.userId());
     if (request.serialNumber() != null && !request.serialNumber().isBlank()) {
       String serial = request.serialNumber().trim();
-      // 改编号也要查重，否则撞唯一键只会冒出一句"数据约束校验失败"，管理员看不出原因。
+// 改编号也要查重，撞唯一键只会报数据约束校验失败
       if (!serial.equals(issue.getSerialNumber())) {
         long duplicate = issueMapper.selectCount(Wrappers.<CertificateIssue>lambdaQuery()
             .eq(CertificateIssue::getSerialNumber, serial)
@@ -140,11 +140,10 @@ public class CertificateService {
     if (request.validityLabel() != null) {
       issue.setValidityLabel(request.validityLabel());
     } else if (request.expireDate() != null || request.issueDate() != null) {
-      // 有效期或签发日期变化后同步展示文案，避免出现“已过期但仍显示长期有效”。
+// 有效期或签发日变了要重算展示文案
       issue.setValidityLabel(validityLabel(issue.getIssueDate(), issue.getExpireDate()));
     }
-    // 状态一律走 PUT /admin/certificates/{id}/status：那里有值域校验与发放副作用
-    // （记录发放人、补发日期、写"已发放"日志）。这里若跟着落库，会出现"证书直接生效但没发放记录"。
+// 状态只走 PUT /status，那里才有发放副作用
     if (request.blockchainHash() != null) issue.setBlockchainHash(request.blockchainHash());
     issueMapper.updateById(issue);
     logService.record("user", "更新证书 " + issue.getSerialNumber(), "certificate", id);
@@ -157,11 +156,7 @@ public class CertificateService {
       throw new BizException("证书状态只能是 1 待发放 / 2 已发放 / 3 已撤销");
     }
     CertificateIssue issue = requireIssue(id);
-    /*
-      撤销是终态：3 → 2 会让一张已经作废的证书重新变成有效证书，
-      编号、哈希、签发日全部沿用，学员端与公开核验又都显示"有效"，库里没有任何撤销痕迹。
-      真需要补发就重新签发一张新证书。
-    */
+// 撤销是终态，撤了不能再放回已发放
     if (Integer.valueOf(3).equals(issue.getStatus()) && Integer.valueOf(2).equals(status)) {
       throw new BizException("证书已撤销，不能直接恢复发放；如需补发请重新签发一张新证书");
     }
@@ -191,7 +186,7 @@ public class CertificateService {
   @Transactional
   public void remove(Long id) {
     CertificateIssue issue = requireIssue(id);
-    // 逻辑删除不会释放 uk_cert_serial，编号不腾出来的话以后补发同号证书会直接 400。
+// 逻辑删除不释放编号，以后补发同号证书会 400
     CertificateIssue release = new CertificateIssue();
     release.setId(id);
     release.setSerialNumber(releaseSerial(issue.getSerialNumber(), id));
@@ -200,7 +195,7 @@ public class CertificateService {
     logService.record("user", "删除证书 " + issue.getSerialNumber(), "certificate", id);
   }
 
-  /** 释放软删行的唯一编号：改成「原编号#d{id}」，既保留追溯线索又不占用唯一索引。 */
+/** 释放软删行占的编号：改成 原编号#d{id} */
   private String releaseSerial(String serial, Long id) {
     if (serial == null || serial.isBlank()) {
       return "DELETED-" + id;
@@ -216,7 +211,7 @@ public class CertificateService {
     boolean found = certificate != null;
     boolean issued = found && Integer.valueOf(2).equals(certificate.get("status"));
     LocalDate expireDate = found ? toLocalDate(certificate.get("expireDate")) : null;
-    // 有效期至 expireDate 当天仍然有效，因此只在“今天晚于到期日”时判定过期。
+// 到期日当天还有效，只有今天晚于到期日才算过期
     boolean expired = issued && expireDate != null && LocalDate.now().isAfter(expireDate);
     boolean valid = issued && !expired;
 
@@ -238,13 +233,12 @@ public class CertificateService {
     result.put("issued", issued);
     result.put("expired", expired);
     result.put("message", message);
-    // 只有"真的有效"才回显持证人等公开信息：撤销/未发放的证书连脱敏姓名都不给，
-    // 否则一个作废编号也能被拿去拼凑人名与机构。
+// 只有真有效的证书才回显持证人信息
     result.put("certificate", valid ? publicCertificate(certificate) : minimalCertificate(certificate));
     return result;
   }
 
-  /** 无效/未发放/已撤销时只承认"这个编号存在过"，不提供任何持证信息。 */
+/** 无效或撤销时只说这个编号存在过 */
   private Map<String, Object> minimalCertificate(Map<String, Object> certificate) {
     if (certificate == null) {
       return null;
@@ -255,11 +249,7 @@ public class CertificateService {
     return safe;
   }
 
-  /**
-   * 公开核验只回显"证明这张证书是真的"所需的最小信息：
-   * 证书名称/等级/颁发机构/有效期 + 脱敏后的持证人。
-   * 工号、部门、内部 id、区块链哈希等一律不外泄（此接口无需登录即可访问）。
-   */
+/** 公开核验只回证书名、等级、机构、有效期和脱敏姓名 */
   private Map<String, Object> publicCertificate(Map<String, Object> certificate) {
     if (certificate == null) {
       return null;
@@ -278,7 +268,7 @@ public class CertificateService {
     return safe;
   }
 
-  /** 姓名脱敏：保留姓氏与最后一个字，如「李明」→「李*」、「欧阳明远」→「欧**远」。 */
+/** 姓名脱敏：保留姓和最后一个字，李明 变 李* */
   private String maskHolderName(Object raw) {
     if (raw == null) {
       return null;
@@ -293,9 +283,8 @@ public class CertificateService {
     return name.charAt(0) + "*".repeat(name.length() - 2) + name.charAt(name.length() - 1);
   }
 
-  // ------------------------------------------------------------- 模板
 
-  /** 证书分类统一以中文标签存储：去首尾空格，空值归为「未分类」。 */
+/** 分类统一存中文标签，空值记为未分类 */
   private String normalizeCategory(String category) {
     if (category == null || category.isBlank()) {
       return "未分类";
@@ -361,8 +350,7 @@ public class CertificateService {
     String category = template.getCategory() == null ? "CERT"
         : template.getCategory().replaceAll("[^A-Za-z]", "").toUpperCase();
     String year = String.valueOf(LocalDate.now().getYear());
-    // 8 位十六进制（约 43 亿种）：原来 4 位只有 6.5 万种，配合无限流的公开核验接口，
-    // 逐个试编号就能把整库证书连同持证人姓名扒下来。
+// 8 位十六进制，4 位太少，公开核验接口能被人一个个试出来
     String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
     return "ZX-" + year + "-" + (category.isBlank() ? "CERT" : category) + "-" + suffix;
   }

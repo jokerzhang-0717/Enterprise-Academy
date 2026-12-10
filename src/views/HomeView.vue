@@ -681,7 +681,7 @@ const certificateSub = computed(() => {
   return certificateCount.value === null ? '证书数据加载中…' : `已获 ${certificateCount.value} 项专业认证`;
 });
 
-// 加载失败不能一直停在"加载中…"：给卡片一个明确的失败态，并且点一下就能重试。
+// 加载失败别一直停在加载中，给失败态和重试
 const examLoadError = ref('');
 const certificateLoadError = ref('');
 

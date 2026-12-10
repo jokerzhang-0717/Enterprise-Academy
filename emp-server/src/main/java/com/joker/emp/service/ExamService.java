@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExamService {
 
   private static final BigDecimal PASS_SCORE_FIXED = BigDecimal.valueOf(60);
-  /** 考试结束后的交卷宽限：只为了让「最后几秒断线」的人还能交卷，过期不放行。 */
+/** 考试结束后还允许交卷的时间，给断线的人留点余地 */
   private static final long LATE_SUBMIT_GRACE_MINUTES = 30;
 
   private final ExamMapper examMapper;
@@ -65,7 +65,6 @@ public class ExamService {
     this.logService = logService;
   }
 
-  // ------------------------------------------------------------------ 管理端
 
   public PageResult<Map<String, Object>> page(long page, long size, String keyword,
       Integer status) {
@@ -94,7 +93,7 @@ public class ExamService {
 
   public Map<String, Object> detail(Long id) {
     Exam exam = requireExam(id);
-    // 详情页也要按时间窗推进状态，否则发布后刷新还写着「未开始」。
+// 详情页也按时间窗刷新状态
     autoAdvanceStatus(exam);
     Map<String, Object> item = toExamItem(exam);
     item.put("questions", questionService.list(id, null, null, false));
@@ -149,14 +148,12 @@ public class ExamService {
       questionService.replaceExamQuestions(id, request.questionIds());
     }
     apply(exam, request);
-    // 发布时间窗已经开始的考试，直接落到「进行中」，不要停在「未开始」让学员干等。
+// 窗口已经开始的考试别停在未开始
     if (request.status() != null) exam.setStatus(resolvePublishStatus(exam, request.status()));
     if (request.durationMinutes() != null) exam.setDurationMinutes(request.durationMinutes());
-    // 已发布卷的满分由题目自动合计，防止通过「只提交 totalScore」把 100 分改成任意值
-    // （那样及格分 60 就不再是 60% 的语义）。
+// 满分由题目自动合计，不接受前端传入
     if (request.totalScore() != null) {
       if (isPublished(exam.getStatus())) {
-        // 前端编辑表单会原样回传当前满分，等于当前值就忽略，改了才拒绝。
         if (request.totalScore().compareTo(exam.getTotalScore() == null
             ? BigDecimal.ZERO : exam.getTotalScore()) != 0) {
           throw new BizException("已发布试卷的满分由题目自动合计，不能手动修改；请到「组卷」调整题目");
@@ -168,7 +165,7 @@ public class ExamService {
     exam.setPassScore(PASS_SCORE_FIXED);
     if (request.questionIds() != null) {
       exam.setTotalScore(totalQuestionScore(id));
-      // 及格分固定 60：草稿卷允许总分暂时低于 60（发布时会强制 100 分），只在已发布状态严格校验。
+// 及格分固定 60，只在已发布状态校验
       if (isPublished(exam.getStatus()) && exam.getPassScore() != null
           && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
         throw new BizException("及格分不能超过试卷总分");
@@ -188,7 +185,6 @@ public class ExamService {
   private void updateQuestionSet(Exam exam, List<Long> questionIds) {
     questionService.replaceExamQuestions(exam.getId(), questionIds);
     exam.setTotalScore(totalQuestionScore(exam.getId()));
-    // 草稿卷可以先不足 60 分，发布时 validateStatus 会要求恰好 100 分
     if (isPublished(exam.getStatus()) && exam.getPassScore() != null
         && exam.getPassScore().compareTo(exam.getTotalScore()) > 0) {
       throw new BizException("及格分不能超过试卷总分");
@@ -205,8 +201,7 @@ public class ExamService {
   @Transactional
   public void remove(Long id) {
     Exam exam = requireExam(id);
-    // 待评答卷必须先评完：阅卷入口挂在「考试管理」的这场考试上，卷删了入口就没了，
-    // 待评卷会变成谁都找不到的死账。
+// 有未评完的答卷就不让删
     long pending = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
         .eq(ExamAttempt::getExamId, id)
         .eq(ExamAttempt::getStatus, 2));
@@ -214,13 +209,11 @@ public class ExamService {
       throw new BizException("该考试还有 " + pending
           + " 份答卷待评分，请先在「阅卷」里完成评分后再删除");
     }
-    // 已经有人作答的卷不能把题目退回公共题库：历史答卷里的题号解题干会跟着题库一起变，
-    // 「成绩单上的第 3 题」和学员当时看到的第 3 题从此不是一道题。这种卷只逻辑删除考试本身。
+// 有作答记录的卷不能退回公共题库
     long attempts = attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
         .eq(ExamAttempt::getExamId, id));
     int detached = attempts > 0 ? 0 : questionService.detachFromExam(id);
-    // uk_exam_code 不随软删释放：编号不腾出来，以后建同编号的考试只会得到
-    // 「数据约束校验失败」，看不出原因。
+// 编号不随软删释放，删了就得换新的
     Exam release = new Exam();
     release.setId(id);
     release.setCode(releaseExamCode(exam.getCode(), id));
@@ -231,7 +224,7 @@ public class ExamService {
             : attempts > 0 ? "，保留 " + attempts + " 份答卷的题目快照" : ""), "exam", id);
   }
 
-  /** 释放软删行的考试编号：「原编号#d{id}」，列宽 64。 */
+/** 软删时把编号改成 原编号#d{id}，好让唯一索引腾出来 */
   private String releaseExamCode(String code, Long id) {
     if (code == null || code.isBlank()) {
       return "DELETED-" + id;
@@ -273,11 +266,7 @@ public class ExamService {
     logService.record("exam", statusText(target) + "考试 " + exam.getTitle(), "exam", id);
   }
 
-  /**
-   * 发布（状态 2）时按时间窗决定真实状态：
-   * 窗口已经开始且没过期 → 直接「进行中」(3)，只有还没到 startAt 才停在「未开始」(2)；
-   * 窗口早就过期 → 拒绝发布，免得发出去显示「未开始」却永远进不去。
-   */
+/** 发布时按时间窗算真实状态，窗口已过期就不让发 */
   private Integer resolvePublishStatus(Exam exam, Integer target) {
     if (!Integer.valueOf(2).equals(target)) {
       return target;
@@ -298,11 +287,7 @@ public class ExamService {
         : java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(time);
   }
 
-  /**
-   * 状态机约束：已有答卷的考试不能退回草稿。
-   * 之前 已发布 → 草稿 是单向可逆的，退回去以后 paper() 的「进行中答卷」豁免分支
-   * 就变成永久后门——窗口关了也还能一直取题。
-   */
+/** 有答卷的考试不能退回草稿 */
   private void assertStatusTransition(Exam exam, Integer target) {
     if (target == null || exam.getStatus() == null || !Integer.valueOf(1).equals(target)) {
       return;
@@ -354,7 +339,7 @@ public class ExamService {
     if ((status == 2 || status == 3) && questionCount == 0) {
       throw new BizException("试卷还没有题目，无法发布");
     }
-    // 草稿阶段允许先存半成品；真正发布时卷面必须恰好 100 分（及格分固定 60 依赖它）。
+// 发布时卷面必须正好 100 分
     if (status == 2 || status == 3) {
       BigDecimal total = totalQuestionScore(id);
       if (total.compareTo(BigDecimal.valueOf(100)) != 0) {
@@ -388,7 +373,7 @@ public class ExamService {
     }
     int created = 0;
     int kept = 0;
-    // 指派 0 次等于把学员锁死：界面上是「待参加」，点进去永远「已达到允许的考试次数」。
+// 指派 0 次学员就永远考不了
     if (request.attemptsAllowed() != null && request.attemptsAllowed() < 1) {
       throw new BizException("允许考试次数至少为 1 次");
     }
@@ -403,11 +388,7 @@ public class ExamService {
         exists.setDeadlineAt(request.deadlineAt() == null
             ? exists.getDeadlineAt() : request.deadlineAt());
         int used = exists.getAttemptsUsed() == null ? 0 : exists.getAttemptsUsed();
-        /*
-          已经考过的人不能被"重新指派"打回待参加，也不能顺手把已用次数清零：
-          前者会让同一个人在「待参加」和「已完成」两套统计里同时存在，
-          后者等于给无限次重考。想让人重考，把「允许次数」调大即可。
-        */
+// 考过的人不能被重新指派打回待参加，也不清零已用次数
         if (used == 0) {
           exists.setStatus(1);
           exists.setAttemptsUsed(0);
@@ -527,7 +508,7 @@ public class ExamService {
     item.put("answerVisible", withAnswer);
     item.put("isPassed", attempt.getIsPassed());
     item.put("wrongCount", attempt.getWrongCount());
-    // 卷面总题数：成绩页冷启动（本地无缓存）时用它兜底，不能拿"已答题数"冒充
+// 卷面总题数，成绩页冷启动时靠它
     item.put("questionCount", questionService.countByExam(attempt.getExamId()));
     item.put("gradedAt", attempt.getGradedAt());
 
@@ -611,14 +592,13 @@ public class ExamService {
       }
       assertAllSubjectiveGraded(attemptId, examQuestions);
     } else if (maxSubjective.compareTo(BigDecimal.ZERO) > 0) {
-      // 卷面有主观题时必须逐题评分：只给一个"主观题总分"既不落库、也无法追溯每题得分，
-      // 评完就把答卷锁成"已评分"，管理员再也无法返工。
+// 有主观题就必须逐题评分，评完直接锁死
       long subjectiveCount = examQuestions.values().stream()
           .filter(q -> Integer.valueOf(4).equals(q.getType())).count();
       throw new BizException("请逐题填写主观题得分：卷面有 " + subjectiveCount
           + " 道主观题，合计 " + maxSubjective.stripTrailingZeros().toPlainString() + " 分");
     } else {
-      // 卷面没有主观题：既没逐题评分也不会漏评，主观题按 0 分处理。
+// 没有主观题，主观题按 0 分
       subjective = BigDecimal.ZERO;
     }
     BigDecimal objective = attempt.getObjectiveScore() == null
@@ -627,8 +607,7 @@ public class ExamService {
     BigDecimal passScore = attempt.getPassScore() == null
         ? BigDecimal.valueOf(60) : attempt.getPassScore();
 
-    // 条件更新：两个管理员同时评分时，只有一个能把答卷从"待评分"改成"已评分"，
-    // 另一个必须失败，避免后提交的分数静默覆盖前一个。
+// 条件更新，两个管理员同时评分只有一个能成功
     int updated = attemptMapper.update(null, Wrappers.<ExamAttempt>lambdaUpdate()
         .eq(ExamAttempt::getId, attemptId)
         .eq(ExamAttempt::getStatus, 2)
@@ -658,13 +637,7 @@ public class ExamService {
     return attemptDetail(attemptId, null, true);
   }
 
-  /**
-   * 状态由时间窗自动推导，手动状态只用来「提前结束」(4) 或「撤回」(1)：
-   * <ul>
-   *   <li>2 且已到 start_at → 3 进行中</li>
-   *   <li>2 或 3 且已过 end_at → 4 已结束</li>
-   * </ul>
-   */
+/** 按时间窗推进状态 */
   private Integer autoAdvanceStatus(Exam exam) {
     Integer status = exam.getStatus();
     if (status == null
@@ -689,7 +662,6 @@ public class ExamService {
     return exam.getStatus();
   }
 
-  // ------------------------------------------------------------------ 学员端
 
   public Map<String, Object> myExams() {
     Long userId = com.joker.emp.security.AuthContext.userId();
@@ -783,8 +755,7 @@ public class ExamService {
       }
     } else if (exam.getEndAt() != null && LocalDateTime.now()
         .isAfter(exam.getEndAt().plusMinutes(LATE_SUBMIT_GRACE_MINUTES))) {
-      // 有进行中答卷时放行是为了「窗口关了还能交卷」，但只能是宽限期内；
-      // 否则一份没交的答卷会让这份卷子永久可读写。
+// 窗口关了还允许交卷，但只限宽限期
       throw new BizException("考试已结束超过 " + LATE_SUBMIT_GRACE_MINUTES
           + " 分钟，答卷已超过交卷时限，请联系管理员");
     }
@@ -921,17 +892,11 @@ public class ExamService {
     Long userId = com.joker.emp.security.AuthContext.userId();
     ExamAttempt attempt = requireOwnAttempt(attemptId, userId);
     submitAttempt(attempt);
-    // 交卷后不立即下发答案，避免同场次多人考试时答案外传；
-    // 待考试结束（end_at 已过或状态为已结束）后学员才能看到解析
+// 交卷后先不给答案，考完才开放解析
     return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
   }
 
-  /**
-   * 超时自动交卷：定时任务按考生已经保存的答案强制交卷（与手动交卷同一套判分逻辑）。
-   *
-   * <p>不补这一步的话，考生关掉浏览器、不点「提交试卷」，答卷会永远停在「作答中」：
-   * 他不能重开（允许次数已经算过），管理员也评不了分，列表里留一条永远处理不掉的记录。
-   */
+/** 超时自动交卷，判分和手动交卷同一套 */
   @Transactional
   public boolean autoSubmit(Long attemptId) {
     ExamAttempt attempt = attemptMapper.selectById(attemptId);
@@ -943,7 +908,7 @@ public class ExamService {
     return true;
   }
 
-  /** 已经过了交卷时间、却仍然停在「作答中」的答卷（给定时任务扫描用）。 */
+/** 交卷时间过了还停在作答中的答卷 */
   public List<Long> expiredAttemptIds(int limit) {
     List<ExamAttempt> running = attemptMapper.selectList(Wrappers.<ExamAttempt>lambdaQuery()
         .eq(ExamAttempt::getStatus, 1)
@@ -963,7 +928,7 @@ public class ExamService {
     return expired;
   }
 
-  /** 手动交卷与超时自动交卷共用的判分 + 落库逻辑。 */
+/** 手动交卷和自动交卷共用的判分逻辑 */
   private void submitAttempt(ExamAttempt attempt) {
     Long attemptId = attempt.getId();
     if (!Integer.valueOf(1).equals(attempt.getStatus())) {
@@ -1025,8 +990,7 @@ public class ExamService {
       attempt.setIsPassed(attempt.getTotalScore().compareTo(passScore) >= 0);
       attempt.setGradedAt(LocalDateTime.now());
     }
-    // 幂等保护：以 status=1（作答中）为条件更新，并发的第二次交卷只会有一条落库，
-    // 否则重复点击"提前交卷"会把 attempts_used 加两次。
+// 以 status=1 做条件更新，重复交卷只生效一次
     int updated = attemptMapper.update(null, Wrappers.<ExamAttempt>lambdaUpdate()
         .eq(ExamAttempt::getId, attemptId)
         .eq(ExamAttempt::getStatus, 1)
@@ -1055,7 +1019,7 @@ public class ExamService {
     }
   }
 
-  /** 及格分兜底：答卷快照里没有分值时取考试配置；考试已被删除/未配置时回落到 60 分。 */
+/** 及格分：答卷快照没有就取考试配置，再没有按 60 */
   private BigDecimal defaultPassScore(Long examId) {
     Exam exam = examId == null ? null : examMapper.selectById(examId);
     if (exam == null || exam.getPassScore() == null) {
@@ -1068,8 +1032,7 @@ public class ExamService {
     Long userId = com.joker.emp.security.AuthContext.userId();
     ExamAttempt attempt = requireOwnAttempt(attemptId, userId);
     if (Integer.valueOf(1).equals(attempt.getStatus())) {
-      // 仍在作答：既不给答案，也不给解析。
-      // 断点续考等于重新进入考场，会话 ID 跟着换一把，旧标签页从此写不进答案。
+// 重新进考场就换会话 ID，旧窗口写不进答案
       String sessionId = rotateAttemptSession(attempt);
       Map<String, Object> detail = attemptDetail(attemptId, userId, false);
       detail.put("examSessionId", sessionId);
@@ -1078,10 +1041,7 @@ public class ExamService {
     return attemptDetail(attemptId, userId, answerVisibleFor(attempt.getExamId()));
   }
 
-  /**
-   * 学员端能否看到答案与解析：考试结束（end_at 已过）或状态为「已结束」时才开放。
-   * 未设置 end_at 的考试视为长期进行中，不开放答案。
-   */
+/** 考试结束后才让学员看答案和解析 */
   private boolean answerVisibleFor(Long examId) {
     if (examId == null) {
       return false;
@@ -1097,7 +1057,6 @@ public class ExamService {
     return endAt != null && !LocalDateTime.now().isBefore(endAt);
   }
 
-  // ------------------------------------------------------------------ 内部
 
   private Map<String, Object> attemptPayload(ExamAttempt attempt, Exam exam) {
     Map<String, Object> item = new LinkedHashMap<>();
@@ -1129,11 +1088,7 @@ public class ExamService {
         .last("LIMIT 1"));
   }
 
-  /**
-   * 第几次作答：取该学员在该考试里已有的最大场次 +1。
-   * 不能再用 attempts_used + 1：重新指派会把 attempts_used 清零，
-   * 再取 1 会撞上 exam_attempt 的唯一索引 uk_attempt_no(exam_id,user_id,attempt_no)。
-   */
+/** 第几场：取已有最大场次加一 */
   private int nextAttemptNo(Long examId, Long userId) {
     ExamAttempt last = attemptMapper.selectOne(Wrappers.<ExamAttempt>lambdaQuery()
         .eq(ExamAttempt::getExamId, examId)
@@ -1144,7 +1099,7 @@ public class ExamService {
     return last == null || last.getAttemptNo() == null ? 1 : last.getAttemptNo() + 1;
   }
 
-  /** 汇总某份答卷里所有主观题（type=4）已得分，作为主观题总分。 */
+/** 汇总主观题得分 */
   private BigDecimal subjectiveTotal(Long attemptId, Map<Long, ExamQuestion> examQuestions) {
     List<AttemptAnswer> answers = answerMapper.selectList(
         Wrappers.<AttemptAnswer>lambdaQuery().eq(AttemptAnswer::getAttemptId, attemptId));
@@ -1159,10 +1114,7 @@ public class ExamService {
         .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 
-  /**
-   * 主观题必须全部评完才能把答卷标成"已评分"：只要漏一题，这题就永久记 0 分，
-   * 而答卷状态已是已评分，管理员再也进不去补评（待评卷列表只列 status=2）。
-   */
+/** 主观题没评完不能标已评分 */
   private void assertAllSubjectiveGraded(Long attemptId, Map<Long, ExamQuestion> examQuestions) {
     List<ExamQuestion> subjectiveQuestions = examQuestions.values().stream()
         .filter(q -> Integer.valueOf(4).equals(q.getType()))
@@ -1217,16 +1169,12 @@ public class ExamService {
     return attempt;
   }
 
-  /** 新会话 ID：32 位十六进制，够长到不可猜，也不占索引空间。 */
+/** 32 位十六进制会话 ID */
   private String newAttemptSession() {
     return UUID.randomUUID().toString().replace("-", "");
   }
 
-  /**
-   * 进入考场就换一把"写答案的钥匙"：开考、断点续考、刷新页面都会走到这里。
-   * 换新之后，之前那个窗口手里的旧 ID 立刻失效——它的下一次保存会被 409 挡下，
-   * 而不是悄悄把新窗口刚改好的答案覆盖回旧值。
-   */
+/** 换一个新的会话 ID，旧的立刻失效 */
   private String rotateAttemptSession(ExamAttempt attempt) {
     String sessionId = newAttemptSession();
     ExamAttempt update = new ExamAttempt();
@@ -1237,10 +1185,7 @@ public class ExamService {
     return sessionId;
   }
 
-  /**
-   * 写答案必须持有当前会话 ID。
-   * 早期创建的答卷（session_id 为空）不拦，避免升级后正在进行的考试突然写不进去。
-   */
+/** 校验会话 ID，早期答卷没有 ID 就放行 */
   private void assertAttemptSession(ExamAttempt attempt, String sessionId) {
     String current = attempt.getSessionId();
     if (current == null || current.isBlank()) {
@@ -1288,7 +1233,7 @@ public class ExamService {
     if (request.totalScore() != null
         && (request.totalScore().compareTo(BigDecimal.ZERO) <= 0
             || request.totalScore().compareTo(BigDecimal.valueOf(100)) > 0)) {
-      // 草稿卷可以先不足 100 分（发布时才强制），但不可能超过 100 或为 0。
+// 满分不会超过 100，也不会是 0
       throw new BizException("试卷总分需在 0 到 100 分之间，最终发布时必须恰好 100 分");
     }
     if (request.passScore() != null && request.passScore().compareTo(PASS_SCORE_FIXED) != 0) {
@@ -1419,11 +1364,11 @@ public class ExamService {
 
   public record AnswerSaveRequest(@NotNull(message = "缺少题目ID") Long questionId,
       String selectedKeys, String answerText, Boolean flagged, Integer remainingSeconds,
-      // 这个窗口进入考场时拿到的会话 ID，用来确认自己是当前唯一在作答的窗口
+// 当前窗口的会话 ID
       String examSessionId) {
   }
 
-  /** 自动抽题请求：按题型数量从公共题库随机抽题，空/0 表示该题型不抽。 */
+/** 按题型数量随机抽题 */
   public record AutoAssembleRequest(Integer singleCount, Integer multipleCount,
       Integer judgeCount, Integer essayCount, Integer targetScore) {
   }

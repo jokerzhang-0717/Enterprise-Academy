@@ -57,7 +57,7 @@
           <p class="exam-state__text">正在加载试卷与断点续答进度…</p>
         </div>
 
-        <!-- 试卷组卷未完成（0 题）时 currentQuestion 为空：给出口而不是一直卡在“加载中” -->
+<!-- 组卷没题时的空状态页 -->
         <div v-else-if="!currentQuestion" class="exam-panel exam-state">
           <h3 class="exam-state__title">试卷暂无题目</h3>
           <p class="exam-state__text">这份试卷还没有配置试题，请联系管理员完成组卷后再进入考试。</p>
@@ -367,9 +367,9 @@ const flags = ref({});
 const loading = ref(true);
 const pageError = ref('');
 const saveError = ref('');
-// 服务端说"这份答卷已在别的窗口打开"：停掉保存，提示考生重新进入考场夺回会话
+// 答卷被别的窗口接管后停止保存
 const sessionLost = ref(false);
-// 本窗口的作答会话 ID：进入考场时由服务端发放，写答案时回传
+// 本窗口的作答会话 ID，写答案时回传
 const examSessionId = ref('');
 const submitting = ref(false);
 const secondsLeft = ref(0);
@@ -383,7 +383,7 @@ const questionTypeOrder = {
 };
 
 let timer = null;
-// 交卷截止时刻（毫秒时间戳）：倒计时按它算，服务端回传剩余秒数时重新校准。
+// 交卷截止时刻（毫秒）
 let deadlineAt = 0;
 
 const setRemaining = (seconds) => {
@@ -430,8 +430,7 @@ const applySession = (paper, session) => {
 const startCountdown = () => {
   if (timer) clearInterval(timer);
   timer = setInterval(() => {
-    // 用绝对截止时间算剩余，而不是每秒 -1：
-    // 标签页被浏览器降频/切到后台时钟会变慢，逐秒递减会让考生多出几分钟。
+// 用绝对截止时间算剩余，逐秒递减在后台被降频会多出几分钟
     const left = Math.max(0, Math.round((deadlineAt - Date.now()) / 1000));
     secondsLeft.value = left;
     if (left > 0) return;
@@ -443,8 +442,7 @@ const startCountdown = () => {
 
 const submitted = ref(false);
 
-// 刷新/关闭标签页时提示，防止误操作丢失答题进度。
-// 只有在「试卷已加载 + 尚未交卷」时才拦：加载失败或试卷无题时也拦会让人以为页面有问题。
+// 已加载试卷且没交卷时才拦刷新提示
 const handleBeforeUnload = (event) => {
   if (submitted.value || pageError.value || !exam.value) return undefined;
   event.preventDefault();
@@ -452,7 +450,7 @@ const handleBeforeUnload = (event) => {
   return '';
 };
 
-// 浏览器后退：路由守卫会把地址拉回考场，这里再补一次确认提示
+// 后退也补一次确认
 const handlePopState = () => {
   if (submitted.value) return;
   if (confirmingLeave) return;
@@ -476,7 +474,7 @@ const handlePopState = () => {
 };
 
 const loadSession = async () => {
-  // 路由没带考试 ID 时不再发请求：否则会拼成 /api/exams//paper 触发 404
+// 没考试 ID 就别请求，否则拼成 /api/exams//paper
   if (props.examId === '' || props.examId == null) {
     loading.value = false;
     pageError.value = '缺少考试信息，请从考试中心重新进入考场';
@@ -502,12 +500,12 @@ const loadSession = async () => {
 
 onMounted(() => {
   loadSession();
-  // 浏览器后退/前进不会走路由守卫的重定向之外的情况：再拦一道，确认后才离开
+// 后退/刷新再拦一道
   window.addEventListener('beforeunload', handleBeforeUnload);
   window.addEventListener('popstate', handlePopState);
 });
 
-// 刷新后父组件从 sessionStorage 恢复出考试 ID 时，examId 会变化，需要重新加载试卷
+// 考试 ID 恢复后要重新拉试卷
 watch(() => props.examId, (next, prev) => {
   if (!next || next === prev) return;
   if (pageError.value && !exam.value) loadSession();
@@ -573,7 +571,7 @@ let saveChain = Promise.resolve();
 const sendAnswer = async (qNum) => {
   const question = questions.value[qNum - 1];
   if (!attemptId.value || !question) return;
-  // 会话已被别的窗口接管：不再发请求，等考生点「重新进入考场」
+// 会话被接管就不再发请求
   if (sessionLost.value) return;
   const state = answers.value[qNum] || { selected: [], text: '' };
   try {
@@ -593,7 +591,7 @@ const sendAnswer = async (qNum) => {
   }
 };
 
-// 夺回作答会话：重新拉一次续考数据，服务端会发一把新的会话 ID
+// 夺回会话：重拉续考数据，服务端会发新会话
 const reclaimSession = async () => {
   if (submitting.value) return;
   sessionLost.value = false;
@@ -602,8 +600,7 @@ const reclaimSession = async () => {
 };
 
 const persist = (qNum, patch) => {
-  // 交卷请求在飞（或已交卷）时不再产生新的答案写入：
-  // 服务端此时一律 409「答卷已提交」，继续发只会把错误弹窗塞进交卷流程。
+// 交卷请求在飞时不再写答案，服务端一律 409
   if (submitting.value) return Promise.resolve();
   const state = answers.value[qNum] || { selected: [], text: '' };
   answers.value = { ...answers.value, [qNum]: { ...state, ...patch } };
@@ -690,7 +687,7 @@ const getGridButtonClass = (qNum) => {
 };
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
-// 离开考场的确认弹窗是否正在展示，避免 popstate 重复触发
+// 防止 popstate 重复弹确认
 let confirmingLeave = false;
 const handleCancelConfirm = () => {
   confirmingLeave = false;
@@ -727,7 +724,7 @@ const openSubmitConfirm = () => {
 const finishExam = async () => {
   if (!attemptId.value || submitting.value) return;
   submitting.value = true;
-  // 交卷成功后允许离开考场
+// 交卷成功后才能离开
   submitted.value = true;
   if (timer) {
     clearInterval(timer);
@@ -752,8 +749,7 @@ const finishExam = async () => {
   } catch (error) {
     saveError.value = error?.message || '交卷失败，请重试';
     submitted.value = false;
-    // 只有"还有剩余时间"才恢复倒计时；时间已耗尽时若每分钟自动重交，
-    // 会变成每秒一次的死循环请求，改为提示学员手动重试（再点一次「提前交卷」）。
+// 只剩 1 秒内就不重启倒计时，否则会变成每秒一次的重交
     if (secondsLeft.value > 1) startCountdown();
   } finally {
     submitting.value = false;
@@ -943,7 +939,7 @@ const showRulesHint = () => {
 @media (min-width: 1200px) {
   .exam-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
 }
-/* 加载失败/加载中没有右侧答题卡时，别留一条空列 */
+/* 没有答题卡时单列 */
 .exam-layout.exam-layout--solo { grid-template-columns: minmax(0, 1fr); }
 .exam-main {
   display: flex;
@@ -987,7 +983,7 @@ const showRulesHint = () => {
   padding: 48px 24px;
   text-align: center;
 }
-/* 单列状态下把这枚状态卡片收窄居中，别拉成一整条空面板 */
+/* 单列下状态卡收窄居中 */
 .exam-layout--solo .exam-state {
   align-self: center;
   width: 100%;
@@ -1020,7 +1016,7 @@ const showRulesHint = () => {
   font-weight: 600;
 }
 
-/* 答卷被别的窗口接管：黄色警示条 + 一键重新进入考场 */
+/* 会话被接管：黄色警示条 */
 .exam-session-lost {
   display: flex;
   align-items: center;
@@ -1122,7 +1118,7 @@ const showRulesHint = () => {
   .exam-question__title { font-size: 16px; }
 }
 
-/* 题干里的代码块跟随正文，但不继承标题的字重与字号 */
+/* 题干代码块不继承标题字重 */
 .exam-question__stem {
   font-weight: 400;
 }

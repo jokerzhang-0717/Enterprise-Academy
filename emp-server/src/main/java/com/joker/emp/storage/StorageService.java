@@ -31,15 +31,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * MinIO 文件存储：上传、预签名、下载、删除。
- * 数据库里保存稳定的 /api/files/view/{objectName} 地址，避免预签名 URL 过期。
- */
+/** MinIO 文件存储：上传、预签名、下载、删除 */
 @Slf4j
 @Service
 public class StorageService {
 
-    /** 只允许业务需要的文件类型，避免上传 HTML/SVG/脚本后在应用同源执行。 */
+/** 只放行需要的类型，避免上传 html 或 svg 后在同源执行 */
   private static final Map<String, String> ALLOWED_CONTENT_TYPES = Map.ofEntries(
       Map.entry(".jpg", "image/jpeg"),
       Map.entry(".jpeg", "image/jpeg"),
@@ -130,10 +127,7 @@ public class StorageService {
     return result;
   }
 
-  /** 内容寻址直传：相同文件（sha256 + size + 扩展名）只保留一份，后续上传直接复用。
-   *  传 courseCode 时按课程分文件夹存放，与历史导入数据保持一致：
-   *  - 封面（folder=cover）：video/import/&lt;code&gt;/cover&lt;ext&gt;
-   *  - 分集（episode&gt;0）：video/import/&lt;code&gt;/P&lt;n&gt;&lt;ext&gt; */
+/** 内容寻址直传：同样内容只留一份，后来的直接复用 */
   public Map<String, Object> presignUpload(String fileName, String folder,
                                            String sha256, Long size, String publicBaseUrl,
                                            String courseCode, Integer episode) {
@@ -152,7 +146,7 @@ public class StorageService {
     } else {
       objectName = buildObjectName(fileName, normalizedSha256, fileSize, resolvedFolder);
     }
-    // 结构化课程路径（video/import/<code>/cover.* 与 P<n>.*）是可覆盖的固定路径，不做内容去重
+// 课程的封面和分集是固定路径，可以覆盖，不做去重
     boolean deduplicated = !(episodePath || coverPath) && reuseExisting(objectName, fileSize);
 
     Map<String, Object> result = describe(objectName, fileName, fileSize, resolvedContentType,
@@ -198,7 +192,7 @@ public class StorageService {
       return;
     }
     String safeObjectName = requireObjectName(objectName);
-    // 去重对象的 objectName 由内容哈希生成，可能被多条业务记录共用；删除任一引用都不能移除物理文件。
+// 去重对象被多条记录共用，删引用不能删物理文件
     if (isDeduplicatedObject(safeObjectName)) {
       log.info("跳过删除共享内容对象 object={}", safeObjectName);
       return;
@@ -255,7 +249,7 @@ public class StorageService {
     }
   }
 
-  /** 按扩展名解析受信任的 Content-Type，不能使用上传时客户端声明的类型。 */
+/** 按扩展名定 Content-Type，不信客户端声明的 */
   public String resolveContentType(String fileName) {
     String extension = extension(fileName);
     String contentType = ALLOWED_CONTENT_TYPES.get(extension);
@@ -265,7 +259,7 @@ public class StorageService {
     return contentType;
   }
 
-  /** 只有图片、音视频和 PDF 允许内联展示，其余一律作为附件下载。 */
+/** 图片、音视频和 PDF 才允许内联展示，其余下载 */
   public boolean isInlineSafe(String fileName) {
     String contentType = ALLOWED_CONTENT_TYPES.get(extension(fileName));
     return contentType != null && (contentType.startsWith("image/")
@@ -298,12 +292,7 @@ public class StorageService {
     return result;
   }
 
-  /**
-   * 统一按内容寻址命名，相同文件只存一份：
-   * - 视频、封面等：video/import/<sha256>-<size><ext>
-   * - 头像：cover/import/<sha256>-<size><ext>
-   * 扩展名参与 key，保证 Content-Type 与内联展示策略可按后缀正确解析。
-   */
+/** 按内容寻址命名，相同内容只存一份 */
   private String buildObjectName(String originalName, String sha256, long size, String folder) {
     String ext = extension(originalName);
     if ("avatar".equals(folder)) {
@@ -312,8 +301,7 @@ public class StorageService {
     return "video/import/" + sha256 + "-" + size + ext;
   }
 
-  /** 课程代号直接作为 MinIO 目录名，因此允许中英文、数字、下划线与短横线，
-   *  其余字符（空格、斜杠、标点等）一律剔除；超长截断到列宽 64。 */
+/** 课程代号会当目录名，只留中英文数字下划线和短横线 */
   private String sanitizeCourseCode(String courseCode) {
     String code = courseCode.trim().replaceAll("[^\\p{L}\\p{N}_-]", "");
     if (code.isEmpty()) {
@@ -322,18 +310,18 @@ public class StorageService {
     return code.length() > 64 ? code.substring(0, 64) : code;
   }
 
-  /** 课程封面固定路径：video/import/<code>/cover<ext>，可覆盖上传，与历史导入数据一致。 */
+/** 课程封面的固定路径，可以覆盖 */
   private String buildCoverObjectName(String courseCode, String originalName) {
     return "video/import/" + sanitizeCourseCode(courseCode) + "/cover" + extension(originalName);
   }
 
-  /** 课程分集固定路径：video/import/<code>/P<n><ext>，可覆盖上传，与历史导入数据一致。 */
+/** 分集的固定路径 P<n>，可以覆盖 */
   private String buildEpisodeObjectName(String courseCode, int episode, String originalName) {
     return "video/import/" + sanitizeCourseCode(courseCode)
         + "/P" + String.format("%03d", episode) + extension(originalName);
   }
 
-  /** 已存在同内容对象时直接复用；大小不一致视为对象损坏或哈希冲突，禁止覆盖共享文件。 */
+/** 已有同内容对象就复用，大小不一致就不覆盖 */
   private boolean reuseExisting(String objectName, long expectedSize) {
     StatObjectResponse existing = findObject(objectName);
     if (existing == null) {
@@ -346,7 +334,7 @@ public class StorageService {
     return true;
   }
 
-  /** 返回 null 表示对象不存在；其它 MinIO 错误按 500 处理，避免把网络故障当成未上传。 */
+/** 返回 null 表示对象不存在，其它错误按 500 处理 */
   private StatObjectResponse findObject(String objectName) {
     try {
       return client.statObject(StatObjectArgs.builder()
@@ -371,7 +359,7 @@ public class StorageService {
       try (InputStream in = new DigestInputStream(file.getInputStream(), digest)) {
         byte[] buffer = new byte[8192];
         while (in.read(buffer) != -1) {
-          // 仅计算摘要，不暂存文件
+// 只算摘要，不落盘
         }
       }
       return HexFormat.of().formatHex(digest.digest());
@@ -398,7 +386,7 @@ public class StorageService {
   }
 
   private boolean isDeduplicatedObject(String objectName) {
-    // 内容寻址对象（<hash>-<size><ext>）可能被多条业务记录共用，删除时需保护
+// 内容寻址对象可能被多条记录共用，删除要当心
     String last = objectName.substring(objectName.lastIndexOf('/') + 1);
     return last.matches("[0-9a-f]{64}-\\d+\\.[a-z0-9]+");
   }

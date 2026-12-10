@@ -267,7 +267,7 @@ async function loadData() {
     pastExams.value = examsData.past || [];
     metrics.value = examsData.metrics || metrics.value;
   } else {
-    // 网络/服务异常时不能表现成"没有考试安排"，否则学员会以为真的没安排。
+// 网络异常不能显示成没有考试安排
     loadFailed.value = true;
   }
   certificateCount.value = (certificates || []).length;

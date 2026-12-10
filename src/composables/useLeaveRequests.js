@@ -4,8 +4,7 @@ import { createLeave, fetchLeaves } from '../api/index.js';
 const leaveRequests = ref([]);
 let loaded = false;
 let loadingPromise = null;
-// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就丢弃，
-// 否则上一个人的请假记录会出现在下一个人页面上。
+// 会话代号：换人登录就 +1，旧请求回来发现代号变了就丢
 let generation = 0;
 
 export const loadLeaves = async (force = false) => {

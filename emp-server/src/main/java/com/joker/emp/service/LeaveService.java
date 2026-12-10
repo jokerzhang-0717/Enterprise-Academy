@@ -24,9 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LeaveService {
 
-  /** 流水号撞唯一键后的重试上限。 */
+/** 流水号撞唯一键后重试几次 */
   private static final int FLOW_NO_MAX_RETRY = 5;
-  /** 命名锁名里的日期格式（按天分批，锁粒度足够小）。 */
+/** 命名锁里的日期格式，按天分批 */
   private static final DateTimeFormatter FLOW_NO_LOCK_DATE =
       DateTimeFormatter.ofPattern("yyyyMMdd");
 
@@ -108,12 +108,7 @@ public class LeaveService {
     return detail(leave.getId());
   }
 
-  /**
-   * 取号是"读最大号 +1"，两个人同时提交会算出同一个号，撞 uk_leave_flow_no；
-   * 而普通行锁在这张表上会 gap lock 互锁，直接抛出 "Deadlock found"（实测 6 并发 3 条 500）。
-   * 所以用 MySQL 命名锁把"取号 + 插入"这一段串起来：锁名按日期分,不阻塞别的业务，
-   * 拿不到锁就返回友好提示，唯一键依旧兜底防重复。
-   */
+/** 取号是读最大号加一，并发会撞唯一键，所以拿命名锁串起来 */
   private void insertWithFlowNo(LeaveRequest leave) {
     String lockName = "leave_flow_no:" + LocalDate.now().format(FLOW_NO_LOCK_DATE);
     Integer locked = leaveMapper.acquireNamedLock(lockName);
@@ -153,10 +148,10 @@ public class LeaveService {
     boolean datesChanged = request.startDate() != null || request.endDate() != null;
     BigDecimal leaveDays;
     if (request.leaveDays() != null || datesChanged) {
-      // 日期变化但未显式传入天数时，按新的日期范围重新计算，避免保留过期天数。
+// 日期改了又没传天数，按新区间重算，别留着过期天数
       leaveDays = resolveLeaveDays(start, end, request.leaveDays());
     } else {
-      // 仅修改其它字段时保留原天数，但仍校验既有区间合法。
+// 只改其它字段时保留原天数，但仍要校验区间
       leaveDays = resolveLeaveDays(start, end, leave.getLeaveDays());
     }
     leave.setStartDate(start);
@@ -190,7 +185,7 @@ public class LeaveService {
       throw new BizException("该申请已处理");
     }
     if (AuthContext.userId().equals(leave.getUserId())) {
-      // 审批留痕要经得起审计：自己提的假自己批，approverId 与 userId 相同等于没审批。
+// 自己提的假不能自己批
       throw BizException.forbidden("不能审批自己提交的请假申请");
     }
     leave.setStatus(status);
@@ -218,10 +213,7 @@ public class LeaveService {
     return leave;
   }
 
-  /**
-   * 校验请假区间并按区间兜底计算天数：结束日期不得早于开始日期，
-   * 天数必须大于 0 且不能超过日期跨度，避免客户端传入负数 / 超大值。
-   */
+/** 校验请假区间并算天数，客户端传的天数不能超过跨度 */
   private BigDecimal resolveLeaveDays(LocalDate start, LocalDate end, BigDecimal requested) {
     if (start == null) {
       throw new BizException("请选择请假开始日期");
@@ -241,12 +233,11 @@ public class LeaveService {
     if (days.compareTo(BigDecimal.valueOf(span)) > 0) {
       throw new BizException("请假天数不能超过所选日期范围");
     }
-    // leave_days 是 decimal(4,1)：1.25 会被 MySQL 静默四舍五入成 1.3，
-    // 学员看到的申请天数与审批人算的不一致，这里直接按 1 位小数拒绝。
+// decimal(4,1) 把 1.25 存成 1.3，拒绝两位小数
     if (days.stripTrailingZeros().scale() > 1) {
       throw new BizException("请假天数最多保留 1 位小数（如 1.5 天）");
     }
-    // decimal(4,1) 上限是 999.9，超过就落库失败
+// decimal(4,1) 上限 999.9，超了落库会失败
     if (days.compareTo(BigDecimal.valueOf(999.9)) > 0) {
       throw new BizException("请假天数不能超过 999.9 天");
     }

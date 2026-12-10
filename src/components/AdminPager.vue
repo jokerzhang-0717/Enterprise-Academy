@@ -40,7 +40,7 @@ const props = defineProps({
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
   totalPages: { type: Number, default: 1 },
-  // 页码很多时（例如题库上千道）才显示「跳至第 N 页」
+// 页码多（题库上千道）时才给跳页入口
   jumpable: { type: Boolean, default: false }
 });
 

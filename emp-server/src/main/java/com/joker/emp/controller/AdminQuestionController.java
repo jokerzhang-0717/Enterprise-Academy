@@ -36,7 +36,7 @@ public class AdminQuestionController {
       @RequestParam(defaultValue = "false") boolean standalone,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size) {
-    // 传了 page/size 返回分页对象；不传则保持旧的数组返回，兼容组卷等全量场景
+// 传 page/size 返回分页对象，不传还是数组
     if (page != null && size != null) {
       return ApiResponse.ok(questionService.listPage(examId, type, keyword, standalone, page, size));
     }

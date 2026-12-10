@@ -307,7 +307,7 @@ const stats = [
   { label: 'Defence', value: '金融级' }
 ];
 
-// 不预填真实学号：原来默认填的是演示库里的 YS-2024098，等于把可用账号摊在登录页上。
+// 不预填演示账号，等于把可用账号摊在登录页上
 const employeeId = ref('');
 const password = ref('');
 const showPassword = ref(false);
@@ -412,12 +412,11 @@ const handleSubmit = async () => {
       refreshToken: result.refreshToken,
       user: result.user,
       employeeId: result.user?.employeeId || employeeId.value,
-      // 口令正确但这条链路失败次数超预算时后端会下发提示并要求改密，得带到主界面去显示
+// 口令对但失败次数超预算时后端下发的提示，带到主界面显示
       securityNotice: result.securityNotice || '',
     });
   } catch (error) {
-    // 只有"凭证不对"才算密码错误；网络断了（status=0）、服务 5xx、限流 429 都不能
-    // 把提示挂到密码框上，否则用户会反复改密码。
+// 只有凭证不对才算密码错误，0/5xx/429 都不挂到密码框
     const status = Number(error?.status ?? error?.code);
     const credentialError = status === 400 || status === 401 || status === 403;
     const message = error?.message || '登录失败，请稍后重试。';

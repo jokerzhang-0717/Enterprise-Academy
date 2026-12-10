@@ -33,7 +33,7 @@ public class DepartmentService {
   }
 
   public PageResult<Map<String, Object>> page(long page, long size, String keyword, Integer status) {
-    // 部门页走的是内存分页，size 必须有上限，否则一次 size=100000 就能把整页数据吐给浏览器。
+// 部门页是内存分页，size 必须封顶，不然一次把整页数据拉走
     long pageNo = Math.max(1, page);
     long pageSize = size < 1 ? 10 : Math.min(size, MAX_PAGE_SIZE);
     List<Department> departments = departmentMapper.selectList(Wrappers.<Department>lambdaQuery()
@@ -113,8 +113,7 @@ public class DepartmentService {
     if (users > 0) {
       throw new BizException("该部门下还有 " + users + " 名成员，无法删除");
     }
-    // uk_department_name 是唯一索引且不随软删释放：先把名字改成「原名#d{id}」，
-    // 否则以后重建同名部门只会得到「数据约束校验失败」。
+// 名字撞唯一键且软删不释放，重建同名部门前先把旧名改掉
     Department release = new Department();
     release.setId(id);
     release.setName(releaseName(exists.getName(), id));
@@ -123,7 +122,7 @@ public class DepartmentService {
     logService.record("user", "删除部门 " + exists.getName(), "department", id);
   }
 
-  /** 释放软删行的部门名：「原名#d{id}」，列宽 64。 */
+/** 释放软删行的部门名，列宽 64 */
   private String releaseName(String name, Long id) {
     if (name == null || name.isBlank()) {
       return "DELETED-" + id;

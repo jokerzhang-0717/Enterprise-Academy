@@ -282,12 +282,11 @@ const certificates = computed(() => adminStore.certificates);
 const categoryLabel = (category) => category || '未分类';
 
 const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
-// 发证对象只能是"在册学员"：管理员自己、停用账号都不该出现在「请选择学员」里。
+// 发证对象只放到册学员
 const learners = computed(() => (adminStore.users || [])
   .filter((user) => user.role === 'learner' && user.status === 'active'));
 
-// 编辑历史证书时，持证人可能已经停用、不在候选列表里：补一条禁用选项，
-// 否则下拉显示空白，表单却仍带着旧 userId 保存，容易把证书改到"看不见的人"身上。
+// 历史证书的持证人可能已停用，补一条禁用选项兜住
 const learnerOptions = computed(() => {
   const list = learners.value;
   const current = form.value.learnerId;
@@ -306,7 +305,7 @@ const learnerOptions = computed(() => {
 
 const templates = ref([]);
 onMounted(async () => {
-  // 证书列表是登录快照，别的标签页改了数据这里看不到，进页面先拉一次。
+// 证书列表是登录快照，进页面先拉一次
   loadCertificates().catch(() => {});
   templates.value = await fetchAdminCertificateTemplates().catch(() => []) || [];
 });
@@ -369,10 +368,7 @@ const issuedCount = computed(() => certificates.value.filter(c => c.status === '
 const pendingCount = computed(() => certificates.value.filter(c => c.status === 'pending').length);
 const revokedCount = computed(() => certificates.value.filter(c => c.status === 'revoked').length);
 
-/*
-  原来这里写死 8：概览上的「本月新增」既不随数据变化，也和下面的表格对不上。
-  现在按 issueDate 落在当月来算（只统计已发放/待发放，撤销的不算"新增"）。
-*/
+// 概览数字跟着数据走，之前写死 8 和表格对不上
 const monthlyIssuedCount = computed(() => {
   const now = new Date();
   const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -440,7 +436,7 @@ const saveIssue = async () => {
   if (!form.value.title) { formError.value = '请输入证书名称。'; return; }
   if (!form.value.category) { formError.value = '请选择证书分类。'; return; }
 
-  // 按学员 ID 定位，不再按姓名匹配：重名时按姓名找会发错人。
+// 按学员 ID 定位，重名时按姓名会发错人
   const learnerId = form.value.learnerId;
   const learner = learners.value.find(l => (l.numericId ?? l.id) === learnerId);
   const holderName = learner?.name || form.value.holder || '';

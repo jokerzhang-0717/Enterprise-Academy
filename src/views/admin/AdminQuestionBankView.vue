@@ -352,10 +352,10 @@ const { confirmState, askConfirm, cancelConfirm, acceptConfirm } = useConfirm();
 const exams = adminStore.exams;
 
 const typeFilter = ref('');
-// 题库范围：空=全部题目（公共题 + 各试卷题）；__public__=公共题库；其余=某张试卷
+// 题库范围：空=全部，__public__=公共题库，其余=某张试卷
 const PUBLIC_SCOPE = '__public__';
 const examFilter = ref('');
-// 前端题型 id → 后端 type 数字（1单选 2多选 3判断 4问答）
+// 题型 id 转后端 type 数字
 const TYPE_CODE = { single: 1, multiple: 2, judgment: 3, application: 4 };
 const keyword = ref('');
 const qTypeOptions = [
@@ -378,7 +378,7 @@ const examTitle = (examId) => {
   return exam ? `所属:${exam.title.slice(0, 14)}${exam.title.length > 14 ? '…' : ''}` : '未关联考试';
 };
 
-// 只有公共题库里的题，且确实被某张卷引用过，才有「同步」入口
+// 只有公共题库里被卷面引用过的题能同步
 const canSyncReferences = (question) =>
   !question.examId && Number(question.referenceCount || 0) > 0;
 
@@ -455,7 +455,7 @@ const reloadPage = async () => {
   } catch (error) {
     pagedQuestions.value = [];
     totalQuestions.value = 0;
-    // 静默清空会表现成"题库是空的"，必须让管理员知道是加载失败。
+// 加载失败要提示，别清空成题库是空的
     pageError.value = error?.message || '题库加载失败，请重试';
     showToast(pageError.value, 'error');
   } finally {
@@ -464,8 +464,7 @@ const reloadPage = async () => {
 };
 
 const resetPage = () => {
-  // 换筛选条件时回到第 1 页；页码真的变了就交给 page 的 watch 去刷新，
-  // 否则（原本就在第 1 页）自己刷——两条路径只发一次请求。
+// 换筛选回第 1 页，本来就在第 1 页就自己刷，只发一次请求
   if (page.value === 1) {
     reloadPage();
   } else {
@@ -504,7 +503,7 @@ const emptyForm = () => ({
 });
 const form = ref(emptyForm());
 const stemHasCode = computed(() => looksLikeCode(form.value.title));
-// 题干含代码时默认看预览，避免「输入框 + 预览」上下重复（打开弹窗时决定，之后跟随用户切换）
+// 题干含代码时默认看预览
 const stemMode = ref('edit');
 
 const needOptions = computed(() => form.value.type !== 'application');
@@ -512,7 +511,7 @@ const needOptions = computed(() => form.value.type !== 'application');
 const openAdd = () => {
   editingId.value = null;
   formError.value = '';
-  // 看过锁定题后必须复位，否则"新增题目"会继承只读状态、填不了任何内容
+// 关掉只读查看要复位，否则新增题目填不了
   readonlyView.value = false;
   form.value = emptyForm();
   stemMode.value = 'edit';
@@ -536,13 +535,13 @@ const fillForm = (q) => {
 
 const openEdit = (q) => {
   editingId.value = q.numericId ?? q.id;
-  // 已发布/已有作答的题目只读查看
+// 已发布或已有作答的题只读
   readonlyView.value = isQuestionLocked(q);
   formError.value = '';
   fillForm(q);
   stemMode.value = looksLikeCode(form.value.title) ? 'preview' : 'edit';
   modalOpen.value = true;
-  // 列表行可能是缓存数据，弹窗打开后再取一次最新详情（选项/答案以服务端为准）
+// 行数据可能是缓存，打开弹窗再取一次最新详情
   const id = editingId.value;
   if (id != null) {
     fetchAdminQuestion(id)
@@ -552,7 +551,8 @@ const openEdit = (q) => {
         fillForm(data);
         stemMode.value = looksLikeCode(form.value.title) ? 'preview' : 'edit';
       })
-      .catch(() => { /* 详情失败时沿用列表数据 */ });
+      // 详情失败就沿用列表数据
+      .catch(() => {});
   }
 };
 
@@ -1195,7 +1195,7 @@ button, input, select, textarea { font-family: inherit; }
   padding: 20px;
 }
 
-/* 只读查看：内容保留、可选中复制，但不能编辑 */
+/* 只读查看：能选中复制不能编辑 */
 .modal-body--readonly input,
 .modal-body--readonly textarea,
 .modal-body--readonly select {
@@ -1229,7 +1229,7 @@ button, input, select, textarea { font-family: inherit; }
   line-height: 1.6;
 }
 
-/* 题干里出现代码时自动切等宽字体，缩进看得见 */
+/* 题干含代码时用等宽字体 */
 .field-textarea--code {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12.5px;

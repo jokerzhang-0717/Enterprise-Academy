@@ -325,15 +325,14 @@ const publishFilter = ref('');
 const categories = ref([]);
 const instructors = ref([]);
 
-// 唯一分类字段：候选项 = 已有 course_category + 课程当前显示的分类
+// 分类下拉 = 已有分类 + 当前课程分类
 const isUsableLabel = (label) => {
   const text = (label || '').trim();
   return text && text !== '视频课程' && /[\u4e00-\u9fa5a-zA-Z]/.test(text);
 };
 const categoryLabelOptions = computed(() => {
   const labels = new Set();
-  // 只列出已有课程的分类，避免下拉里出现没有任何课程的空分类；
-  // 编辑中的课程若挂着一个空分类，仍保留该项，防止保存时被清空
+// 只列有课的分类，但编辑中的课程若挂着空分类要保留
   const keepLabel = String(form?.value?.categoryLabel || '').trim();
   for (const cat of categories.value) {
     if (!isUsableLabel(cat.label)) continue;
@@ -398,12 +397,12 @@ const form = ref({
 });
 
 let savedSyllabus = [];
-// 目录加载的请求令牌：只认最后一次打开的课程，避免旧响应覆盖当前表单。
+// 目录加载令牌，只认最后一次编辑
 let editToken = 0;
 
 const lessonCount = computed(() => form.value.syllabus.length);
 
-// 管理端按 B 站方式平铺展示分集；后端已无章节层，syllabus 即分集数组
+// 管理端平铺分集，后端没有章节层
 const flatLessons = computed(() => {
   const list = [];
   let no = 0;
@@ -437,7 +436,7 @@ const openCreate = () => {
   savedSyllabus = [];
   selectedLessonIds.value = [];
   form.value = {
-    // 默认取第一个有课程的分类，避免写死已删除的分类名
+// 默认取第一个有课的分类
     title: '', courseCode: '', categoryLabel: (categoryLabelOptions.value[0] || ''), instructorName: '', summary: '', published: true,
     thumbnail: '', syllabus: []
   };
@@ -445,9 +444,7 @@ const openCreate = () => {
 };
 
 const openEdit = async (course) => {
-  // 领一个令牌：连点两门课的「编辑」时，先发出去的那次请求可能后回来。
-  // 旧响应若无条件写 form.syllabus，就会把 A 课的分集带到 B 课的保存里，
-  // 结果按 B 的 id 去改 A 的 lessonId、还会删掉 B 自己的分集。
+// 连点两门课的编辑时，旧响应会把 A 的分集写进 B 的保存
   const token = ++editToken;
   editingId.value = course.id;
   formError.value = '';
@@ -519,7 +516,7 @@ const syncSyllabus = async (courseId, lessons) => {
 };
 
 const saveCourse = async () => {
-  // 目录还没读完就保存，会把空的 syllabus 当成"删除全部分集"同步到后端。
+// 目录没读完就保存会把空 syllabus 当成删光分集
   if (loadingDetail.value) { formError.value = '课程目录还在加载，请稍候再保存。'; return; }
   if (!form.value.title) { formError.value = '请输入课程名称。'; return; }
   if (!form.value.instructorName) { formError.value = '请输入讲师姓名。'; return; }
@@ -630,11 +627,11 @@ const requireValidCourseCode = () => {
   return code;
 };
 
-// 上传单个分集视频；silent 用于批量上传时避免逐条弹提示
+// 上传分集视频，silent 用于批量时不逐条提示
 const uploadLessonVideo = async (lesson, file, { silent = false } = {}) => {
   const code = requireValidCourseCode();
   if (!code) return false;
-  // 按课程内所有分集的顺序计算全局集数（从 1 开始）；用 id 匹配避免 Vue Proxy 与原对象引用不一致导致 findIndex 返回 -1
+// 按 id 匹配算全局集数，Proxy 与原对象引用可能不一致
   const idx = form.value.syllabus.findIndex(
     (ls) => ls === lesson || (lesson?.id != null && ls.id === lesson.id)
   );
@@ -660,9 +657,10 @@ const uploadLessonVideo = async (lesson, file, { silent = false } = {}) => {
   return ok;
 };
 
-const MAX_DIRECT_BYTES = 2 * 1024 * 1024 * 1024; // presign 直传 MinIO，不受后端 multipart 限制
+// presign 直传 MinIO，不受后端 multipart 限制
+const MAX_DIRECT_BYTES = 2 * 1024 * 1024 * 1024;
 
-// 统一入口：可一次传入多个视频。firstLesson 存在时第一个文件填入该行，其余追加为新分集
+// 统一入口：第一个文件填当前行，其余追加为新分集
 const addAndUploadFiles = async (picked, firstLesson = null) => {
   const code = requireValidCourseCode();
   if (!code) return;
@@ -712,7 +710,7 @@ const addAndUploadFiles = async (picked, firstLesson = null) => {
   if (silent && succeeded) showToast(`已添加并上传 ${succeeded} 集视频`, 'success');
 };
 
-// 每一行的上传框也支持多选：第一个文件填当前行，其余自动追加
+// 每行的上传框也支持多选
 const handleLessonFile = (lesson, e) => {
   const input = e.target;
   const picked = [...(input.files || [])];
@@ -721,7 +719,7 @@ const handleLessonFile = (lesson, e) => {
   addAndUploadFiles(picked, lesson);
 };
 
-// 批量按钮：全部作为新分集追加，按文件名自然排序生成 P1 / P2 / P10…
+// 批量追加，按文件名自然排序生成 P1/P2/P10
 const handleBatchFiles = (e) => {
   const input = e.target;
   const picked = [...(input.files || [])];
@@ -738,7 +736,7 @@ const onDragLeave = (e) => {
   if (!e.currentTarget.contains(e.relatedTarget)) dragOver.value = false;
 };
 
-// 直接把多个视频拖进分集列表即可批量上传
+// 拖多个视频进列表即可批量上传
 const handleDrop = (e) => {
   dragOver.value = false;
   const files = [...(e.dataTransfer?.files || [])].filter(isVideoFile);
@@ -789,11 +787,11 @@ const handleCoverUpload = async (e) => {
   }
   uploadingCover.value = true;
   try {
-    // 封面统一走 presign，落到 video/import/<code>/cover.<ext>
+// 封面也走 presign，落到课程目录下
     const result = await presignUploadFile(file, 'cover', code);
-    // 兼容旧后端返回的绝对地址，统一存相对路径，避免局域网访问指向本机 127.0.0.1。
+// 兼容旧后端返回的绝对地址，统一存相对路径
     const url = normalizeFileUrl(result?.url || result?.directUrl);
-    // 同名 URL 会被浏览器缓存；带上内容版本让预览和列表立即显示新封面。
+// URL 带内容版本，换封面后不会被浏览器缓存住
     form.value.thumbnail = url && result?.sha256
       ? `${url.split('?')[0]}?v=${result.sha256.slice(0, 16)}`
       : url;

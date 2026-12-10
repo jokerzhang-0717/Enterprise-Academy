@@ -8,8 +8,7 @@ import {
 const messages = ref([]);
 let loaded = false;
 let loadingPromise = null;
-// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就不再写回，
-// 否则上一个账号的未读公告会挂到下一个登录者的角标上。
+// 会话代号：换人登录就 +1，别把上个账号的未读挂到下一个
 let generation = 0;
 
 export const loadMessages = async (force = false) => {

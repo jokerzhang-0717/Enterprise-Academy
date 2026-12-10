@@ -34,9 +34,9 @@ public class UserService {
   private static final Pattern EMAIL_PATTERN =
       Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
   private static final int MIN_PASSWORD_LENGTH = 6;
-  /** 一次性口令长度：管理员口头/工单转达给员工，够长又不用抄太长。 */
+/** 一次性口令长度，够长又好念 */
   private static final int TEMP_PASSWORD_LENGTH = 10;
-  /** 去掉了 0/O/1/l/I 这类容易抄错的字符，避免"密码没错但就是登不上"。 */
+/** 去掉 0/O/1/l/I 这些容易抄错的字符 */
   private static final String TEMP_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   private static final SecureRandom TEMP_PASSWORD_RANDOM = new SecureRandom();
 
@@ -65,7 +65,7 @@ public class UserService {
                 .or().like(SysUser::getEmployeeNo, keyword)
                 .or().like(SysUser::getPhone, keyword)
                 .or().like(SysUser::getEmail, keyword))
-            // 管理员（role=2）固定排在列表最前，方便在用户列表中优先看到 admin
+// 管理员排最前，列表一眼能看到 admin
             .orderByDesc(SysUser::getRole)
             .orderByAsc(SysUser::getId));
 
@@ -151,9 +151,7 @@ public class UserService {
     }
     request.setId(null);
     request.setEmployeeNo(request.getEmployeeNo().trim());
-    // 建号一律由服务器生成一次性口令，并把 must_change_password 置 1。
-    // 允许调用方自带口令（接口层面仍可能被直接调用）等于给了一条"口令已知且永不强改"的旁路，
-    // 正好绕开这套机制，所以 rawPassword 只作为历史参数保留，不再采纳。
+// 建号一律由服务器生成一次性口令，并强制首登改密
     String initialPassword = newTempPassword();
     request.setPasswordHash(passwordEncoder.encode(initialPassword));
     request.setRole(request.getRole() == null ? 1 : request.getRole());
@@ -166,7 +164,7 @@ public class UserService {
     userMapper.insert(request);
     logService.record("user", "新增用户 " + request.getName(), "user", request.getId());
     Map<String, Object> created = detail(request.getId());
-    // 明文口令只在这一次响应里出现（管理员转达给员工），库里只留哈希。
+// 明文口令只在这次响应里出现，库里只存哈希
     created.put("initialPassword", initialPassword);
     created.put("mustChangePassword", true);
     return created;
@@ -198,7 +196,7 @@ public class UserService {
     assertRoleAndStatusChangeAllowed(exists, request.getRole(), request.getAccountStatus());
     if (request.getRole() != null) exists.setRole(request.getRole());
     if (request.getAccountStatus() != null) exists.setAccountStatus(request.getAccountStatus());
-    // 整行回写会把并发请求刚改的字段（角色、状态、口令哈希）盖回读出来的旧值。
+// 整行回写会盖掉并发请求刚改的字段
     userMapper.updateById(exists);
     logService.record("user", "更新用户 " + exists.getName(), "user", id);
     return detail(id);
@@ -213,8 +211,7 @@ public class UserService {
     if (AuthContext.userId().equals(id)) {
       throw new BizException("不能删除当前登录账号");
     }
-    // 逻辑删除不会释放 uk_user_employee_no：工号不腾出来，以后同一个工号（离职再入职、
-    // 或录错后重建）新建时只会撞唯一键并被翻译成「数据约束校验失败」。
+// 逻辑删除不释放工号，以后同工号新建会撞唯一键
     SysUser release = new SysUser();
     release.setId(id);
     release.setEmployeeNo(releaseEmployeeNo(exists.getEmployeeNo(), id));
@@ -223,7 +220,7 @@ public class UserService {
     logService.record("user", "删除用户 " + exists.getName(), "user", id);
   }
 
-  /** 释放软删行的工号：「原工号#d{id}」，保留追溯线索且不占用唯一索引（列宽 32）。 */
+/** 释放软删行的工号：改成 原工号#d{id}，列宽 32 够用 */
   private String releaseEmployeeNo(String employeeNo, Long id) {
     if (employeeNo == null || employeeNo.isBlank()) {
       return "DELETED-" + id;
@@ -243,7 +240,7 @@ public class UserService {
     if (accountStatus == null || (accountStatus != 1 && accountStatus != 2)) {
       throw new BizException("账号状态只能是 1 正常 / 2 停用");
     }
-    // 停用自己会立刻把自己锁在门外（下次请求就被拦截器 401），这里直接挡掉。
+// 停用自己等于把自己锁在门外
     if (Integer.valueOf(2).equals(accountStatus) && AuthContext.userId().equals(id)) {
       throw new BizException("不能停用当前登录账号");
     }
@@ -256,22 +253,18 @@ public class UserService {
         "user", id);
   }
 
-  /**
-   * 重置口令：一律发一次性随机口令，并强制对方下次登录改密。
-   * 返回的明文只用于本次响应，管理员转达后即失效（对方改密后彻底不可用）。
-   */
+/** 重置口令一律发一次性口令，并强制下次登录改密 */
   @Transactional
   public String resetPassword(Long id, String newPassword) {
     SysUser exists = userMapper.selectById(id);
     if (exists == null) {
       throw BizException.notFound("用户不存在");
     }
-    // 重置自己会立刻进入"必须改密"状态，等于把自己踢出所有页面；改自己的密码请走个人中心。
+// 重置自己会被立刻要求改密，改自己密码请去个人中心
     if (AuthContext.userId() != null && AuthContext.userId().equals(id)) {
       throw new BizException("不能重置自己的密码，请在「个人中心 › 安全设置」里修改");
     }
-    // 重置只发一次性口令（newPassword 不再采纳）：允许管理员指定一个"永久可用"的口令，
-    // 等于绕开强制改密，也会让旧口令在工单里继续流通。
+// 不让管理员指定永久口令，那等于绕开强制改密
     String raw = newTempPassword();
     SysUser update = new SysUser();
     update.setId(id);
@@ -282,7 +275,7 @@ public class UserService {
     return raw;
   }
 
-  /** 生成一次性口令：10 位大小写字母 + 数字，避开易混字符。 */
+/** 生成 10 位一次性口令，避开易混字符 */
   private String newTempPassword() {
     StringBuilder builder = new StringBuilder(TEMP_PASSWORD_LENGTH);
     for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
@@ -292,9 +285,7 @@ public class UserService {
     return builder.toString();
   }
 
-  /**
-   * 角色/账号状态只能取约定值：写坏会让账号"能登录却查不到"，比直接报错更难收拾。
-   */
+/** 角色和状态只能取约定值，写坏会让账号能登录却查不到 */
   private void validateRoleAndStatus(Integer role, Integer accountStatus) {
     if (role != null && role != 1 && role != 2) {
       throw new BizException("角色只能是 1 学员 / 2 管理员");
@@ -304,11 +295,7 @@ public class UserService {
     }
   }
 
-  /**
-   * 改角色/停用账号的两道闸：不能把自己降级或停用（人还在页面上，下一次请求就被踢），
-   * 也不能把系统里最后一个启用的管理员降级或停用（之后没人能进管理端）。
-   * update 与 updateStatus 两个入口都走这里，避免只堵一个口子。
-   */
+/** 不能降级或停用自己，也不能动最后一个启用的管理员 */
   private void assertRoleAndStatusChangeAllowed(SysUser target, Integer newRole, Integer newStatus) {
     boolean roleChanging = newRole != null && !newRole.equals(target.getRole());
     boolean statusChanging = newStatus != null && !newStatus.equals(target.getAccountStatus());
@@ -365,7 +352,7 @@ public class UserService {
     userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
         .eq(SysUser::getId, userId)
         .set(name != null && !name.isBlank(), SysUser::getName, name)
-        // 只更新请求里真正出现的字段：局部提交（例如只改头像）不能把其余字段写成 NULL。
+// 只更新请求里出现的字段，局部提交不会把其他字段写空
         .set(gender != null, SysUser::getGender, gender == null || gender.isBlank() ? null : gender)
         .set(age != null, SysUser::getAge, age)
         .set(phone != null, SysUser::getPhone, phone == null || phone.isBlank() ? null : phone)

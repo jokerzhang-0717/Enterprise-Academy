@@ -16,11 +16,7 @@ const replaceAll = (target, list) => {
   target.splice(0, target.length, ...(list || []));
 };
 
-/**
- * 会话代号：每次 reset / 换人登录就 +1。
- * 各 loader 在请求返回后比对代号，不一致就丢弃结果 —— 否则上一个账号的在途请求
- * 会把数据写进当前账号的 store（上一个管理员的学生名单出现在新管理员屏幕上）。
- */
+/** 会话代号，换人登录就加一，在途请求返回后比对，不一致就丢 */
 let storeGeneration = 0;
 
 const isStale = (generation) => generation !== storeGeneration;
@@ -61,7 +57,7 @@ export const loadExams = async (generation = storeGeneration) => {
   return adminStore.exams;
 };
 
-/** 组卷选题池：只取公共题库（standalone=true），避免把某张卷的副本再复制到另一张卷。 */
+/** 组卷选题池只取公共题库，别把卷面副本再抄一份 */
 export const loadQuestions = async (generation = storeGeneration) => {
   const list = await fetchAdminQuestions({ standalone: true });
   if (isStale(generation)) return adminStore.questions;
@@ -111,8 +107,7 @@ export const loadDashboard = async (generation = storeGeneration) => {
 };
 
 export const loadAdminStore = async () => {
-  // 已经在加载就直接复用同一个 Promise（旧写法同步返回 store，await 立即 resolve，
-  // 调用方会以为数据已经就绪）。
+// 正在加载就复用同一个 Promise，否则调用方会以为数据好了
   if (adminStore.loading && adminStore.loadingPromise) return adminStore.loadingPromise;
   const generation = storeGeneration;
   adminStore.loading = true;
@@ -140,8 +135,7 @@ export const loadAdminStore = async () => {
 };
 
 export const resetAdminStore = () => {
-  // 换人登录 / 退出：作废所有在途请求，并清掉加载中标记，
-  // 否则新账号会因为 loading=true 永远拉不到自己的数据。
+// 换人登录：作废在途请求，清掉 loading
   storeGeneration += 1;
   adminStore.dashboard = null;
   adminStore.departments.splice(0);
@@ -158,7 +152,7 @@ export const resetAdminStore = () => {
   adminStore.loadingPromise = null;
 };
 
-/** 某场考试的题目数量：直接取考试列表里后端统计好的 question_count（题库池已不再包含卷面副本）。 */
+/** 这场考试的题数，直接取后端统计好的 question_count */
 export const questionCount = (examId) => {
   const exam = adminStore.exams.find(e => String(e.id) === String(examId));
   return Number(exam?.questionCount || 0);

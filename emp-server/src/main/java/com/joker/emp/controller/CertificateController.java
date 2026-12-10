@@ -40,10 +40,7 @@ public class CertificateController {
     return ApiResponse.ok(certificateService.verify(serial));
   }
 
-  /**
-   * 与登录限流同口径：默认只信 TCP 对端地址，部署在可信反代之后才解析转发头，
-   * 否则攻击者伪造 X-Forwarded-For 就能绕过限流。
-   */
+/** 只信 TCP 对端地址，可信反代之后才解析转发头 */
   private String clientIp(HttpServletRequest request) {
     if (authProperties.isTrustForwardedHeaders()) {
       String forwarded = request.getHeader("X-Forwarded-For");

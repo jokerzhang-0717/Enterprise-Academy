@@ -205,7 +205,7 @@
       @confirm="acceptConfirm"
     />
 
-    <!-- 一次性口令只在创建/重置那一次显示，管理员转达给员工后本人登录会被强制改密 -->
+<!-- 一次性口令只显示这一次 -->
     <transition :css="false" @enter="modalMorph.morphIn" @leave="modalMorph.morphOut">
       <div v-if="tempPasswordDialog" class="modal-backdrop" @click.self="tempPasswordDialog = null">
         <div class="modal modal--temp">
@@ -273,7 +273,7 @@ const activeCount = computed(() => learners.value.filter(l => l.status === 'acti
 const filteredLearners = computed(() => {
   const kw = keyword.value.trim().toLowerCase();
   return learners.value.filter(l => {
-    // department 可能为空（后端允许），直接调 toLowerCase() 会抛错把整页搜索打断
+// department 可能为空，直接 toLowerCase 会抛错
     const hitKw = !kw ||
       [l.name, l.employeeId, l.title, l.department]
         .some(v => String(v ?? '').toLowerCase().includes(kw));
@@ -287,7 +287,7 @@ const { page, totalPages, paged: pagedLearners, resetPage } = usePager(filteredL
 
 watch([keyword, deptFilter, statusFilter], resetPage);
 
-// 名单原来只用登录时抓的快照：学员自助注册、改部门/职位后，管理员这边看到的还是旧信息。
+// 名单别用登录快照，改过的部门职位看不到
 onMounted(() => {
   loadUsers().catch(() => {});
 });
@@ -296,7 +296,7 @@ const modalOpen = ref(false);
 const editingId = ref(null);
 const formError = ref('');
 const saving = ref(false);
-/** 一次性口令弹窗：{ name, password }，只在这一刻可见 */
+/** 一次性口令弹窗 { name, password } */
 const tempPasswordDialog = ref(null);
 const uploadingAvatar = ref(false);
 const fileInputRef = ref(null);
@@ -434,7 +434,7 @@ const saveLearner = async () => {
       await updateAdminUser(editingId.value, payload);
       showToast(`已更新学员【${form.value.name}】信息`, 'success');
     } else {
-      // 不再下发 123456：后端生成一次性口令，员工首登必须改密
+// 后端生成一次性口令，不再下发 123456
       const created = await createAdminUser(payload);
       if (created?.initialPassword) {
         tempPasswordDialog.value = {

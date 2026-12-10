@@ -157,8 +157,7 @@ defineEmits(['back', 'start-exam', 'view-result']);
 const paper = ref(null);
 const loading = ref(true);
 const loadError = ref('');
-// 刷新页面 / 从成绩页进来时拿不到父组件传的 assignment，这里自己补一次，
-// 否则状态是空的，"开始考试"按钮会被当成可用。
+// 刷新时拿不到父组件的 assignment，自己补一次，否则状态空
 const remoteAssignment = ref(null);
 
 const loadDetail = async () => {
@@ -171,9 +170,7 @@ const loadDetail = async () => {
     ]);
     paper.value = paperData;
     if (!props.assignment && examList) {
-      // fetchExams() 返回 { ...data, assignments, metrics, past }，
-      // 指派列表在 assignments 里（以前读 items/records，永远为空，
-      // 于是刷新后的详情页把一场已开放的考试渲染成"暂未开放"）。
+// 指派在 assignments 里，读 items 恒为空
       const items = Array.isArray(examList)
         ? examList
         : (examList.assignments || examList.items || examList.records || []);
@@ -229,8 +226,7 @@ const statusClass = computed(() => {
   return 'exd-badge--wait';
 });
 
-// 只有"窗口已开放且还有次数"或"已有进行中答卷"才允许进入考场；
-// 状态未知（拿到不到指派信息）时一律不给进，交给后端兜底提示。
+// 窗口开放且有次数才给进，状态未知时不放行，后端会给原因
 const canStart = computed(() =>
   exam.value.status === 'available' || exam.value.status === 'in_progress');
 

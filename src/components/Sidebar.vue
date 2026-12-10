@@ -95,7 +95,7 @@ const navItems = [
   { id: 'profile',      label: '个人中心',         icon: User }
 ];
 
-// 详情/答题/成绩等子页面对应的路由名不叫父级名字，这里补上，否则侧栏高亮会掉。
+// 子页面路由名不叫父级名字，这里补上，否则侧栏高亮会掉
 const SUB_VIEWS = {
   courses: ['course-player'],
   exams: ['exam-detail', 'exam-taking', 'exam-taking-by-id', 'exam-result', 'exam-result-details'],

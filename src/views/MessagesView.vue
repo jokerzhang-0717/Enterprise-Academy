@@ -275,7 +275,7 @@ const fitCount = ref(0);
 const listGap = ref(12);
 let cardsObserver;
 let measureFrame = 0;
-// 每页条数按公告区实际可用高度算，保证一页铺满、底部不留大块空白。
+// 每页条数按可用高度算，铺满不留空白
 const pageSize = computed(() => fitCount.value || (isFullscreen.value ? 5 : 4));
 const selectedIds = ref([]);
 const selectedMessage = computed(() => messages.value.find(message => message.id === props.selectedMessageId));
@@ -306,7 +306,7 @@ const measureFit = () => {
   const cardHeight = card ? card.offsetHeight : 0;
   const available = el.clientHeight;
   if (!cardHeight || available < 60) return;
-  // 一页至少 4 条（放不下时列表内部滚动），放得下就按剩余空间自动加到 5 条及以上。
+// 一页至少 4 条，放得下就按剩余空间加
   let count = Math.max(4, Math.floor((available + CARD_GAP_MIN) / (cardHeight + CARD_GAP_MIN)));
   count = Math.min(count, messages.value.length);
   const leftover = available - count * cardHeight;
@@ -392,8 +392,7 @@ const handleMarkAllRead = async () => {
   }
 };
 
-// 学员端没有删除公告的接口，"删除所选"以前只改前端共享的 messages ref：
-// 刷新就回来，还会把 Header 未读角标和首页公告一起改少。这里改成真正能落地的「标记已读」。
+// 学员端不能删公告，这里做成真正落地的标记已读
 const handleMarkSelectedRead = async () => {
   if (!selectedIds.value.length) return;
   const targets = messages.value.filter(
@@ -447,7 +446,7 @@ const toggleSelectAll = () => {
 </script>
 
 <style scoped>
-/* 提示条关闭按钮：显式声明样式，避免浏览器默认按钮的灰色立体边框（银色描边）。 */
+/* 显式声明关闭按钮样式，避掉浏览器默认灰框 */
 .toast-close {
   display: grid;
   place-items: center;
@@ -467,8 +466,7 @@ const toggleSelectAll = () => {
   color: var(--app-text-3, #48566b);
 }
 
-/* 消息中心整页铺满视口：出血到视口边缘，内部只留 12px 上内边距与 10px 下内边距，
-   头部常驻、公告卡片区内部滚动、分页条贴底。 */
+/* 消息中心铺满视口，内部滚动 */
 .messages-page {
   --msg-bleed: clamp(12px, 2vw, 32px);
   display: flex;
@@ -572,7 +570,7 @@ const toggleSelectAll = () => {
   margin-top: auto;
 }
 
-/* 提示条挂在 body 上（脱离页面进场动画的 transform 容器），固定在右下角淡入。 */
+/* 提示条挂 body 上，右下角淡入 */
 .toast-enter-active,
 .toast-leave-active {
   transition: opacity 0.18s ease, transform 0.18s ease;

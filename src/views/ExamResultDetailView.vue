@@ -131,7 +131,7 @@ const examTitle = ref('');
 const submittedAt = ref('');
 const pendingReview = ref(false);
 const answers = ref([]);
-// 考试结束后才开放答案与解析；未开放时页面只显示「我的作答」和得分
+// 考试结束才开放解析，之前只显示我的作答和得分
 const answerVisible = ref(false);
 
 onMounted(async () => {

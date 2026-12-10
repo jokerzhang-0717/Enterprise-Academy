@@ -96,7 +96,7 @@ public class CourseController {
         || !Integer.valueOf(2).equals(course.getStatus())) {
       throw BizException.notFound("课时不存在或课程未上架");
     }
-    // 课程对全体登录用户开放，没有"报名"这道门；这里只保证课时确实属于该在架课程。
+// 课程对登录用户开放，这里只保证课时属于该课程
     Map<String, Object> item = new LinkedHashMap<>();
     item.put("id", lesson.getId());
     item.put("courseId", id);

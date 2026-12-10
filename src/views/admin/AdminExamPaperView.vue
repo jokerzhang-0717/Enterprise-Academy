@@ -28,7 +28,7 @@
       该考试已发布或已有作答记录，试卷已锁定，此处仅可查看，不再支持调整。
     </div>
 
-    <!-- 内联 flex 覆盖 admin-fit-page 里 `> :not(...) { flex: 0 0 auto }` 的兜底规则 -->
+<!-- 覆盖 admin-fit-page 的 flex 默认规则 -->
     <div class="paper-layout" style="flex: 1 1 0; min-height: 0">
 
       <section class="pool-panel">
@@ -319,8 +319,10 @@ const randomCount = ref(5);
 const validationMsg = ref('');
 const loadError = ref('');
 
-const questions = adminStore.questions; // 选题池：只有公共题库（standalone）
-const examQuestions = ref([]);          // 当前试卷已有的题目（卷面副本，带 sourceId）
+// 选题池：只有公共题库（standalone）
+const questions = adminStore.questions;
+// 当前卷已有的题（卷面副本，带 sourceId）
+const examQuestions = ref([]);
 const questionTypes = [
   { value: '', label: '全部' },
   { value: 'single', label: '单选' },
@@ -342,7 +344,7 @@ const filteredPool = computed(() => questions.filter((question) => {
   return matchesType && matchesKeyword;
 }));
 
-// 题库分页：每页条数按可视高度算，卡片高度再拉伸到刚好填满剩余空间
+// 每页条数按可视高度算，卡片拉伸填满
 const POOL_ITEM_HEIGHT = 60;
 const POOL_ITEM_GAP = 6;
 const POOL_PAGE_MIN = 3;
@@ -362,7 +364,7 @@ const syncPoolPageSize = () => {
     POOL_PAGE_MIN,
     Math.floor((available + POOL_ITEM_GAP) / (POOL_ITEM_HEIGHT + POOL_ITEM_GAP)),
   );
-  // 余下的零头摊到每张卡片上，避免底部留一条空白
+// 零头摊到每张卡片，底部不留空白
   const height = Math.max(
     POOL_ITEM_HEIGHT,
     (available - (count - 1) * POOL_ITEM_GAP) / count,
@@ -387,7 +389,7 @@ const questionById = computed(() => {
   });
   return map;
 });
-// 卷面副本靠 sourceId 指回题库题；题库题自身 sourceId 为空
+// 卷面副本靠 sourceId 指回题库题
 const sourceKeyOf = (question) => Number(question?.sourceId || question?.numericId || 0);
 const selectedQuestions = computed(() =>
   selectedIds.value.map((id) => questionById.value.get(id)).filter(Boolean),
@@ -423,7 +425,7 @@ const load = async () => {
       fetchAdminQuestions(examId.value),
     ]);
     exam.value = detail;
-    // 双保险：只接受确实属于本卷的题目，避免题库接口漏过滤时整库被当成"已选"
+// 只接受属于本卷的题，防题库接口漏过滤
     const current = Number(examId.value);
     const own = (ownQuestions || []).filter(
       (question) => question.examId == null || Number(question.examId) === current,
@@ -431,11 +433,10 @@ const load = async () => {
     examQuestions.value = own;
     selectedIds.value = own.map((question) => question.numericId);
     resetPage();
-    // 锁定横幅出现后列表变矮，重新换算每页条数
+// 锁定横幅出来后列表变矮，重算每页条数
     nextTick(syncPoolPageSize);
   } catch (error) {
-    // 提示条只活 3 秒，加载失败后页面剩个全禁用的空壳容易让人以为"题全丢了"，
-    // 所以在页面里留一条常驻错误 + 重试按钮。
+// 加载失败留常驻错误条，提示条 3 秒就没了
     loadError.value = error?.message || '加载试卷失败，请稍后重试。';
     showToast(loadError.value, 'error');
   }
@@ -443,7 +444,7 @@ const load = async () => {
 onMounted(load);
 watch(examId, load);
 
-// 整个组卷页锁定在视口内：题目区自己滚动，页面不跟着滚
+// 组卷页锁在视口内，题目区自己滚
 const pageRef = ref(null);
 const pageHeight = ref('');
 const pageStyle = computed(() => (pageHeight.value
@@ -454,10 +455,10 @@ const syncPageHeight = () => {
   if (!el) return;
   const top = el.getBoundingClientRect().top + window.scrollY;
   pageHeight.value = `${Math.max(460, Math.round(window.innerHeight - top - 16))}px`;
-  // 锁高之后才知道题目列表的可用高度，顺势换算每页条数
+// 锁高后才算得出可用高度，顺势换算条数
   nextTick(syncPoolPageSize);
 };
-// 进场过渡动画期间元素位置还在变，多测几次取最后位置
+// 过渡动画期间位置在变，多测几次取最后一次
 const heightTimers = [];
 let listObserver = null;
 onMounted(async () => {
@@ -467,7 +468,7 @@ onMounted(async () => {
     heightTimers.push(setTimeout(syncPageHeight, delay));
   });
   window.addEventListener('resize', syncPageHeight);
-  // 列表高度一旦变化（横幅出现、窗口缩放、字体回流）就重算，避免底部留空
+// 高度一变就重算，底部不留空
   if (poolListRef.value && typeof ResizeObserver === 'function') {
     listObserver = new ResizeObserver(() => syncPoolPageSize());
     listObserver.observe(poolListRef.value);
@@ -483,7 +484,7 @@ onBeforeUnmount(() => {
 const toggleQuestion = (question) => {
   if (locked.value) return;
   if (isAdded(question)) {
-    // 移除按来源题匹配，避免题库题与其卷面副本被当成两道题
+// 按来源题匹配移除，避免副本被当成两道题
     const key = sourceKeyOf(question);
     selectedIds.value = selectedQuestions.value
       .filter((item) => sourceKeyOf(item) !== key)
@@ -556,7 +557,7 @@ const savePaper = async () => {
   saving.value = true;
   validationMsg.value = '';
   try {
-    // 统一提交来源题 id：后端按题库题复制卷面快照，避免“副本的副本”
+// 提交来源题 id，后端按题库题复制快照
     const questionIds = selectedQuestions.value.map((question) => sourceKeyOf(question));
     await updateAdminExam(examId.value, { questionIds, totalScore: selectedTotal.value });
     await Promise.all([loadExams(), loadQuestions()]);
@@ -572,7 +573,7 @@ const savePaper = async () => {
   }
 };
 
-// 自动抽题：按题型数量抽，后端负责补满 100 分并替换卷面
+// 自动抽题：按题型数量抽，后端补满 100 分
 const autoOpen = ref(false);
 const autoRunning = ref(false);
 const autoError = ref('');
@@ -584,12 +585,12 @@ const autoFields = [
   { key: 'essayCount', label: '问答题', hint: '8 分/题' },
 ];
 const scoreOfType = (type) => {
-  // questions 是 adminStore.questions（响应式数组，不是 ref）
+// questions 是响应式数组，不是 ref
   const pool = Array.isArray(questions) ? questions : [];
   const scores = pool.filter((question) => question.type === type)
     .map((question) => Number(question.score || 0));
   if (!scores.length) return 0;
-  // 同题型分值基本一致，取众数即可，避免平均值把预估算歪
+// 同题型分值基本一致，取众数
   const counts = new Map();
   scores.forEach((score) => counts.set(score, (counts.get(score) || 0) + 1));
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -764,13 +765,12 @@ button, input { font-family: inherit; }
   min-height: 0;
   overflow: hidden;
 }
-/* 页码条钉在卡片底部，不随题目滚动 */
 .pool-pager {
   flex: none;
   padding: 8px 16px;
   border-top: 1px solid var(--app-border);
 }
-/* 卡片等高，配合 syncPoolPageSize 精确算出一页能放几道 */
+/* 卡片等高，配合 syncPoolPageSize */
 .pool-item {
   content-visibility: auto;
   contain-intrinsic-size: auto 60px;
@@ -856,7 +856,6 @@ button, input { font-family: inherit; }
   .page-sub { display: none; }
 }
 
-/* 题目详情弹窗 */
 .modal-backdrop {
   position: fixed;
   inset: 0;

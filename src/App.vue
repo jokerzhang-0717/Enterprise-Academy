@@ -346,7 +346,7 @@ const onViewEntered = applyPendingScroll;
 const mainContent = ref(null);
 const theme = ref('cyan');
 
-// 回到顶部：只在滚动超过一屏的四成时出现，点击平滑滚回内容区顶部
+// 回到顶部：滚动超过四成屏高才出现
 const showBackTop = ref(false);
 const handleViewportScroll = () => {
   showBackTop.value = (mainContent.value?.scrollTop || 0) > 360;
@@ -356,7 +356,7 @@ const scrollToTop = () => {
   mainContent.value?.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
-// 侧边栏折叠为图标态：手动选择记进 localStorage；窗口窄于 820px 时强制折叠（自动，不影响已存的选择）
+// 折叠状态记在 localStorage，窄于 820px 强制折叠
 const SIDEBAR_KEY = 'emp_sidebar_collapsed';
 const readSidebarPref = () => {
   try {
@@ -373,7 +373,7 @@ const toggleSidebar = () => {
   try {
     localStorage.setItem(SIDEBAR_KEY, sidebarFoldedByUser.value ? '1' : '0');
   } catch {
-    // 隐私模式下写不进去，本次会话仍然生效
+// 隐私模式写不进去，本次会话仍然生效
   }
 };
 const narrowQuery = typeof window !== 'undefined' && window.matchMedia
@@ -396,9 +396,9 @@ const searchTargetId = ref('');
 const searchAssignments = ref([]);
 const searchPastExams = ref([]);
 const searchCertificates = ref([]);
-// 考试中锁定导航：交卷前禁止切换到其他页面
+// 考试中锁住导航，交卷前不能切换页面
 const EXAM_LOCK_KEY = 'emp_exam_locked';
-// 当前考场对应的考试 ID。刷新 / 直达 /exams/taking 时路由不带参数，需要从这里恢复
+// 当前考场的考试 ID，刷新后靠它恢复
 const EXAM_ID_KEY = 'emp_exam_id';
 const readStoredExamId = () => {
   try {
@@ -407,8 +407,7 @@ const readStoredExamId = () => {
     return '';
   }
 };
-// 存储被禁用（无痕/企业策略）时 getItem 会抛 SecurityError，按「未锁定」处理，
-// 否则整个应用启动即白屏（相邻的读考试 ID、写两个 key 都已这样兜底）。
+// 存储被禁用时 getItem 会抛错，按未锁定处理，否则启动就白屏
 const readStoredExamLocked = () => {
   try {
     return sessionStorage.getItem(EXAM_LOCK_KEY) === '1';
@@ -445,14 +444,12 @@ watch(
   () => {
     const routeName = route.name === 'exam-taking-by-id' ? 'exam-taking' : route.name;
     let nextView = routeName || 'home';
-    // 考试进行中，通过 URL 直接跳转到其他页面会被强制拉回考场
+// 考试中被直接跳走就拉回考场
     if (examLocked.value && nextView !== 'exam-taking' && nextView !== 'exam-result'
         && nextView !== 'exam-result-details') {
       nextView = 'exam-taking';
     }
-    // 路由没带考试 ID（刷新或直达 /exams/taking）时，从 sessionStorage 恢复，
-    // 否则试卷请求会拼成 /api/exams//paper 而 404。
-    // 注意：恢复值必须留到下面统一赋值时再用，否则会被空路由参数覆盖掉。
+// 考试 ID 从会话恢复，否则会请求 /exams//paper
     let nextExamId = String(route.params.examId || route.query.examId || '');
     if (nextView === 'exam-taking' && !nextExamId) {
       nextExamId = readStoredExamId();
@@ -631,14 +628,14 @@ const detailPastRecord = computed(() =>
   searchPastExams.value.find(item => String(item.examId) === String(selectedExamId.value)) || null);
 
 const handleNavigate = (view, { searchTargetId: targetId = '', courseId: nextCourseId } = {}) => {
-  // 考试进行中，禁止切换到其他页面（只有交卷 / 查看成绩才放行）
+// 考试中不许切页面，只有交卷和查成绩放行
   if (examLocked.value && view !== 'exam-taking' && view !== 'exam-result'
       && view !== 'exam-result-details') {
     showToast('考试进行中，交卷后才能离开考场。', 'error');
     return;
   }
   searchTargetId.value = '';
-  // 考场地址必须带考试 ID：否则刷新后落到无参路由，试卷请求会拼成 /api/exams//paper
+// 考场地址得带考试 ID，不然刷新会拼成 /exams//paper
   if (view === 'exam-taking' && !selectedExamId.value) {
     examLocked.value = false;
     showToast('考试信息已失效，请从考试中心重新进入考场。', 'error');
@@ -692,10 +689,7 @@ const showOnboardingGate = computed(() =>
   && !showForcePasswordChange.value
 );
 
-/**
- * 管理员下发的一次性口令：首登必须先改密，改完才放行其它页面。
- * 这里用"全屏遮罩"而不是路由跳转，避免用户绕过地址栏直接进别的页面。
- */
+/** 一次性口令没改之前，用全屏遮罩挡住其它页面 */
 const showForcePasswordChange = computed(() => currentUser.value?.mustChangePassword === true);
 
 const loadSearchData = async () => {
@@ -750,10 +744,9 @@ const handleLoginSuccess = (payload) => {
     ? requestedPath
     : locationForView(landingView(user));
   router.replace(destination);
-  // 一次性口令还没改：后端会拦掉除改密/个人信息外的接口，
-  // 这时候去拉首页数据只会满屏 403，等改密完成再引导一次。
+// 还没改密时后端会 403，先不拉首页数据
   if (!user.mustChangePassword) bootstrapData();
-  // 口令虽然对了，但该账号/该网络失败次数超预算：后端已要求强制改密，这里说明原因
+// 口令对但失败次数超预算，说明原因让用户改密
   if (payload?.securityNotice) showToast(payload.securityNotice, 'error');
 };
 
@@ -786,8 +779,7 @@ const clearLocalSession = () => {
   theme.value = 'cyan';
 };
 
-// 主动登出时不再把「登录状态已失效」当成异常弹给用户：
-// 令牌本来就可能已经过期，用户点的是「退出」，不是遇到了故障。
+// 主动登出时不提示登录失效
 let loggingOut = false;
 
 const handleLogout = () => {
@@ -811,13 +803,12 @@ onMounted(async () => {
 
   setUnauthorizedHandler(() => {
     clearLocalSession();
-    // 用户自己点的退出（哪怕令牌已过期触发 401）不提示失败
+// 用户自己点的退出不提示失败
     if (!loggingOut) showToast('登录状态已失效，请重新登录', 'error');
     router.replace({ name: 'login' });
   });
 
-  // 停在强制改密页时刷新页面：除了改密相关接口后端一律 403，
-  // 这里不要拉业务数据，否则会被当成登录失效踢回登录页
+// 强制改密页刷新时不要拉业务数据，会被踢回登录页
   if (getToken() && !showForcePasswordChange.value) await bootstrapData();
 });
 
@@ -843,7 +834,7 @@ const handleOpenCertificate = async (certId) => {
     selectedCert.value = cached;
     return;
   }
-  // 搜索快照是登录时抓的：管理员新发的证书不会在里面，凭 id 现拉一次再预览。
+// 搜索快照是登录时抓的，证书可能不在里面，按 id 现拉一次
   try {
     const fresh = await fetchMyCertificates();
     const found = (fresh || []).find((certificate) => String(certificate.id) === key);
@@ -852,7 +843,7 @@ const handleOpenCertificate = async (certId) => {
       return;
     }
   } catch {
-    /* 拉取失败按"找不到"提示 */
+/* 拉不到就当不存在 */
   }
   showToast('没有找到这张已发放的证书。', 'error');
 };
@@ -865,7 +856,7 @@ const handleViewExam = (exam) => {
 const handleStartExam = (exam) => {
   selectedExamId.value = exam?.examId ?? exam?.id ?? '';
   examLocked.value = true;
-  // 先落到 sessionStorage，刷新后即使路由不带参数也能恢复考场
+// 先写 sessionStorage，刷新后也能恢复考场
   try {
     if (selectedExamId.value) {
       sessionStorage.setItem(EXAM_ID_KEY, String(selectedExamId.value));
@@ -876,7 +867,7 @@ const handleStartExam = (exam) => {
   handleNavigate('exam-taking');
 };
 
-// 考试页面加载失败等异常场景下返回：解锁并回到考试中心
+// 考场加载失败返回时解锁并回考试中心
 const handleExamBack = () => {
   examLocked.value = false;
   handleNavigate('exams');
@@ -1383,14 +1374,13 @@ textarea {
   overflow-y: auto;
 }
 
-/* 考试模式：隐藏侧栏/顶栏后占满全宽，去掉内边距，专注答题 */
+/* 考试模式：隐藏侧栏和顶栏，占满全宽 */
 .app-viewport--exam {
   max-width: none;
   padding: 0;
 }
 
-/* 管理端内容列：固定 1560px 居中，折叠侧栏只是把两侧留白变宽，
-   卡片本身不会跟着拉长；窗口窄于该宽度时由左右内边距接管 */
+/* 管理端内容列固定 1560px 居中 */
 #app .app-viewport--admin-wide {
   max-width: 1560px;
   margin-left: auto;
@@ -1481,7 +1471,7 @@ textarea {
 #app .app-viewport--admin .admin-dashboard {
   padding-bottom: 1.25rem;
 }
-/* 回到顶部浮动按钮：贴在右下角，只在长页面滚动后出现 */
+/* 回到顶部按钮，贴在右下角 */
 .back-top {
   position: fixed;
   right: 32px;

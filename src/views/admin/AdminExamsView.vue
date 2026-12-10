@@ -525,7 +525,7 @@ const publishExam = async (exam) => {
     const targetId = exam.numericId ?? exam.id;
     await updateAdminExamStatus(targetId, 2);
     await loadExams();
-    // 后端在时间窗内发布会直接把状态落到「进行中」，提示语跟着实际状态走，免得看着像没生效。
+// 时间窗内发布会直接落到进行中，提示语跟着实际状态走
     const fresh = (exams || []).find((item) => (item.numericId ?? item.id) === targetId);
     showToast(
       fresh?.state === 'running'

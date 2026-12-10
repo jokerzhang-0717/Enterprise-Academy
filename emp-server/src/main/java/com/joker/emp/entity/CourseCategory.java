@@ -15,7 +15,7 @@ public class CourseCategory {
   @TableId(type = IdType.AUTO)
   private Long id;
 
-  /** 业务编码，由分类中文名自动生成拼音（如 大模型 → damoxing），拼音为空时退回 cat-N */
+// 业务编码，分类中文名转拼音，空则退回 cat-N
   private String code;
 
   /** 分类中文名，如 Java 开发 / 大模型 */

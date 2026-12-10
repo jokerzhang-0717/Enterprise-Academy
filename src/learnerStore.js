@@ -7,7 +7,7 @@ export const learnerStore = reactive({
   loaded: false,
 });
 
-// 会话代号：换人登录 / 退出时 +1，在途请求回来发现代号变了就不写回。
+// 会话代号：换人就 +1，旧请求回来发现代号变了就不写回
 let generation = 0;
 
 export const loadLearnerCourses = async (force = false) => {

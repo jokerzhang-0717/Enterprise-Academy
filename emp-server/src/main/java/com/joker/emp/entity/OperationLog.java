@@ -25,7 +25,7 @@ public class OperationLog {
 
   private Long operatorId;
 
-  /** 冗余展示名，支持「系统自动」 */
+// 冗余展示名，系统自动生成
   private String operatorName;
 
   private String refType;

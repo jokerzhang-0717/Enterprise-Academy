@@ -54,14 +54,14 @@ public class AnnouncementService {
     return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), records);
   }
 
-  /** 学员端详情：仅已发布公告可见，草稿不能凭 ID 读取或标记已读。 */
+/** 学员端详情，草稿和定时未到的看不到 */
   @Transactional
   public Map<String, Object> learnerDetail(Long id) {
     Announcement announcement = requireAnnouncement(id);
     if (!Integer.valueOf(2).equals(announcement.getStatus())) {
       throw BizException.notFound("公告不存在或未发布");
     }
-    // 定时公告到点之前按"未发布"处理，否则知道 id 就能提前看到。
+// 定时公告到点前按未发布处理，光知道 id 也看不到
     if (announcement.getPublishAt() != null
         && announcement.getPublishAt().isAfter(LocalDateTime.now())) {
       throw BizException.notFound("公告不存在或未发布");
@@ -72,8 +72,7 @@ public class AnnouncementService {
   public Map<String, Object> detail(Long id, boolean markRead) {
     Announcement announcement = requireAnnouncement(id);
     if (markRead) {
-      // 幂等写入：详情页与列表角标可能同时请求，"先查后插"并发时第二条会撞
-      // uk_announcement_read 直接 500，学员看到的是"公告打不开"。
+// 幂等写入，详情页和列表角标同时请求不会撞唯一键
       readMapper.insertIgnore(id, AuthContext.userId(), LocalDateTime.now());
     }
     return toItem(announcement, markRead ? AuthContext.userId() : null);
@@ -84,7 +83,7 @@ public class AnnouncementService {
     IPage<Announcement> result = announcementMapper.selectPage(new Page<>(page, size),
         Wrappers.<Announcement>lambdaQuery()
             .eq(Announcement::getStatus, 2)
-            // 定时发布的公告（publishAt 在未来）此刻不该出现在学员端。
+// 定时还没到的公告此刻不该出现在学员端
             .and(w -> w.isNull(Announcement::getPublishAt)
                 .or().le(Announcement::getPublishAt, now))
             .and(keyword != null && !keyword.isBlank(), w -> w
@@ -100,7 +99,7 @@ public class AnnouncementService {
     return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), records);
   }
 
-  /** 将当前用户所有已发布公告标记为已读。 */
+/** 把当前用户的已发布公告都标记已读 */
   @Transactional
   public int markAllRead() {
     Long userId = AuthContext.userId();
@@ -108,7 +107,7 @@ public class AnnouncementService {
             Wrappers.<Announcement>lambdaQuery()
                 .select(Announcement::getId)
                 .eq(Announcement::getStatus, 2)
-                // 还没到发布时间的定时公告不算"已读"，否则已读率会被提前统计。
+// 没到发布时间的定时公告不算已读
                 .and(w -> w.isNull(Announcement::getPublishAt)
                     .or().le(Announcement::getPublishAt, LocalDateTime.now())))
         .stream().map(Announcement::getId).toList();
@@ -205,7 +204,7 @@ public class AnnouncementService {
   public void remove(Long id) {
     Announcement announcement = requireAnnouncement(id);
     announcementMapper.deleteById(id);
-    // 公告是逻辑删除，库里的 fk ON DELETE CASCADE 不会触发，已读回执会变成孤儿行。
+// 公告是逻辑删除，级联删不到回执，得自己清
     readMapper.delete(Wrappers.<AnnouncementRead>lambdaQuery()
         .eq(AnnouncementRead::getAnnouncementId, id));
     logService.record("notice", "删除公告 " + announcement.getTitle(), "announcement", id);

@@ -112,12 +112,11 @@ router.beforeEach(async (to) => {
     return { name: 'admin-dashboard' };
   }
 
-  // 考场锁定：非考试相关页面一律拉回考场（含浏览器后退）
+// 考场锁定，非考试页一律拉回考场
   const lockRedirect = examLockRedirect(to);
   if (lockRedirect !== true) return lockRedirect;
 
-  // 交卷 / 解锁后浏览器后退会落到不带参数的 /exams/taking，
-  // 这时没有考试 ID，考场渲染不出来只会显示「缺少考试信息」，直接回考试中心。
+// 交卷或解锁后后退会落到不带参数的考场路由，直接回考试中心
   if (to.name === 'exam-taking') {
     let stored = '';
     try {
@@ -150,7 +149,7 @@ export const locationForView = (view, { courseId, messageId, examId } = {}) => {
         ? { name: 'exam-detail', params: { examId } }
         : { name: 'exams' };
     case 'exam-taking':
-      // 考场地址必须带上考试 ID，否则刷新/后退会落到无参的 /exams/taking 而丢参数
+// 考场地址必须带考试 ID，否则后退会丢参数
       return examId
         ? { name: 'exam-taking-by-id', params: { examId } }
         : { name: 'exams' };

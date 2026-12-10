@@ -47,7 +47,7 @@ public class AuthService {
   }
 
   public Map<String, Object> login(String employeeNo, String password, String ip) {
-    // IP 维度不够就直接 429；「工号 + IP」「工号」两个维度只问余量，口令对的人不受牵连
+// IP 超预算直接 429，工号和工号+IP 只查余量，口令对的不牵连
     boolean budgetLeft = rateLimiter.checkLoginBudget(employeeNo, ip);
 
     SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
@@ -56,7 +56,7 @@ public class AuthService {
     if (user == null || matches(user, password)) {
       rateLimiter.recordLoginFailure(employeeNo, ip);
       if (!budgetLeft) {
-        // 已经超预算还继续猜：给 429，不再暗示口令对不对
+// 已经超预算还在猜，直接 429，不再暗示口令对错
         throw BizException.tooManyRequests("该工号登录失败次数过多，请稍后再试");
       }
       throw BizException.unauthorized("工号或密码错误");
@@ -71,11 +71,7 @@ public class AuthService {
       touch(user);
       session = issueSession(user);
     } else {
-      /*
-        口令是对的，但这条链路（或这个工号）最近失败次数已经超预算。
-        让本人进得来，同时把口令作废、要求重新设置——攻击者就算把计数刷爆，
-        也只能逼本人改一次密码，锁不死账号。
-      */
+// 口令对但失败次数已超预算，强制改密后放行
       log.warn("Login budget exhausted but password verified, forcing password reset: {}",
           employeeNo);
       SysUser forceReset = new SysUser();
@@ -92,10 +88,7 @@ public class AuthService {
     return session;
   }
 
-  /**
-   * 用一次性刷新令牌换发新的访问令牌与刷新令牌。
-   * 账号停用、密码变更后，旧刷新令牌立即失效。
-   */
+/** 用一次性刷新令牌换新的一对令牌，账号停用或改密后旧令牌失效 */
   public Map<String, Object> refresh(String refreshToken) {
     AuthTokenStore.RefreshSession session = tokenStore.consumeRefreshToken(refreshToken);
     if (session == null) {
@@ -112,8 +105,7 @@ public class AuthService {
     if (!fingerprint.equals(session.credentialFingerprint())) {
       throw BizException.unauthorized("登录状态已失效，请重新登录");
     }
-    // 一次性的临时口令不给续期：否则只要手里有刷新令牌，就能把"必须改密"无限延长，
-    // 一次性口令等于永久凭证。用户改完密码再重新登录即可。
+// 临时口令不给续期，否则改密要求能被无限延长
     if (Integer.valueOf(1).equals(user.getMustChangePassword())) {
       throw BizException.unauthorized("请先修改初始密码，再继续使用系统");
     }
@@ -122,7 +114,7 @@ public class AuthService {
     return issueSession(user);
   }
 
-  /** 登出：吊销刷新令牌与媒体令牌，并把当前访问令牌写入黑名单直到自然过期。 */
+/** 登出：吊销刷新令牌和媒体令牌，访问令牌进黑名单 */
   public void logout(String accessToken, String refreshToken, String mediaToken) {
     tokenStore.revokeRefreshToken(refreshToken);
     blacklist(mediaToken);
@@ -132,7 +124,7 @@ public class AuthService {
     blacklist(accessToken);
   }
 
-  /** 把令牌 jti 拉黑到它自然过期为止；令牌无效/已过期就无需拉黑。 */
+/** 把令牌 jti 拉黑到它自己过期为止 */
   private void blacklist(String token) {
     if (token == null || token.isBlank()) {
       return;
@@ -142,7 +134,7 @@ public class AuthService {
       long remaining = parsed.expiresAt().getEpochSecond() - Instant.now().getEpochSecond();
       tokenStore.blacklistAccessToken(parsed.jti(), Math.max(1, remaining));
     } catch (IllegalArgumentException ignored) {
-      // 令牌已过期或无效时无需再拉黑；刷新令牌仍会被吊销。
+// 令牌过期或无效就不用拉黑了，刷新令牌照样吊销
     }
   }
 
@@ -192,10 +184,7 @@ public class AuthService {
     return result;
   }
 
-  /**
-   * 记录新员工已阅读入职手册。重复调用保持首次完成时间不变，
-   * 返回最新的用户信息供前端同步登录态。
-   */
+/** 记录新员工读完入职手册，重复调用不改首次完成时间 */
   @Transactional
   public Map<String, Object> completeOnboarding() {
     AuthUser current = AuthContext.require();
@@ -213,11 +202,7 @@ public class AuthService {
     return toSafeUser(user);
   }
 
-  /**
-   * 修改自己的密码。初始/重置口令属于一次性口令，改密成功即清掉 must_change_password，
-   * 并直接换发一套新令牌（旧令牌的凭证指纹已失效，刷新也会被拒），
-   * 前端拿返回的会话继续用，不必再走一次登录。
-   */
+/** 改自己的密码：清掉强制改密标记，并换发一套新令牌 */
   @Transactional
   public Map<String, Object> changePassword(String oldPassword, String newPassword) {
     AuthUser current = AuthContext.require();
@@ -235,8 +220,7 @@ public class AuthService {
       throw new BizException("新密码不能与原密码相同");
     }
     String encoded = passwordEncoder.encode(newPassword);
-    // 读-校验-写之间隔着 BCrypt 计算，管理员若在这期间重置了口令，这里必须失败而不是覆盖：
-    // 带原哈希做条件更新（CAS），影响 0 行说明凭据已被别人改过。
+// 带原哈希做条件更新，影响 0 行说明凭据已被别人改过
     int updated = userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
         .eq(SysUser::getId, user.getId())
         .eq(SysUser::getPasswordHash, user.getPasswordHash())
@@ -256,8 +240,7 @@ public class AuthService {
     }
     String hash = user.getPasswordHash();
     if (hash == null || hash.isBlank()) {
-      // 空口令哈希一律视为不可登录：历史导入或手工建号若留下空哈希，
-      // 不能靠"演示口令"兜底，否则等于开了一道不需要凭证的后门。
+// 空口令哈希一律不能登录
       return true;
     }
     return !passwordEncoder.matches(rawPassword, hash);
@@ -310,10 +293,7 @@ public class AuthService {
     return result;
   }
 
-  /**
-   * 只写活跃时间这一列。整行回写会把登录过程中读到的旧快照（口令哈希、强制改密标记）
-   * 盖回去：管理员在这几十毫秒里重置了口令，也会被登录请求静默撤销。
-   */
+/** 只写活跃时间这一列，整行回写会盖掉别人刚改的字段 */
   private void touch(SysUser user) {
     LocalDateTime now = LocalDateTime.now();
     user.setLastActiveAt(now);

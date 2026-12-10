@@ -51,7 +51,7 @@ public class AuthController {
         request.phone(), clientIp(servletRequest)));
   }
 
-  /** 无需携带访问令牌；使用一次性刷新令牌换发新会话。 */
+/** 免令牌，用一次性刷新令牌换新会话 */
   @PostMapping("/refresh")
   public ApiResponse<Map<String, Object>> refresh(@Valid @RequestBody RefreshTokenRequest request,
       HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
@@ -65,7 +65,7 @@ public class AuthController {
     return ApiResponse.ok(authService.me());
   }
 
-  /** 新员工阅读完入职手册后调用，记录首次完成时间。 */
+/** 新员工读完入职手册后调用，只记首次完成时间 */
   @PostMapping("/onboarding/complete")
   public ApiResponse<Map<String, Object>> completeOnboarding() {
     return ApiResponse.ok(authService.completeOnboarding());
@@ -75,15 +75,14 @@ public class AuthController {
   public ApiResponse<Map<String, Object>> changePassword(
       @Valid @RequestBody ChangePasswordRequest request,
       HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
-    // 改密会换发新令牌（旧令牌的凭证指纹失效），媒体 Cookie 一并刷新，
-    // 前端直接拿返回的会话继续用，不需要重新登录。
+// 改密会换发新令牌，媒体 Cookie 一起刷新，前端直接用返回的会话
     Map<String, Object> session = authService.changePassword(request.oldPassword(),
         request.newPassword());
     writeMediaCookie(session, servletRequest, servletResponse);
     return ApiResponse.ok(session);
   }
 
-  /** 无需访问令牌即可调用；同时吊销访问令牌与刷新令牌。 */
+/** 免令牌，同时吊销访问令牌和刷新令牌 */
   @PostMapping("/logout")
   public ApiResponse<Void> logout(HttpServletRequest servletRequest,
       @Valid @RequestBody(required = false) LogoutRequest request,
@@ -94,7 +93,7 @@ public class AuthController {
     return ApiResponse.ok();
   }
 
-  /** 读取浏览器回传的媒体令牌 Cookie（登出时用，需要拉黑它的 jti）。 */
+/** 读回媒体令牌 Cookie，登出时拉黑它的 jti */
   private String readMediaCookie(HttpServletRequest request) {
     Cookie[] cookies = request.getCookies();
     if (cookies == null) {
@@ -108,11 +107,10 @@ public class AuthController {
     return null;
   }
 
-  /** 登录/刷新成功后下发媒体令牌 Cookie，供 <img>/<video> 这类无自定义头的请求鉴权。 */
+/** 登录或刷新后下发媒体 Cookie，img、video 这类请求靠它鉴权 */
   private void writeMediaCookie(Map<String, Object> session, HttpServletRequest request,
       HttpServletResponse response) {
-    // 媒体令牌只走 HttpOnly Cookie：同时留在响应体里就等于把它交给 JS，
-    // XSS 一旦发生就能凭空拿到一个 12 小时可读媒体的凭证。
+// 只走 HttpOnly Cookie，留在响应体里等于交给 JS
     Object mediaToken = session.remove("mediaToken");
     if (!(mediaToken instanceof String token) || token.isBlank()) {
       return;
@@ -138,7 +136,7 @@ public class AuthController {
     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
   }
 
-  /** 直连 https，或部署在可信反向代理之后并声明了 X-Forwarded-Proto 时，Cookie 才加 Secure。 */
+/** 直连 https 或可信代理声明了 X-Forwarded-Proto 才加 Secure */
   private boolean isHttps(HttpServletRequest request) {
     if (request.isSecure()) {
       return true;
@@ -155,10 +153,7 @@ public class AuthController {
     return null;
   }
 
-  /**
-   * 默认只使用 TCP 连接的对端地址。只有部署在可信反向代理之后并显式开启配置时，
-   * 才解析转发头，防止攻击者伪造 X-Forwarded-For 绕过登录限流。
-   */
+/** 只取 TCP 对端地址，开了代理配置才解析转发头 */
   private String clientIp(HttpServletRequest request) {
     if (authProperties.isTrustForwardedHeaders()) {
       String forwarded = request.getHeader("X-Forwarded-For");

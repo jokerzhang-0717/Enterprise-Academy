@@ -30,7 +30,7 @@ public class Announcement {
 
   private Long authorId;
 
-  /** 冗余展示名，支持「系统自动」 */
+// 冗余展示名，系统自动生成
   private String authorName;
 
   private LocalDateTime publishAt;

@@ -484,7 +484,7 @@ button {
   gap: 0;
 }
 
-/* 文字不做 display:none，跟着栏宽一起收窄淡出，避免点击瞬间「跳一下」 */
+/* 不 display:none，跟着栏宽淡出，避免点击时跳一下 */
 .admin-sidebar--collapsed .brand-text,
 .admin-sidebar--collapsed .nav-label,
 .admin-sidebar--collapsed .admin-card-text {

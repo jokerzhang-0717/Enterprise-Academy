@@ -5,9 +5,7 @@ import java.time.LocalDateTime;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
 
-/**
- * 自动填充 created_at / updated_at（数据库同样有默认值，双保险）。
- */
+// 自动填 created_at / updated_at
 @Component
 public class AuditMetaObjectHandler implements MetaObjectHandler {
 

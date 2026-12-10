@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CourseService {
 
-  /** 拼音输出格式：小写、无音调、ü 写作 v。 */
+/** 拼音输出格式，不带声调 */
   private static final HanyuPinyinOutputFormat PINYIN_FORMAT = buildPinyinFormat();
 
   private static HanyuPinyinOutputFormat buildPinyinFormat() {
@@ -73,7 +73,6 @@ public class CourseService {
     this.logService = logService;
   }
 
-  // ------------------------------------------------------------------ 管理端
 
   public PageResult<Map<String, Object>> page(long page, long size, String keyword,
       Long categoryId, Integer status) {
@@ -178,7 +177,7 @@ public class CourseService {
     return detail(id, null);
   }
 
-  /** 状态只有 1 草稿 / 2 上架 / 3 下架；不校验时随便传 9 也照样落库，列表就查不到这门课。 */
+/** 状态只能是 1 草稿 2 上架 3 下架 */
   private void validateCourseStatus(Integer status) {
     if (status != null && (status < 1 || status > 3)) {
       throw new BizException("课程状态只能是 1 草稿 / 2 上架 / 3 下架");
@@ -206,7 +205,6 @@ public class CourseService {
     logService.record("course", label + "课程 " + course.getTitle(), "course", id);
   }
 
-  // ------------------------------------------------------------- 课时
 
   @Transactional
   public Map<String, Object> saveLesson(Long courseId, Long lessonId,
@@ -231,7 +229,7 @@ public class CourseService {
     lesson.setSortNo(request.sortNo() == null ? nextLessonSort(courseId) : request.sortNo());
     if (lessonId == null) {
       lessonMapper.insert(lesson);
-      // 新加一节，课程总课时变多，已报名学员的完成度要跟着回算
+// 课时多了，报名学员的完成度要重算
       recomputeEnrollmentOfCourse(courseId);
     } else {
       lessonMapper.updateById(lesson);
@@ -252,8 +250,7 @@ public class CourseService {
     if (lesson == null || !courseId.equals(lesson.getCourseId())) {
       throw BizException.notFound("课时不存在");
     }
-    // 删课时会把这条课时的进度记录一起删掉，学员的完成度就会掉下来；
-    // 不回算的话 enrollment 还停在 100%，列表显示「已完成」但课时全没看过。
+// 删课时会带走对应的进度记录，得把完成度补回来
     List<Long> affectedUsers = lessonProgressMapper.selectList(
             Wrappers.<LessonProgress>lambdaQuery().eq(LessonProgress::getLessonId, lessonId))
         .stream().map(LessonProgress::getUserId).distinct().toList();
@@ -265,7 +262,7 @@ public class CourseService {
     }
   }
 
-  /** 按当前课时完成情况重算某人在某门课上的学习进度与状态。 */
+/** 按已完成课时重算某人的学习进度 */
   private void recomputeEnrollment(Long userId, Long courseId) {
     Enrollment enrollment = enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
         .eq(Enrollment::getUserId, userId)
@@ -295,11 +292,7 @@ public class CourseService {
     enrollmentMapper.updateById(enrollment);
   }
 
-  /**
-   * 课时数量变了（新增课时）以后，已报名的人完成度会跟着变：
-   * 原来 4/4「已完成 100%」的学员，加了第 5 节就该回到「学习中」，
-   * 否则列表显示已完成、点进去还有一节没看。
-   */
+/** 课时数量变了以后，重算这门课所有报名学员的完成度 */
   private void recomputeEnrollmentOfCourse(Long courseId) {
     List<Long> userIds = enrollmentMapper.selectList(Wrappers.<Enrollment>lambdaQuery()
             .eq(Enrollment::getCourseId, courseId))
@@ -309,7 +302,6 @@ public class CourseService {
     }
   }
 
-  // ------------------------------------------------------------- 学员端
 
   public PageResult<Map<String, Object>> catalog(long page, long size, String keyword,
       String categoryCode, String status) {
@@ -334,8 +326,7 @@ public class CourseService {
         .orderByDesc(Course::getUpdatedAt)
         .orderByDesc(Course::getId);
     applyStatusFilter(wrapper, userId, status);
-    // 分页参数兜底：size<=0 时 MyBatis-Plus 不返回记录却仍执行 count，
-    // 结果是 total=28、records=0，前端表现为"有 28 门课但一页全空"。
+// size<=0 时列表空但 total 正常，分页会整页空白
     long pageNo = page < 1 ? 1 : page;
     long pageSize = size < 1 ? 12 : Math.min(size, MAX_PAGE_SIZE);
     IPage<Course> result = courseMapper.selectPage(new Page<>(pageNo, pageSize), wrapper);
@@ -357,10 +348,6 @@ public class CourseService {
     return PageResult.of(result.getTotal(), pageNo, pageSize, records);
   }
 
-  /**
-   * 学习状态是「课程 × 当前学员」的派生值：必须在 SQL 里过滤，否则先分页再内存过滤会让
-   * total 与筛选结果对不上（status=completed 时 total=28 但 records 为空，翻页全是空页）。
-   */
   private void applyStatusFilter(LambdaQueryWrapper<Course> wrapper, Long userId, String status) {
     if (status == null || status.isBlank()) {
       return;
@@ -376,7 +363,7 @@ public class CourseService {
           "SELECT 1 FROM enrollment e WHERE e.course_id = course.id AND e.user_id = {0} AND e.status IN (2, 3)",
           userId);
       default -> {
-        /* 未知状态值不参与过滤，返回全部在架课程 */
+// 未知状态值不过滤，返回全部在架课程
       }
     }
   }
@@ -396,7 +383,7 @@ public class CourseService {
   }
 
   @Transactional
-  /* 并发下多个请求可能同时发现没有选课记录；用幂等 INSERT 避免唯一键冲突。 */
+// 并发首次进入可能都查不到选课记录，靠幂等 INSERT 兜住
   protected Enrollment ensureEnrollment(Long userId, Long courseId) {
     enrollmentMapper.insertOrIgnore(userId, courseId);
     return enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
@@ -431,7 +418,7 @@ public class CourseService {
     if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
-    // 下架/草稿课程不能继续写入学习进度，否则学员能靠猜 id 学到未发布的内容。
+// 草稿和下架课不能写进度，不然猜 id 就能学未发布的课
     Course course = requireCourse(courseId);
     if (!Integer.valueOf(2).equals(course.getStatus())) {
       throw BizException.notFound("课程不存在或未上架");
@@ -443,10 +430,7 @@ public class CourseService {
         .eq(LessonProgress::getLessonId, lessonId)
         .last("LIMIT 1"));
 
-    /*
-      观看时长防刷：只接受客户端"这次报了多久"，且每次增幅不能超过真实流逝时间 + 5 秒缓冲，
-      否则一个请求报 watchedSeconds=7200 就能把整节课刷成已学完。
-    */
+// 只认客户端这次报的秒数，增幅不能超过真实流逝时间加 5 秒
     int safeWatchedSeconds = clampWatchedSeconds(watchedSeconds, lesson);
     int previousWatched = progress == null || progress.getWatchedSeconds() == null
         ? 0 : progress.getWatchedSeconds();
@@ -456,11 +440,6 @@ public class CourseService {
             Duration.between(progress.getUpdatedAt(), LocalDateTime.now()).getSeconds() + 5);
     int effectiveWatched = Math.min(safeWatchedSeconds, previousWatched + allowedGrowth);
 
-    /*
-      课程级预算：整门课累计观看时长不能超过"开课以来的真实时间 + 缓冲"。
-      只按单课时限流时，同时给 132 个课时各发一次请求，每个课时都能按自己的时间窗口涨秒数，
-      整门课照样能在一分钟内刷满。
-    */
     int othersWatched = lessonProgressMapper.sumWatchedSecondsInCourseExcluding(
         userId, courseId, lessonId);
     long elapsedSinceEnroll = enrollment.getStartedAt() == null
@@ -476,11 +455,6 @@ public class CourseService {
             + effectiveWatched + " 秒），请继续观看本节内容");
       }
     }
-    /*
-      看满门槛就算学完，不必等学员再点一次「完成本节」：
-      播放器拖到结尾/看到最后却不点按钮，进度会永远停在 99%，
-      而「已看完」和「已标记完成」本来就是同一件事。
-    */
     int requiredSeconds = minWatchSeconds(lesson);
     boolean learned = Boolean.TRUE.equals(completed)
         || (requiredSeconds > 0 && effectiveWatched >= requiredSeconds);
@@ -491,15 +465,14 @@ public class CourseService {
       progress.setLessonId(lessonId);
       progress.setWatchedSeconds(effectiveWatched);
       progress.setIsCompleted(learned);
-      // 幂等插入：并发的首次上报不会因为 uk_lesson_progress 冲突整笔回滚。
+// 幂等插入，并发首次上报不会撞唯一键
       lessonProgressMapper.insertOrIgnore(userId, lessonId);
       lessonProgressMapper.update(null, Wrappers.<LessonProgress>lambdaUpdate()
           .eq(LessonProgress::getUserId, userId)
           .eq(LessonProgress::getLessonId, lessonId)
           .set(LessonProgress::getWatchedSeconds, effectiveWatched)
           .set(LessonProgress::getIsCompleted, learned)
-          // 显式写 updated_at：审计填充只在字段为 null 时生效，实体带着旧值回写会让
-          // 列上的 ON UPDATE 不触发，防刷用的「距上次上报的流逝时间」就会越算越大。
+// 显式写 updated_at，否则回写旧值不触发 ON UPDATE
           .set(LessonProgress::getUpdatedAt, LocalDateTime.now()));
     } else {
       progress.setWatchedSeconds(Math.max(previousWatched, effectiveWatched));
@@ -519,12 +492,11 @@ public class CourseService {
                 + courseId));
 
     enrollment.setCompletedLessonCount((int) done);
-    // 百分比向下取整：199/200 显示 99% 而不是四舍五入成 100%，
-    // 完成状态一律以"完成课时数 == 总课时数"判定。
+// 百分比向下取整，199/200 显示 99%
     int percent = total == 0 ? 0 : (int) Math.floor(done * 100.0 / total);
     enrollment.setProgressPercent(Math.min(100, percent));
     enrollment.setLastStudiedAt(LocalDateTime.now());
-    // 「未开始」= 既没看完任何一节，也没留下观看时长/学时；只要动过就算学习中。
+// 一节没看完、也没留下时长，才算未开始
     boolean started = done > 0 || effectiveWatched > 0
         || (enrollment.getStudyHours() != null && enrollment.getStudyHours().signum() > 0);
     if (total > 0 && done >= total) {
@@ -547,10 +519,9 @@ public class CourseService {
     return result;
   }
 
-  // ------------------------------------------------------------- 字典
 
   public List<Map<String, Object>> categories() {
-    // 统计每个分类下的课程数，前端据此隐藏还没有课程的空分类
+// 统计每个分类下的课程数，前端用来隐藏空分类
     Map<Long, Long> courseCounts = new HashMap<>();
     courseMapper.selectList(Wrappers.<Course>lambdaQuery()
             .select(Course::getCategoryId)
@@ -561,7 +532,7 @@ public class CourseService {
             .orderByAsc(CourseCategory::getId)).stream()
         .map(c -> {
           Map<String, Object> item = new LinkedHashMap<>();
-          // id 返回分类主键，code 保留业务编码；管理端新建课程不再依赖反查已有课程
+// id 是主键，code 是业务编码
           item.put("id", c.getId());
           item.put("code", c.getCode());
           item.put("label", c.getLabel());
@@ -571,7 +542,7 @@ public class CourseService {
         }).toList();
   }
 
-  /** 管理端新建课程时按名称创建分类（已存在则直接返回），返回可提交的分类信息。 */
+/** 按名称建分类，已存在就直接返回 */
   @Transactional
   public Map<String, Object> createCategory(String label) {
     String name = label == null ? "" : label.trim();
@@ -586,8 +557,7 @@ public class CourseService {
     if (existing != null) {
       return categoryItem(existing);
     }
-    // code 统一格式：小写英文 + 连字符。中文名转拼音得到语义化 code；
-    // 拼音为空（纯符号/数字等）时退回 cat-N 顺序号，保证一定唯一且合规。
+// 中文名转拼音当 code，转不出来就退回 cat-N
     List<CourseCategory> all = categoryMapper.selectList(Wrappers.lambdaQuery());
     int maxSort = all.stream().map(CourseCategory::getSortNo).filter(java.util.Objects::nonNull)
         .mapToInt(Integer::intValue).max().orElse(0);
@@ -609,11 +579,6 @@ public class CourseService {
     return categoryItem(created);
   }
 
-  /**
-   * 中文名转拼音 code：全拼小写、去掉声调与非法字符。
-   * 「人工智能」→ rengongzhineng、「C++ 进阶」→ cjinjie。
-   * 转换结果为空时返回 null，由调用方退回 cat-N 兜底。
-   */
   private String toPinyinCode(String label) {
     if (label == null || label.isBlank()) {
       return null;
@@ -621,7 +586,7 @@ public class CourseService {
     StringBuilder sb = new StringBuilder();
     for (char ch : label.toCharArray()) {
       if (ch < 128) {
-        // 已是 ASCII：字母数字保留，其余（空格、+、/ 等）视为分隔
+// ASCII 只留字母数字，其余当分隔符
         if (Character.isLetterOrDigit(ch)) {
           sb.append(Character.toLowerCase(ch));
         } else if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '-') {
@@ -635,14 +600,14 @@ public class CourseService {
           sb.append(arr[0].toLowerCase());
         }
       } catch (BadHanyuPinyinOutputFormatCombination ignored) {
-        // 输出格式常量固定合法，此分支不会触发；为编译器检查补上
+// 格式常量不会出错，这里只是给编译器看的
       }
     }
     String code = sb.toString().replaceAll("-{2,}", "-").replaceAll("^-|-$", "");
     return code.isEmpty() ? null : code;
   }
 
-  /** 在已占用集合中为 base 找一个唯一 code：base、base-2、base-3…；超长则截断。 */
+/** 从已占用的 code 里挑一个能用的，太长截断 */
   private String uniqueCode(String base, java.util.Set<String> used) {
     if (base == null) {
       return null;
@@ -711,7 +676,6 @@ public class CourseService {
     instructorMapper.deleteById(id);
   }
 
-  // ------------------------------------------------------------- 内部
 
   private Course requireCourse(Long id) {
     Course course = courseMapper.selectById(id);
@@ -733,8 +697,6 @@ public class CourseService {
     }
   }
 
-  /** 课程代号会写进 MinIO 目录名（video/import/&lt;code&gt;/P&lt;n&gt;.mp4）：允许中英文、数字、下划线、短横线，
-   *  其余字符剔除；清空后按「无代号」处理，上传走内容寻址路径。 */
   private String normalizeCourseCode(String raw) {
     String code = raw == null ? "" : raw.trim().replaceAll("[^\\p{L}\\p{N}_-]", "");
     if (code.isEmpty()) {
@@ -812,17 +774,16 @@ public class CourseService {
     return "未开始";
   }
 
-  /** 观看进度直接记录学员实际上报的秒数，仅在无时长上限时做基本非负处理。 */
-  /** 首次上报学时最多认这么多秒；需要防刷但不能把真实的"进课时就开始播放"卡死。 */
+/** 第一次上报最多认这么多秒，免得进来就开始播的人卡住 */
   private static final int FIRST_SAVE_SECONDS = 5;
 
-  /** 标记"已学完"的最低观看秒数上限（课时再长也不会苛求超过它）。 */
+/** 判学完的最低观看秒数，课时再长也按它算 */
   private static final int MIN_WATCH_SECONDS = 30;
 
-  /** 课程级观看时长预算的缓冲秒数：覆盖首帧缓冲、暂停/续播的时间抖动。 */
+/** 课程级时长预算的缓冲，抵掉首帧和暂停的误差 */
   private static final int COURSE_BUDGET_SLACK_SECONDS = 120;
 
-  /** 单页最多返回条数，与 MyBatis-Plus 的 maxLimit 保持一致。 */
+/** 单页最多返回多少条 */
   private static final int MAX_PAGE_SIZE = 200;
 
   private int clampWatchedSeconds(Integer watchedSeconds, CourseLesson lesson) {
@@ -832,10 +793,7 @@ public class CourseService {
     return Math.min(value, upperBound);
   }
 
-  /**
-   * 标记完成前要求的最低观看时长。有视频的课时按"最长要求 30 秒、或本课时长的 60%"取小值，
-   * 无视频（文本/附件）课时没有可播放内容，不设门槛。
-   */
+/** 判学完要看的秒数，没视频的课时不设门槛 */
   private int minWatchSeconds(CourseLesson lesson) {
     String videoUrl = lesson.getVideoUrl();
     if (videoUrl == null || videoUrl.isBlank()) {

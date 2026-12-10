@@ -34,9 +34,9 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/files")
 public class FileController {
 
-  /** 普通学员只能往头像目录上传；其余目录（含自定义目录名）一律要求管理员。 */
+/** 学员只能传头像目录，其它目录要管理员 */
   private static final Set<String> LEARNER_FOLDERS = Set.of("avatar");
-  /** 服务端转发上传只面向头像、图片、PDF 等小文件；大文件请走预签名直传。 */
+/** 服务端转发上传只给小文件，大的走预签名 */
   private static final long MAX_UPLOAD_BYTES = 50L * 1024 * 1024;
 
   private final StorageService storageService;
@@ -47,7 +47,7 @@ public class FileController {
     this.mediaAccessService = mediaAccessService;
   }
 
-  /** 小文件（头像、图片、PDF）服务端转发上传。 */
+/** 头像、图片、PDF 这类小文件走服务端转发 */
   @PostMapping("/upload")
   public ApiResponse<Map<String, Object>> upload(
       HttpServletRequest request,
@@ -55,8 +55,7 @@ public class FileController {
       @RequestParam(value = "folder", required = false) String folder) {
     String normalizedFolder = folder == null ? "" : folder.trim().toLowerCase();
     if (!AuthContext.require().isAdmin()) {
-      // 原来只拦 video/cover/courseware 三个目录，学员随便换个目录名就能往桶里写文件；
-      // 现在改成白名单：学员只能传头像，其它目录只有管理员能写。
+// 改成白名单：学员只能传头像，其它目录只有管理员能写
       if (!LEARNER_FOLDERS.contains(normalizedFolder)) {
         throw BizException.forbidden("只有管理员可以上传到该目录");
       }
@@ -67,11 +66,11 @@ public class FileController {
     if (file.getSize() > MAX_UPLOAD_BYTES) {
       throw new BizException("文件不能超过 50MB，请使用直传上传大文件");
     }
-    // 返回相对地址，避免把 http://127.0.0.1:8080 写进数据库后局域网访问失效。
+// 返回相对地址，免得库里存死本机地址，换机器就失效
     return ApiResponse.ok(storageService.upload(file, folder, request.getContextPath()));
   }
 
-  /** 大文件（课程视频）直传：服务端只签发预签名 PUT 地址，仅管理员可用。 */
+/** 课程视频直传：只签发预签名地址，管理员可用 */
   @AdminOnly
   @PostMapping("/presign-upload")
   public ApiResponse<Map<String, Object>> presignUpload(HttpServletRequest servletRequest,
@@ -97,19 +96,14 @@ public class FileController {
     return ApiResponse.ok();
   }
 
-  /**
-   * 稳定访问地址：/api/files/view/{objectName}，支持视频播放器的 Range 分段读取。
-   * 该路径需要登录：浏览器直接发起的 &lt;img&gt;/&lt;video&gt;/&lt;a download&gt; 请求带不上
-   * Authorization 头，所以登录时会额外下发 HttpOnly 的媒体 Cookie（见 MediaSession），
-   * 由 AuthInterceptor 在无 Bearer 时按媒体 Cookie 放行。
-   */
+/** 稳定访问地址，视频播放器支持 Range 分段读取 */
   @GetMapping("/view/**")
   public ResponseEntity<InputStreamResource> view(HttpServletRequest request) {
     String uri = request.getRequestURI();
     String prefix = request.getContextPath() + "/files/view/";
     String raw = uri.startsWith(prefix) ? uri.substring(prefix.length()) : uri;
     String objectName = URLDecoder.decode(raw, StandardCharsets.UTF_8);
-    // 登录只是第一层；课程视频还要校验归属（是否报名、课程是否在架），见 MediaAccessService。
+// 登录只是第一层，课程视频还要校验归属
     mediaAccessService.assertReadable(objectName);
 
     StatObjectResponse stat = storageService.stat(objectName);
@@ -128,8 +122,7 @@ public class FileController {
           .build();
     }
 
-    // 固定路径（如课程封面 cover.jpg、分集 P001.mp4）会被覆盖上传；
-    // 必须让浏览器重新校验，否则同名 URL 会一直命中旧缓存，上传成功也看不到新内容。
+// 固定路径会被覆盖上传，必须让浏览器重新校验，否则一直命中旧缓存
     String etag = "\"" + stat.etag() + "\"";
     if (inline && etag.equals(request.getHeader(HttpHeaders.IF_NONE_MATCH))) {
       return ResponseEntity.status(HttpStatus.NOT_MODIFIED)

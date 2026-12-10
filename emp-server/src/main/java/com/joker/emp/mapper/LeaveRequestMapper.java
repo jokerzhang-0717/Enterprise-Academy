@@ -21,20 +21,13 @@ public interface LeaveRequestMapper extends BaseMapper<LeaveRequest> {
   /** 当天最新的请假流水号，包含已逻辑删除的记录；flow_no 有唯一约束。 */
   String selectLatestFlowNo(@Param("date") String date);
 
-  /**
-   * MySQL 命名锁（GET_LOCK），用来串行化"取号 + 插入"。
-   * 返回 1 = 拿到锁，0 = 等待超时，null = 出错。锁随连接释放，这里显式解锁。
-   */
+/** MySQL 命名锁串行化取号+插入，1=拿到 0=超时 null=出错 */
   @Select("SELECT GET_LOCK(#{name}, 3)")
   Integer acquireNamedLock(@Param("name") String name);
 
   @Select("SELECT RELEASE_LOCK(#{name})")
   Integer releaseNamedLock(@Param("name") String name);
 
-  /**
-   * 取号专用的加锁读：当前事务的普通 SELECT 走 REPEATABLE READ 快照，
-   * 看不到"刚提交/正在提交"的上一条记录，会反复算出同一个号；
-   * 加锁读读的是最新已提交版本，并且会等前一条插入提交完成，正好补上命名锁的边界。
-   */
+/** 取号专用加锁读，普通 SELECT 走快照看不到未提交的号 */
   String selectLatestFlowNoForUpdate(@Param("date") String date);
 }

@@ -136,16 +136,14 @@ const gradeError = ref('');
 
 const examId = computed(() => props.exam.numericId ?? props.exam.id);
 
-// 考试被删除后待评答卷不会消失（删卷时保留了题目快照，仍然评得了分），
-// 但列表里得说清楚，否则管理员会以为看到的是已下线的旧数据。
+// 考试删了待评答卷还在，列表里要说清楚来源
 const examDeleted = computed(() => attempts.value.some((item) => item?.examDeletedAt));
 
 const isSubjective = (type) => Number(type) === 4 || type === 'application' || type === 'essay';
 
 const subjectiveRows = ref([]);
 const rowKey = (row) => (row.id != null ? `a-${row.id}` : `q-${row.questionId}`);
-// type="number" 的 min/max 只是浏览器提示，不在 form 里根本不拦输入；
-// 这里把所有得分钳进 [0, 本题满分]，避免合计超过卷面分、或出现负分。
+// min/max 不拦输入，这里把得分钳进 [0, 本题满分]
 const clampScore = (value, max) => {
   const numeric = Number(value);
   const limit = Number(max);
@@ -178,8 +176,7 @@ const loadAttempts = async () => {
 let selectToken = 0;
 
 const selectAttempt = async (item) => {
-  // 每次切换考生都领一个令牌：慢返回的旧请求不再覆盖当前考生的答案与评分行，
-  // 否则会把按 A 的作答打的分提交到 B 的答卷上。
+// 切换考生领令牌，慢返回的旧请求不能覆盖当前考生，否则分打错卷
   const token = ++selectToken;
   selected.value = item;
   detail.value = null;
@@ -236,13 +233,13 @@ const fillFull = () => {
 
 const submitGrade = async () => {
   if (!selected.value || saving.value || detailLoading.value) return;
-  // 提交前再校验一次：评分行必须属于当前选中的答卷，避免串卷。
+// 提交前再校验评分行属于当前答卷，避免串卷
   const attemptId = selected.value.id;
   if (detail.value && detail.value.id != null && detail.value.id !== attemptId) {
     gradeError.value = '答卷数据已变化，请重新选择考生后再提交';
     return;
   }
-  // 逐题检查：超出满分或负数直接拦下，别把 999 分提交上去污染成绩与平均分。
+// 逐题检查，别把 999 分提交上去污染平均分
   const payload = [];
   for (const row of subjectiveRows.value) {
     const raw = scores.value[rowKey(row)];
@@ -333,7 +330,7 @@ onMounted(loadAttempts);
   color: var(--app-text-2, #475569);
 }
 
-/* 考试已删除的提示：只解释来源，不影响阅卷操作 */
+/* 考试已删除的提示 */
 .grading-flag {
   display: inline-block;
   margin-left: 8px;

@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class QuestionService {
 
-  /** 单页最大条数：与 MybatisPlusConfig 的 maxLimit 保持一致，避免一次拉全库。 */
+/** 单页最多返回多少条 */
   private static final int MAX_PAGE_SIZE = 200;
 
   private final ExamQuestionMapper questionMapper;
@@ -44,21 +44,18 @@ public class QuestionService {
     this.logService = logService;
   }
 
-  /** 不分页版本：组卷、试卷详情等需要全量题目的场景继续使用。 */
+/** 不分页的版本，组卷和试卷详情会用 */
   public List<Map<String, Object>> list(Long examId, Integer type, String keyword,
       boolean standalone) {
     return listPage(examId, type, keyword, standalone, null, null).records();
   }
 
-  /**
-   * 分页查询题库。page/size 为空时返回全部（兼容旧调用）。
-   * 返回 total/page/size/records，前端据此做服务端分页。
-   */
+/** 分页查题库，page/size 不传就返回全部 */
   public PageResult listPage(Long examId, Integer type, String keyword, boolean standalone,
       Integer page, Integer size) {
     String keywordFilter = keyword == null ? null : keyword.trim();
     var wrapper = Wrappers.<ExamQuestion>lambdaQuery()
-        // 备用题库用 IS NULL 判断（eq(..., null) 会生成 = NULL，永远匹配不到）
+// 备用题库是 exam_id 为空，eq(null) 匹配不到
         .isNull(standalone, ExamQuestion::getExamId)
         .eq(!standalone && examId != null, ExamQuestion::getExamId, examId)
         .eq(type != null, ExamQuestion::getType, type)
@@ -67,8 +64,7 @@ public class QuestionService {
         .orderByAsc(ExamQuestion::getQuestionNo)
         .orderByAsc(ExamQuestion::getId);
 
-    // 只要显式传了 page / size 就按分页处理；非法值（0、负数）取默认值，
-    // 否则会退化成“返回全量”，一次请求就可能把整个题库拉出来。
+// 传了 page 或 size 才分页，非法值取默认
     boolean paged = page != null || size != null;
     int pageNo = page == null || page < 1 ? 1 : page;
     int pageSize = size == null || size < 1 ? 10 : Math.min(size, MAX_PAGE_SIZE);
@@ -92,7 +88,7 @@ public class QuestionService {
         .map(q -> {
           Map<String, Object> item = new LinkedHashMap<>(
               toItem(q, options.getOrDefault(q.getId(), List.of()), true));
-          // 题库题会带上“被 N 张卷面引用”，卷面题则指向自己的来源题
+// 题库题带上被几份卷面引用，卷面题指向来源题
           item.put("referenceCount", referenceCounts.getOrDefault(q.getId(), 0L));
           return item;
         })
@@ -103,7 +99,7 @@ public class QuestionService {
   public record PageResult(long total, int page, int size, List<Map<String, Object>> records) {
   }
 
-  /** 各题型数量统计；standalone=true 只统计未关联考试的题，examId 可限定某张试卷。 */
+/** 各题型数量统计，standalone 只算没挂考试的题 */
   public Map<String, Object> typeStats(Long examId, boolean standalone) {
     var wrapper = Wrappers.<ExamQuestion>lambdaQuery()
         .isNull(standalone, ExamQuestion::getExamId)
@@ -133,7 +129,7 @@ public class QuestionService {
     return item;
   }
 
-  /** 轻量校验题目是否属于指定考试，避免每次保存答案都加载整套题目与选项。 */
+/** 只看题目在不在考试里，不用加载整套题 */
   public boolean existsInExam(Long examId, Long questionId) {
     if (examId == null || questionId == null) {
       return false;
@@ -170,8 +166,7 @@ public class QuestionService {
     Long requestedExamId = request.examId() == null ? previousExamId
         : (request.examId() == 0 ? null : request.examId());
     boolean examChanged = !Objects.equals(previousExamId, requestedExamId);
-    // 已发布或已有作答的试卷：题干、选项、答案、分值与换卷全部锁定，
-    // 避免考试进行中被改动（来源考试已删除时仍允许回收编辑）。
+// 已发布或已有作答的试卷锁定，来源卷已删的仍可编辑
     assertSourceExamEditable(previousExamId);
     if (examChanged && requestedExamId != null) {
       assertExamEditable(requestedExamId);
@@ -184,13 +179,11 @@ public class QuestionService {
     if (request.options() != null) {
       saveOptions(id, request.options());
     }
-    // update 是局部更新（未传的字段保持原值），不能像 create 那样只看请求体：
-    // 必须校验合并后的实体，否则能把客观题的正确答案清空 —— 判分按 correctAnswer 比较，
-    // 这题所有学员会永久判错，而且没有任何报错。
+// update 是局部更新，得校验合并后的实体，否则答案能被清空
     validateStored(question);
     if (examChanged) {
       if (requestedExamId == null) {
-        // updateById 默认忽略 null 字段，撤题（examId=0）必须显式置空，否则接口成功但题目还挂在卷上。
+// updateById 忽略 null，撤题要显式置空，不然还挂在卷上
         questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
             .eq(ExamQuestion::getId, id)
             .set(ExamQuestion::getExamId, null));
@@ -207,19 +200,15 @@ public class QuestionService {
     ExamQuestion question = requireQuestion(id);
     Long examId = question.getExamId();
     assertSourceExamEditable(examId);
-    // 题目是逻辑删除，选项保留：题目被恢复（退题回题库、从备份找回）时题干与选项仍然配套，
-    // 否则会留下"有题干没选项"的坏数据。物理删除副本时才需要连选项一起删（见 detachFromExam）。
+// 题目逻辑删除但选项保留，恢复时题干和选项还配套
     questionMapper.deleteById(id);
     refreshExamSnapshot(examId);
     logService.record("exam", "删除题目：" + truncate(question.getTitle()), "question", id);
   }
 
-  /**
-   * 撤题（examId=0）前置校验：已发布（或已有作答）的试卷锁定，撤题会在 update() 里被拦下；
-   * 草稿卷允许撤题后暂时不足 100 分，发布时会再检查，所以这里不再硬拦。
-   */
+/** 撤题前的校验，已发布的卷在 update 里会拦 */
   private void assertRetractable(Long questionId, Long examId) {
-    // 保留方法以便将来扩展（例如提醒草稿卷当前总分），当前无需拦截。
+// 现在没有要拦的，先留着
   }
 
   @Transactional
@@ -240,8 +229,7 @@ public class QuestionService {
     BigDecimal selectedTotalScore = selected.stream()
         .map(question -> question.getScore() == null ? BigDecimal.ZERO : question.getScore())
         .reduce(BigDecimal.ZERO, BigDecimal::add);
-    // 组卷不再强制"必须恰好 100 分"：草稿卷可以先存半成品，
-    // 真正卡住的是"发布"这一步（ExamService.validateStatus），那里会要求 100 分 + 有题目。
+// 草稿卷允许不足 100 分，但不能超过
     if (selectedTotalScore.compareTo(BigDecimal.valueOf(100)) > 0) {
       throw new BizException("试卷总分不能超过 100 分，当前为 "
           + selectedTotalScore.stripTrailingZeros().toPlainString() + " 分，请减少题目");
@@ -259,8 +247,7 @@ public class QuestionService {
       } else {
         ExamQuestion copy = new ExamQuestion();
         copy.setExamId(examId);
-        // 记录来源：来自题库原题时记原题 id；若选中的是别的卷的副本，则把来源顺延到原题，
-        // 避免出现“副本的副本”这种断链。
+// 记录来源原题，避免出现副本的副本
         copy.setSourceId(source.getSourceId() != null ? source.getSourceId() : source.getId());
         copy.setQuestionNo(questionNo++);
         copy.setType(source.getType());
@@ -280,22 +267,15 @@ public class QuestionService {
 
     for (ExamQuestion oldQuestion : current) {
       if (!retainedIds.contains(oldQuestion.getId())) {
-        // 被替换下来的题目只逻辑删除，选项保留：日后若要恢复这道题，题干与选项仍然配套。
+// 撤下来的题只逻辑删除，选项留着好恢复
         questionMapper.deleteById(oldQuestion.getId());
       }
     }
-    // 组卷完成后回写考试满分，避免 exam.total_score 与题目分值合计不一致
+// 组完卷回写考试满分，别和题目合计对不上
     refreshExamSnapshot(examId);
   }
 
-  /**
-   * 自动抽题组卷：从公共题库按题型数量随机抽题。
-   * <ul>
-   *   <li>指定了各题型数量时按数量抽；没指定的题型不抽。</li>
-   *   <li>抽完若总分不足目标分（默认 100），继续随机补客观题（分值不会超过剩余额度）。</li>
-   *   <li>凑不满目标分不算失败：草稿卷允许总分不足，发布前会再拦一次。</li>
-   * </ul>
-   */
+/** 自动组卷：按题型数量从公共题库随机抽题 */
   @Transactional
   public Map<String, Object> autoAssemble(Long examId, int singles, int multiples, int judges,
       int essays, int targetScore) {
@@ -335,7 +315,7 @@ public class QuestionService {
       throw new BizException("所选题型题目合计 " + total.stripTrailingZeros().toPlainString()
           + " 分，已超过目标 " + target + " 分，请减少数量");
     }
-    // 不足目标分：继续从剩余客观题里补，优先挑分值大但不超过剩余额度的，抽满更稳。
+// 还差分就从剩下的客观题里补，挑不超过剩余额度的
     List<ExamQuestion> rest = new ArrayList<>();
     for (java.util.Deque<ExamQuestion> queue : byType.values()) {
       rest.addAll(queue);
@@ -383,10 +363,7 @@ public class QuestionService {
     }
   }
 
-  /**
-   * 题目“来源考试”的校验：考试已被删除时题目视为公共题库题，允许编辑、删除和换卷；
-   * 考试仍在时按原有规则锁定（已发布或已有作答则不可改）。
-   */
+/** 来源考试没了就当公共题库题，可以随便改 */
   private void assertSourceExamEditable(Long examId) {
     if (examId == null) {
       return;
@@ -397,10 +374,7 @@ public class QuestionService {
     assertExamEditable(examId);
   }
 
-  /**
-   * 删除考试时回收该卷题目：题库里已有同一道题的副本直接清掉，其余退回公共题库
-   * （exam_id 置空），避免出现既看不见也维护不了的“孤儿题目”。
-   */
+/** 删考试时回收卷面题：题库里有的副本清掉，其余退回题库 */
   @Transactional
   public int detachFromExam(Long examId) {
     if (examId == null) {
@@ -414,7 +388,7 @@ public class QuestionService {
         Wrappers.<ExamQuestion>lambdaQuery().isNull(ExamQuestion::getExamId));
     Map<Long, List<QuestionOption>> publicOptions = optionsOf(publicQuestions.stream()
         .map(ExamQuestion::getId).toList());
-    // 优先按 source_id 判定“题库里已有原题”，指纹只用于没有来源信息的历史数据。
+// 先按 source_id 认原题，没有来源信息的老数据才比指纹
     Set<Long> publicIds = publicQuestions.stream().map(ExamQuestion::getId)
         .collect(Collectors.toSet());
     Set<String> publicFingerprints = publicQuestions.stream()
@@ -429,11 +403,11 @@ public class QuestionService {
           : publicFingerprints.contains(
               fingerprint(question, currentOptions.getOrDefault(question.getId(), List.of())));
       if (duplicated) {
-        // 题库里已有同一道题，这份副本只逻辑删除；选项一并保留，避免留下"有题干没选项"的坏数据。
+// 题库里已有这道题，副本逻辑删除，选项留着
         questionMapper.deleteById(question.getId());
         continue;
       }
-      // 退回题库的题目自己就是原题，来源标记一并清空
+// 退回题库的本身就是原题，来源标记一起清掉
       questionMapper.update(null, Wrappers.<ExamQuestion>lambdaUpdate()
           .eq(ExamQuestion::getId, question.getId())
           .set(ExamQuestion::getExamId, null)
@@ -443,7 +417,7 @@ public class QuestionService {
     return recycled;
   }
 
-  /** 批量统计题库题目被多少张卷面引用（按 source_id 聚合），用于题库列表的“引用”列。 */
+/** 统计题库里的题被几份卷面引用 */
   private Map<Long, Long> referenceCountsOf(List<Long> libraryIds) {
     if (libraryIds == null || libraryIds.isEmpty()) {
       return Map.of();
@@ -457,7 +431,7 @@ public class QuestionService {
         .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
   }
 
-  /** 某道题被哪些卷面引用：卷名、状态、题号、是否还能同步。 */
+/** 这道题被哪些卷面引用，还能不能同步 */
   public List<Map<String, Object>> references(Long questionId) {
     if (questionId == null) {
       return List.of();
@@ -494,10 +468,7 @@ public class QuestionService {
     return rows;
   }
 
-  /**
-   * 把题库题目的内容推送到引用它的卷面副本（题干、选项、答案、解析）。
-   * 分值与题号属于卷面自身编排，不覆盖；已发布或已有作答的卷面跳过并说明原因。
-   */
+/** 把题库题推送到引用它的卷面副本，分值和题号不动 */
   @Transactional
   public Map<String, Object> syncToReferences(Long questionId) {
     ExamQuestion source = requireQuestion(questionId);
@@ -537,7 +508,7 @@ public class QuestionService {
       touchedExams.add(copy.getExamId());
       updated++;
     }
-    // 分值没动，这里只是保持 exam.total_score 与题目合计一致
+// 只是让考试总分和题目合计一致
     for (Long examId : touchedExams) {
       refreshExamSnapshot(examId);
     }
@@ -582,7 +553,7 @@ public class QuestionService {
     };
   }
 
-  /** 题目指纹：题型 + 分值 + 题干 + 答案 + 选项内容，用于识别题库里的重复题。 */
+/** 题目指纹：题型、分值、题干、答案、选项，用来查重 */
   private String fingerprint(ExamQuestion question, List<QuestionOption> options) {
     String optionKey = options.stream()
         .map(option -> option.getOptionKey() + ":" + option.getContent())
@@ -592,7 +563,7 @@ public class QuestionService {
         + question.getTitle() + "|" + question.getCorrectAnswer() + "|" + optionKey;
   }
 
-  /** 题目变更后同步试卷缓存字段，保证试卷总分、题量与题库修改保持一致。 */
+/** 题目变了要同步考试的总分和题量 */
   private void refreshExamSnapshot(Long examId) {
     if (examId == null) {
       return;
@@ -605,10 +576,7 @@ public class QuestionService {
     BigDecimal totalScore = questions.stream()
         .map(question -> question.getScore() == null ? BigDecimal.ZERO : question.getScore())
         .reduce(BigDecimal.ZERO, BigDecimal::add);
-    /*
-      只有"已发布/已结束"的试卷才要求恰好 100 分（此时改动会直接改到考生看到的卷面）；
-      草稿卷允许暂时不足 100 分，方便边建边调，发布时 ExamService 会再校验一次。
-    */
+// 只有已发布和已结束的卷要求恰好 100 分
     boolean locked = Integer.valueOf(2).equals(exam.getStatus())
         || Integer.valueOf(3).equals(exam.getStatus())
         || attemptMapper.selectCount(Wrappers.<ExamAttempt>lambdaQuery()
@@ -627,7 +595,7 @@ public class QuestionService {
     examMapper.updateById(update);
   }
 
-  /** 学员作答视图：不返回正确答案与解析。 */
+/** 学员作答视图，不带答案和解析 */
   public List<Map<String, Object>> learnerQuestions(Long examId) {
     List<ExamQuestion> questions = questionMapper.selectList(Wrappers.<ExamQuestion>lambdaQuery()
         .eq(ExamQuestion::getExamId, examId)
@@ -709,14 +677,7 @@ public class QuestionService {
     }
   }
 
-  /**
-   * 落库后的实体一致性校验（create/update 共用）。
-   *
-   * <p>create 的 {@link #validate} 只看请求体，update 是局部更新，所以改为校验「合并后的题目」：
-   * 客观题必须有正确答案、至少有 1 个选项，分值必须在 (0, 100] 内。
-   * 没有正确答案的客观题在判分时恒为错（ExamService 比较 correctAnswer），
-   * 学生答对也拿不到分，而且接口不报错 —— 只能靠这里拦住。</p>
-   */
+/** create 只看请求体，update 要校验合并后的实体 */
   private void validateStored(ExamQuestion question) {
     if (question.getType() == null) {
       return;
@@ -757,10 +718,7 @@ public class QuestionService {
     if (question.getQuestionNo() == null) question.setQuestionNo(0);
   }
 
-  /**
-   * 分值规则：单选 2 分 / 多选 4 分 / 判断 2 分 / 应用题 8 分。
-   * 管理端与批量导入未显式给分时按此兜底，保证新建题目与题库口径一致。
-   */
+/** 默认分：单选 2、多选 4、判断 2、应用题 8 */
   private BigDecimal defaultScore(Integer type) {
     return switch (type == null ? 1 : type) {
       case 2 -> BigDecimal.valueOf(4);

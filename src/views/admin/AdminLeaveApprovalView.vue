@@ -348,7 +348,7 @@ const onKeydown = (e) => {
 };
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
-  // 列表原来只吃登录时抓的快照：学员新提交的请假必须刷新页面才看得见，审批会漏。
+// 原来只用登录快照，新提交的请假要刷新才看得见
   loadLeaves();
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));

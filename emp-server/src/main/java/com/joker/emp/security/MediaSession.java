@@ -1,9 +1,6 @@
 package com.joker.emp.security;
 
-/**
- * 媒体会话常量：图片、视频、附件这类无法携带 Authorization 头的请求，
- * 依赖登录/刷新时下发的 HttpOnly Cookie 完成鉴权。
- */
+// 图片视频带不了请求头，靠登录时的 HttpOnly Cookie
 public final class MediaSession {
 
   /** Cookie 名称；值是以 typ=media 签发的媒体令牌。 */

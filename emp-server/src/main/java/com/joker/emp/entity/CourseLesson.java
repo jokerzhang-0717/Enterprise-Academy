@@ -22,7 +22,7 @@ public class CourseLesson {
 
   private String title;
 
-  /** 课时时长（秒），mock 的「22分」折算为 1320 */
+// 课时时长（秒），22 分折算 1320
   private Integer durationSeconds;
 
   /** 为空时前端提示本节尚未上传视频，可手动完成并记录学时 */

@@ -262,8 +262,7 @@ const learners = computed(() =>
   adminStore.users.filter(user => user.role === 'learner' && user.status === 'active'));
 
 const checkinRecords = computed(() => {
-  // 切日期时不要清空整表：清空会让表格和「正常/未签到」指标一起闪成 0，
-  // 加载态交给上方的 loading 文案，旧数据先留在屏幕上。
+// 切日期不清空整表，旧数据先留着，加载态交给上方文案
   if (recordsLoadError.value) return [];
   const recordsByUser = new Map(dayRecords.value.map(record => [String(record.userId), record]));
   const learnerIds = new Set(learners.value.map(user => String(user.numericId ?? user.id)));
@@ -291,8 +290,7 @@ const checkinRecords = computed(() => {
 });
 const learnerCount = computed(() => learners.value.length);
 
-// 连续切日期时请求会并发，先发的可能后回来；只接受最后一次发起的响应，
-// 否则表格里会混着"当前日期的未签到行 + 另一天的签到时间"，统计数也跟着错。
+// 连续切日期时只认最后一次响应，否则表格会混两天
 let dayRecordsToken = 0;
 
 const refreshDayRecords = async () => {
@@ -354,7 +352,7 @@ const statusLabel = (status) => statusLabelMap[status] || status;
 const detailRecord = ref(null);
 const openDetail = (record) => { detailRecord.value = record; };
 
-// ——— 导出当月签到明细（CSV，Excel 双击可开） ———
+// 导出当月签到明细（CSV）
 const monthValue = ref((dateFilter.value || localDate()).slice(0, 7));
 const exporting = ref(false);
 const csvCell = (value) => {
@@ -363,7 +361,7 @@ const csvCell = (value) => {
 };
 const downloadCsv = (filename, rows) => {
   const body = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
-  // BOM 让 Excel 按 UTF-8 打开，否则中文变乱码。
+// BOM 让 Excel 按 UTF-8 打开，否则中文乱码
   const blob = new Blob([`\uFEFF${body}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -566,7 +564,7 @@ const saveRecord = async () => {
   color: var(--app-accent-deep); background: var(--app-accent-soft);
   border-radius: 999px; white-space: nowrap;
 }
-/* 导出区：月份选择 + 一键导出，和筛选条同一行，窄屏时整体落到下一行靠左。 */
+/* 导出区：月份 + 一键导出 */
 .filter-month {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap;
 }

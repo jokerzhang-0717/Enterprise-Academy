@@ -47,7 +47,7 @@ public class CheckinService {
         result.getRecords());
   }
 
-  /** 区间导出：按日期范围一次性取回签到明细，供管理端「导出本月」使用。 */
+/** 区间导出，管理端导出本月签到明细用 */
   public List<Map<String, Object>> range(LocalDate from, LocalDate to, Integer status,
       String keyword) {
     List<Map<String, Object>> rows = checkinMapper.selectAdminRange(from, to, status, keyword);
@@ -101,8 +101,7 @@ public class CheckinService {
       exists.setStatus(now.isAfter(LocalTime.of(9, 0)) ? 2 : 1);
       checkinMapper.insert(exists);
     } else {
-      // 管理员已经给出结论的记录（迟到/缺勤/早退）不能被学员自己"补签到"覆盖掉，
-      // 否则考勤统计会被人随手改掉；要改只能由管理员在处理补录里改。
+// 管理员定过迟到、缺勤、早退的记录，不能被学员补签到改掉
       Integer existingStatus = exists.getStatus();
       if (existingStatus != null && existingStatus != 1) {
         throw new BizException("今日考勤已被标记为" + statusText(existingStatus)
@@ -131,7 +130,7 @@ public class CheckinService {
     }
     LocalTime now = LocalTime.now().truncatedTo(ChronoUnit.SECONDS);
     record.setCheckOutTime(now);
-    // 只把"正常签到"降级为早退；迟到(2)、缺勤(3) 是更严重的既有判定，不能被覆盖掉。
+// 只把正常签到改成早退，迟到和缺勤是更重的判定
     Integer currentStatus = record.getStatus();
     if (now.isBefore(LocalTime.of(18, 0)) && (currentStatus == null || currentStatus == 1)) {
       record.setStatus(4);

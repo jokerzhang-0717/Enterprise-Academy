@@ -26,7 +26,7 @@ public class StudySessionTrackingService {
 
   private static final Duration SESSION_TTL = Duration.ofMinutes(10);
   private static final long MAX_HEARTBEAT_SECONDS = 30;
-  /** 同一用户当前在累计时长的那一个学习会话。 */
+/** 一个用户同一时刻只有一个会话在计时 */
   private static final String ACTIVE_KEY_PREFIX = "study:active:";
   private static final int ACTIVE_CLAIM_RETRY = 3;
 
@@ -128,12 +128,7 @@ public class StudySessionTrackingService {
     return Map.of("elapsedSeconds", totalSeconds);
   }
 
-  /**
-   * 同一用户同一时刻只允许一个学习会话在累计时长。
-   *
-   * <p>多标签页同时开会话时，旧会话先落库再被新会话接管，保证「记入的学时」永远不超过真实流逝的时间；
-   * 直接把旧会话丢掉会让学员白学，所以这里选择接管而不是拒绝。
-   */
+/** 同一用户只留一个会话在计时，新的接管旧的 */
   private void claimActiveSession(Long userId, String sessionId) {
     String activeKey = ACTIVE_KEY_PREFIX + userId;
     for (int attempt = 0; attempt < ACTIVE_CLAIM_RETRY; attempt++) {
@@ -186,7 +181,7 @@ public class StudySessionTrackingService {
     if (!courseId.equals(lesson.getCourseId())) {
       throw new BizException("课时不属于该课程");
     }
-    // 只有已上架课程才能开学习会话：否则草稿/下架课程也会被累加学时并自动生成选课记录。
+// 只有上架课程才能开学习会话，草稿和下架课会白攒学时
     Course course = courseMapper.selectById(courseId);
     if (course == null || !Integer.valueOf(2).equals(course.getStatus())) {
       throw BizException.notFound("课程不存在或未上架");
@@ -194,8 +189,7 @@ public class StudySessionTrackingService {
   }
 
   private void ensureEnrollment(Long userId, Long courseId) {
-    // 幂等写入（ON DUPLICATE KEY UPDATE）：并发首写时先查后插会撞 uk_enrollment，
-    // 整个事务回滚，学员看到的是「保存失败」。
+// 幂等写入，并发首写不会撞 uk_enrollment
     enrollmentMapper.insertOrIgnore(userId, courseId);
   }
 
@@ -216,7 +210,7 @@ public class StudySessionTrackingService {
           RoundingMode.HALF_UP);
       enrollment.setStudyHours(hours);
       enrollment.setLastStudiedAt(LocalDateTime.now());
-      // 报名时是「未开始」，真的学出学时以后才升到「学习中」，否则看板「未开始」永远是 0。
+// 学时从 0 变正以后才升到学习中，否则看板未开始永远是 0
       if (Integer.valueOf(1).equals(enrollment.getStatus()) && hours.signum() > 0) {
         enrollment.setStatus(2);
       }

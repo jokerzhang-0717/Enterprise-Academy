@@ -200,7 +200,7 @@ export const request = async (path, options = {}) => {
   }
 
   if (!response.ok) {
-    // 后端未匹配到路由时返回的是 Spring 默认 404（无 message），与「数据不存在」区分开，便于排查
+// Spring 默认 404 没有 message，跟数据不存在区分开
     const fallbackMessage = response.status === 404
       ? `接口路径不存在（404）：${path}`
       : `请求失败（${response.status}）`;
